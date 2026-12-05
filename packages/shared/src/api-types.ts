@@ -6,10 +6,29 @@ export type TrendDirection = 'improving' | 'stable' | 'declining';
 export type PatientStatus = 'watch' | 'improving' | 'stable' | 'new';
 
 export interface AccessibilitySettings { notif: boolean; sound: boolean; largeText: boolean }
-export interface UserDto { id: string; role: Role; fullName: string; email: string; languagePref: string; settings: AccessibilitySettings | null }
+export interface UserDto { id: string; role: Role; fullName: string; email: string | null; languagePref: string; settings: AccessibilitySettings | null }
 export interface RegisterBody { email: string; password: string /* min 8 */; fullName: string; role: 'patient' | 'caregiver' }
 export interface LoginBody { email: string; password: string }
 export interface AuthResponse { accessToken: string; user: UserDto }
+
+export interface PatientPinLoginBody { hn: string; pin: string }
+export interface PatientCardLoginBody { token: string }
+/** hnLast4 is null for caregivers */
+export interface CredentialsStatus {
+  hasHn: boolean; hnLast4: string | null; hasPin: boolean; pinUpdatedAt: string | null;
+  cardActive: boolean; cardIssuedAt: string | null; locked: boolean; lockedUntil: string | null;
+}
+export interface IssueCardResponse { cardUrl: string; issuedAt: string }
+
+export type ConsentType = 'gameplay_data';
+export interface ConsentStatus { gameplay: { active: boolean; version: string; consentedAt: string } | null; currentVersion: string }
+export interface ConsentRecord {
+  id: string; type: ConsentType; version: string; consentedAt: string;
+  consentedBy: { id: string; name: string; role: Role };
+  revokedAt: string | null; revokedBy: { id: string; name: string } | null;
+}
+export interface AuditEntry { at: string; actorName: string | null; actorRole: Role | null; action: string }
+export interface CreatePatientBody { fullName: string; hn: string; dateOfBirth?: string; caregiverEmail?: string; relationship?: string; paperConsent?: boolean }
 
 export interface GameDto { id: GameSlug; name: string; domain: DomainKey; ready: boolean }
 
