@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { AuditEntry, Role } from '@cognicare/shared';
 import type { Prisma } from '@prisma/client';
-import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { AUDIT_LABEL_TH, type AuditAction } from './audit-actions';
 
 export interface AuditLogInput {
-  actor: AuthUser | null;
+  // AuthUser is assignable; a patient logging in is the actor of their own login.
+  actor: { id: string; role: Role } | null;
   action: AuditAction;
   patientId?: string | null;
   ip?: string | null;

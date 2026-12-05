@@ -13,7 +13,7 @@ describe('AuditService', () => {
   });
 
   it('writes actor, role, patient, ip and metadata', async () => {
-    await svc.log({ actor: { id: 'd1', role: 'doctor', jti: 'j' }, action: 'patient.view.report', patientId: 'p1', ip: '1.2.3.4', metadata: { from: '2026-11-01' } });
+    await svc.log({ actor: { id: 'd1', role: 'doctor' }, action: 'patient.view.report', patientId: 'p1', ip: '1.2.3.4', metadata: { from: '2026-11-01' } });
     expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: { actorId: 'd1', actorRole: 'doctor', action: 'patient.view.report', patientId: 'p1', ip: '1.2.3.4', metadata: { from: '2026-11-01' } } });
   });
 

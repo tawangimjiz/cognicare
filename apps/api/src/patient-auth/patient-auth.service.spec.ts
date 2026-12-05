@@ -4,6 +4,9 @@ import { hashHn } from './hn-crypto';
 import { hashCardToken, newCardToken } from './card-token';
 import { PatientAuthService } from './patient-auth.service';
 
+// The service's `import * as bcrypt` reads through to this module object, so spying here sees its calls.
+const bcryptModule: typeof bcrypt = require('bcryptjs');
+
 describe('card-token', () => {
   it('generates 43-char base64url token and sha256 hex hash', () => {
     const { token, hash } = newCardToken();
@@ -25,6 +28,7 @@ describe('PatientAuthService', () => {
 
   beforeAll(async () => { pinHash = await bcrypt.hash('2468', 4); });
   beforeEach(() => {
+    jest.restoreAllMocks();
     jest.resetAllMocks();
     lock.lockedUntil.mockResolvedValue(null);
     lock.recordFailure.mockResolvedValue({ locked: false, remaining: 4 });
@@ -53,16 +57,53 @@ describe('PatientAuthService', () => {
     expect(err.getStatus()).toBe(HttpStatus.LOCKED);
     expect(err.getResponse().lockedUntil).toEqual(expect.any(String));
     expect(err.getResponse().message).toContain('15 นาที');
+    const actions = audit.log.mock.calls.map((c: any[]) => c[0]);
+    expect(actions).toContainEqual(expect.objectContaining({ action: 'patient.login.pin_failed', patientId: 'p1' }));
+    expect(actions).toContainEqual(expect.objectContaining({ action: 'patient.login.locked', patientId: 'p1', actor: null }));
   });
 
-  it('locked → 423 even with correct PIN, bcrypt not called', async () => {
+  it('5th wrong PIN on unknown HN → locked audit without patientId', async () => {
+    prisma.patientProfile.findUnique.mockResolvedValue(null);
+    lock.recordFailure.mockResolvedValue({ locked: true, remaining: 0 });
+    lock.lockedUntil.mockResolvedValueOnce(null).mockResolvedValueOnce(new Date(Date.now() + 15 * 60_000));
+    const err: any = await svc.loginWithPin({ hn: 'NOPE', pin: '1357' }, null).catch((e) => e);
+    expect(err.getStatus()).toBe(423);
+    expect(audit.log).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'patient.login.locked', patientId: undefined }));
+  });
+
+  it('locked → 423 even with correct PIN, bcrypt not called, audit carries patientId', async () => {
+    const compare = jest.spyOn(bcryptModule, 'compare');
     lock.lockedUntil.mockResolvedValue(new Date(Date.now() + 90_000));
+    prisma.patientProfile.findUnique.mockResolvedValue({ patientId: 'p1' });
     const err: any = await svc.loginWithPin({ hn: 'DEMO0001', pin: '2468' }, null).catch((e) => e);
     expect(err.getStatus()).toBe(423);
     expect(err.getResponse().message).toContain('2 นาที');
-    expect(prisma.patientProfile.findUnique).not.toHaveBeenCalled(); // bcrypt is only reachable after the profile lookup
-    expect(audit.log.mock.calls[0][0].action).toBe('patient.login.locked');
-    expect(prisma.patientProfile.findUnique).not.toHaveBeenCalled();
+    expect(compare).not.toHaveBeenCalled();
+    expect(prisma.patientProfile.findUnique).toHaveBeenCalledWith({
+      where: { hnHash: hashHn('DEMO0001') },
+      select: { patientId: true },
+    });
+    expect(audit.log.mock.calls[0][0]).toMatchObject({ action: 'patient.login.locked', patientId: 'p1', actor: null });
+  });
+
+  it('locked unknown HN → locked audit without patientId', async () => {
+    lock.lockedUntil.mockResolvedValue(new Date(Date.now() + 90_000));
+    prisma.patientProfile.findUnique.mockResolvedValue(null);
+    const err: any = await svc.loginWithPin({ hn: 'NOPE', pin: '2468' }, null).catch((e) => e);
+    expect(err.getStatus()).toBe(423);
+    expect(audit.log.mock.calls[0][0]).toMatchObject({ action: 'patient.login.locked', patientId: undefined });
+  });
+
+  it('unknown HN or profile without PIN still runs a cost-10 bcrypt compare (no timing leak)', async () => {
+    const compare = jest.spyOn(bcryptModule, 'compare');
+    prisma.patientProfile.findUnique.mockResolvedValue(null);
+    await expect(svc.loginWithPin({ hn: 'NOPE', pin: '2468' }, null)).rejects.toMatchObject({ status: 401, message: WRONG });
+    expect(compare).toHaveBeenCalledWith('2468', expect.stringMatching(/^\$2[aby]\$10\$/));
+
+    compare.mockClear();
+    prisma.patientProfile.findUnique.mockResolvedValue({ ...profile(), pinHash: null });
+    await expect(svc.loginWithPin({ hn: 'DEMO0001', pin: '2468' }, null)).rejects.toMatchObject({ status: 401, message: WRONG });
+    expect(compare).toHaveBeenCalledWith('2468', expect.stringMatching(/^\$2[aby]\$10\$/));
   });
 
   it('unknown HN and malformed HN → same 401 message as wrong PIN', async () => {
@@ -79,7 +120,9 @@ describe('PatientAuthService', () => {
     const res = await svc.loginWithPin({ hn: ' demo 0001 ', pin: '2468' }, '1.1.1.1');
     expect(res.user.role).toBe('patient');
     expect(lock.clear).toHaveBeenCalledWith(hashHn('DEMO0001'));
-    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'patient.login.pin', patientId: 'p1' }));
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'patient.login.pin', patientId: 'p1', actor: { id: 'p1', role: 'patient' },
+    }));
     expect(auth.issueFor).toHaveBeenCalled();
   });
 
@@ -97,7 +140,9 @@ describe('PatientAuthService', () => {
     prisma.patientProfile.findFirst.mockResolvedValue(profile());
     const res = await svc.loginWithCard({ token }, null);
     expect(res.accessToken).toBe('t');
-    expect(audit.log).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'patient.login.card', patientId: 'p1' }));
+    expect(audit.log).toHaveBeenLastCalledWith(expect.objectContaining({
+      action: 'patient.login.card', patientId: 'p1', actor: { id: 'p1', role: 'patient' },
+    }));
   });
 
   it('audit failure makes login fail', async () => {

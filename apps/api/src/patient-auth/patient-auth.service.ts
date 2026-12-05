@@ -10,6 +10,9 @@ import { PinLockService } from './pin-lock.service';
 
 const WRONG_PIN = 'HN หรือ PIN ไม่ถูกต้อง';
 const BAD_CARD = 'บัตรนี้ใช้ไม่ได้แล้ว ขอบัตรใหม่จากผู้ดูแล';
+// Cost-10 hash of a throwaway value: compared against when the HN is unknown or has no PIN,
+// so the response time does not reveal whether an HN exists.
+const DUMMY_HASH = '$2a$10$DfZhE4K4WVjxY9c3pLOIYutw0jVuv5ZrA5ND7qhnMot9/I4SByADi';
 
 @Injectable()
 export class PatientAuthService {
@@ -32,16 +35,20 @@ export class PatientAuthService {
 
     const until = await this.lock.lockedUntil(hnHash);
     if (until) {
-      await this.audit.log({ actor: null, action: 'patient.login.locked', ip });
+      // One lookup so the lock shows in the patient's history; still no bcrypt while locked.
+      const known = await this.prisma.patientProfile.findUnique({ where: { hnHash }, select: { patientId: true } });
+      await this.audit.log({ actor: null, action: 'patient.login.locked', patientId: known?.patientId, ip });
       throw this.locked(until);
     }
 
     const profile = await this.prisma.patientProfile.findUnique({ where: { hnHash }, include: { user: true } });
-    const ok = !!profile?.pinHash && (await bcrypt.compare(body.pin, profile.pinHash));
+    const matched = await bcrypt.compare(body.pin, profile?.pinHash ?? DUMMY_HASH);
+    const ok = !!profile?.pinHash && matched;
     if (!profile || !ok) {
       const { locked } = await this.lock.recordFailure(hnHash);
       await this.audit.log({ actor: null, action: 'patient.login.pin_failed', patientId: profile?.patientId, ip });
       if (locked) {
+        await this.audit.log({ actor: null, action: 'patient.login.locked', patientId: profile?.patientId, ip });
         const lockedUntil = (await this.lock.lockedUntil(hnHash)) ?? new Date();
         throw this.locked(lockedUntil);
       }
@@ -49,7 +56,8 @@ export class PatientAuthService {
     }
 
     await this.lock.clear(hnHash);
-    await this.audit.log({ actor: null, action: 'patient.login.pin', patientId: profile.patientId, ip });
+    const actor = { id: profile.user.id, role: profile.user.role }; // the patient is the actor of their own login
+    await this.audit.log({ actor, action: 'patient.login.pin', patientId: profile.patientId, ip });
     return this.auth.issueFor({ ...profile.user, patientProfile: profile });
   }
 
@@ -62,7 +70,8 @@ export class PatientAuthService {
       await this.audit.log({ actor: null, action: 'patient.login.card_failed', ip });
       throw new UnauthorizedException(BAD_CARD);
     }
-    await this.audit.log({ actor: null, action: 'patient.login.card', patientId: profile.patientId, ip });
+    const actor = { id: profile.user.id, role: profile.user.role }; // the patient is the actor of their own login
+    await this.audit.log({ actor, action: 'patient.login.card', patientId: profile.patientId, ip });
     return this.auth.issueFor({ ...profile.user, patientProfile: profile });
   }
 

@@ -3,9 +3,10 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { AuthResponse } from '@cognicare/shared';
 import { CardLoginDto, PinLoginDto } from './dto/patient-login.dto';
 import { PatientAuthService } from './patient-auth.service';
+import { positiveInt } from './positive-int';
 
 // Decorator args evaluate at import time: PATIENT_LOGIN_THROTTLE_LIMIT must be set before this file is imported.
-const THROTTLE = { default: { limit: Number(process.env.PATIENT_LOGIN_THROTTLE_LIMIT) || 10, ttl: 60_000 } };
+const THROTTLE = { default: { limit: positiveInt(process.env.PATIENT_LOGIN_THROTTLE_LIMIT, 10), ttl: 60_000 } };
 
 @Controller('auth/patient')
 @UseGuards(ThrottlerGuard)
