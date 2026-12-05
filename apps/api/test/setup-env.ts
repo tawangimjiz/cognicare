@@ -1,4 +1,10 @@
-// Dummy test-only values; real environment variables win.
+// Load .env first (never overrides real env vars) so tests share the dev keys the seed uses;
+// dummy test-only values apply only when a variable is still unset (e.g. CI without .env).
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env: CI
+}
 process.env.HN_ENC_KEY ??= Buffer.alloc(32, 1).toString('base64');
 process.env.HN_LOOKUP_KEY ??= Buffer.alloc(32, 2).toString('base64');
 process.env.PIN_MAX_ATTEMPTS ??= '5';
