@@ -38,7 +38,7 @@ export class AuthService {
       where: { email: normalizeEmail(body.email) },
       include: { patientProfile: true },
     });
-    if (!user || !(await bcrypt.compare(body.password, user.passwordHash))) {
+    if (!user || !user.passwordHash || !(await bcrypt.compare(body.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
     return this.issue(user);

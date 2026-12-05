@@ -2,7 +2,8 @@
 import { PrismaClient, TrendDirection } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
-import { DOMAINS, GAMES } from '@cognicare/shared';
+import { CURRENT_CONSENT_VERSION, DOMAINS, GAMES } from '@cognicare/shared';
+import { encryptHn, hashHn } from '../src/patient-auth/hn-crypto';
 
 const prisma = new PrismaClient();
 const DAYS = 49;
@@ -38,7 +39,8 @@ async function main() {
   for (const g of await prisma.game.findMany()) gameId[g.slug] = g.id;
   if (GAMES.some((g) => !gameId[g.id])) throw new Error('games missing: run `npm run db:migrate` first');
 
-  // wipe (children first)
+  // wipe (children first). audit_logs is append-only (DELETE blocked by trigger), so TRUNCATE.
+  await prisma.$executeRawUnsafe('TRUNCATE audit_logs, consents RESTART IDENTITY');
   await prisma.sessionScore.deleteMany();
   await prisma.sessionEvent.deleteMany();
   await prisma.gameSession.deleteMany();
@@ -50,6 +52,7 @@ async function main() {
   const domId = (key: string) => DOMAINS.findIndex((d) => d.key === key) + 1;
 
   const hash = await bcrypt.hash('password123', 10);
+  const pinHash = await bcrypt.hash('2468', 10);
   const doctor = await prisma.user.create({
     data: { role: 'doctor', fullName: 'นพ. ตัวอย่าง', email: 'doctor@cognicare.test', passwordHash: hash },
   });
@@ -83,10 +86,15 @@ async function main() {
             baselineMocaScore: p.severity === 'ระยะเริ่มต้น' ? 24 : 20,
             accessibilitySettings: { notif: true, sound: true, largeText: false },
             assignedDoctorId: doctor.id,
+            hnEncrypted: encryptHn(`DEMO000${i + 1}`),
+            hnHash: hashHn(`DEMO000${i + 1}`),
+            pinHash,
+            pinUpdatedAt: new Date(),
           },
         },
       },
     });
+    await prisma.consent.create({ data: { patientId: user.id, type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, consentedById: user.id } });
     if (i === 3) {
       await prisma.caregiverLink.create({ data: { caregiverId: caregiver.id, patientId: user.id, relationship: 'ลูกสาว' } });
     }

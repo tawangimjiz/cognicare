@@ -21,6 +21,10 @@ enum SessionStatus {
   abandoned
 }
 
+enum ConsentType {
+  gameplay_data
+}
+
 enum TrendDirection {
   improving
   stable
@@ -31,14 +35,16 @@ model User {
   id           String   @id @default(uuid()) @map("user_id") @db.Uuid
   role         Role
   fullName     String   @map("full_name")
-  email        String   @unique
-  passwordHash String   @map("password_hash")
+  email        String?  @unique
+  passwordHash String?  @map("password_hash")
   languagePref String   @default("th") @map("language_pref")
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
   patientProfile PatientProfile?  @relation("PatientUser")
   doctorOf       PatientProfile[] @relation("AssignedDoctor")
   caregiverLinks CaregiverLink[]
+  consentsGiven   Consent[] @relation("ConsentGiven")
+  consentsRevoked Consent[] @relation("ConsentRevoked")
   @@map("users")
 }
 
@@ -51,6 +57,14 @@ model PatientProfile {
   accessibilitySettings Json      @default("{}") @map("accessibility_settings")
   assignedDoctorId      String?   @map("assigned_doctor_id") @db.Uuid
   assignedDoctor        User?     @relation("AssignedDoctor", fields: [assignedDoctorId], references: [id])
+  hnEncrypted      String?   @map("hn_encrypted")
+  hnHash           String?   @unique @map("hn_hash")
+  pinHash          String?   @map("pin_hash")
+  pinUpdatedAt     DateTime? @map("pin_updated_at") @db.Timestamptz
+  qrTokenHash      String?   @unique @map("qr_token_hash")
+  qrTokenIssuedAt  DateTime? @map("qr_token_issued_at") @db.Timestamptz
+  qrTokenRevokedAt DateTime? @map("qr_token_revoked_at") @db.Timestamptz
+  consents   Consent[]
   caregivers CaregiverLink[]
   sessions   GameSession[]
   snapshots  CognitiveTrendSnapshot[]
@@ -186,4 +200,34 @@ model CognitiveTrendSnapshot {
   @@unique([patientId, domainId, periodStart])
   @@index([flaggedForReview])
   @@map("cognitive_trend_snapshots")
+}
+
+model Consent {
+  id            String      @id @default(uuid()) @map("consent_id") @db.Uuid
+  patientId     String      @map("patient_id") @db.Uuid
+  patient       PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  type          ConsentType @map("consent_type")
+  version       String
+  consentedAt   DateTime    @default(now()) @map("consented_at") @db.Timestamptz
+  consentedById String      @map("consented_by") @db.Uuid
+  consentedBy   User        @relation("ConsentGiven", fields: [consentedById], references: [id])
+  revokedAt     DateTime?   @map("revoked_at") @db.Timestamptz
+  revokedById   String?     @map("revoked_by") @db.Uuid
+  revokedBy     User?       @relation("ConsentRevoked", fields: [revokedById], references: [id])
+  @@index([patientId, type])
+  @@map("consents")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement()) @map("audit_id")
+  actorId   String?  @map("actor_id") @db.Uuid
+  actorRole String?  @map("actor_role")
+  action    String
+  patientId String?  @map("patient_id") @db.Uuid
+  ip        String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
 }

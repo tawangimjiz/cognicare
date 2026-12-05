@@ -8,7 +8,7 @@ const DEFAULT_SETTINGS: AccessibilitySettings = { notif: true, sound: true, larg
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type UserRow = {
-  id: string; role: UserDto['role']; fullName: string; email: string; languagePref: string;
+  id: string; role: UserDto['role']; fullName: string; email: string | null; languagePref: string;
   patientProfile?: { accessibilitySettings: unknown } | null;
 };
 

@@ -1,7 +1,10 @@
+import { readFileSync } from 'fs';
+import { parseEnv } from 'util';
 // Load .env first (never overrides real env vars) so tests share the dev keys the seed uses;
 // dummy test-only values apply only when a variable is still unset (e.g. CI without .env).
+// Parsed manually: inside jest's sandbox process.loadEnvFile() does not populate the sandboxed process.env.
 try {
-  process.loadEnvFile();
+  for (const [k, v] of Object.entries(parseEnv(readFileSync('.env', 'utf8')))) process.env[k] ??= v;
 } catch {
   // no .env: CI
 }
