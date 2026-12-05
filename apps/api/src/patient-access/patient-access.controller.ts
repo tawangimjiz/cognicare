@@ -6,8 +6,20 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import type { AuthUser } from '../auth/auth.types';
-import { SetHnDto, SetPinDto } from './dto/patient-access.dto';
+import { CreatePatientDto, SetHnDto, SetPinDto } from './dto/patient-access.dto';
 import { PatientAccessService } from './patient-access.service';
+
+@Controller('patients')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('doctor')
+export class PatientCreateController {
+  constructor(private readonly svc: PatientAccessService) {}
+
+  @Post()
+  create(@CurrentUser() u: AuthUser, @Body() dto: CreatePatientDto) {
+    return this.svc.createPatient(u, dto);
+  }
+}
 
 @Controller('patients/:id')
 @UseGuards(JwtAuthGuard, RolesGuard)

@@ -15,6 +15,10 @@ describe('UsersService', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
+  it('toDto passes a null email through', () => {
+    expect(svc.toDto({ ...row(ID), email: null }).email).toBeNull();
+  });
+
   it('toDto: non-patient has null settings; patient merges defaults', () => {
     expect(svc.toDto(row(ID)).settings).toBeNull();
     expect(svc.toDto(row(ID, { accessibilitySettings: { largeText: true } })).settings)

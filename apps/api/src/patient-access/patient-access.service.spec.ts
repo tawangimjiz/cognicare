@@ -129,4 +129,58 @@ describe('PatientAccessService', () => {
     prisma.patientProfile.findUnique.mockResolvedValue(null);
     await expect(svc.credentials(doctor, 'p1')).rejects.toMatchObject({ status: 404 });
   });
+
+  describe('createPatient', () => {
+    const tx: any = {
+      user: { findUnique: jest.fn(), create: jest.fn() },
+      caregiverLink: { create: jest.fn() },
+      consent: { create: jest.fn() },
+    };
+    beforeEach(() => {
+      prisma.$transaction = jest.fn(async (fn: any) => fn(tx));
+      tx.user.create.mockResolvedValue({ id: 'new1' });
+    });
+
+    it('creates user+profile with encrypted HN, audits without HN', async () => {
+      const r = await svc.createPatient(doctor, { fullName: ' A ', hn: ' demo 0009 ', dateOfBirth: '1950-03-04' });
+      expect(r).toEqual({ patientId: 'new1' });
+      const data = tx.user.create.mock.calls[0][0].data;
+      expect(data).toMatchObject({ role: 'patient', fullName: 'A' });
+      expect(data.email).toBeUndefined();
+      expect(data.patientProfile.create).toMatchObject({ hnHash: hashHn('DEMO0009'), assignedDoctorId: 'd1' });
+      expect(data.patientProfile.create.dateOfBirth).toEqual(new Date('1950-03-04'));
+      expect(tx.caregiverLink.create).not.toHaveBeenCalled();
+      expect(tx.consent.create).not.toHaveBeenCalled();
+      expect(audit.log.mock.calls[0][0]).toMatchObject({ action: 'patient.created', patientId: 'new1' });
+      expect(JSON.stringify(audit.log.mock.calls[0][0])).not.toContain('DEMO0009');
+    });
+
+    it('links caregiver and records paper consent', async () => {
+      tx.user.findUnique.mockResolvedValue({ id: 'c9', role: 'caregiver' });
+      await svc.createPatient(doctor, { fullName: 'A', hn: 'A1', caregiverEmail: 'C@x.co', relationship: 'ลูก', paperConsent: true });
+      expect(tx.user.findUnique).toHaveBeenCalledWith({ where: { email: 'c@x.co' } });
+      expect(tx.caregiverLink.create).toHaveBeenCalledWith({ data: { caregiverId: 'c9', patientId: 'new1', relationship: 'ลูก' } });
+      expect(tx.consent.create.mock.calls[0][0].data).toMatchObject({ patientId: 'new1', type: 'gameplay_data', consentedById: 'd1' });
+    });
+
+    it.each([null, { id: 'x', role: 'doctor' }])('400 when caregiver %j is not found', async (found) => {
+      tx.user.findUnique.mockResolvedValue(found);
+      await expect(svc.createPatient(doctor, { fullName: 'A', hn: 'A1', caregiverEmail: 'c@x.co' }))
+        .rejects.toMatchObject({ status: 400, message: 'ไม่พบบัญชีผู้ดูแลที่ใช้อีเมลนี้' });
+      expect(tx.user.create).not.toHaveBeenCalled();
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('P2002 -> 409 and no audit; other errors propagate', async () => {
+      tx.user.create.mockRejectedValueOnce({ code: 'P2002' });
+      await expect(svc.createPatient(doctor, { fullName: 'A', hn: 'A1' })).rejects.toMatchObject({ status: 409 });
+      tx.user.create.mockRejectedValueOnce(new Error('boom'));
+      await expect(svc.createPatient(doctor, { fullName: 'A', hn: 'A1' })).rejects.toThrow('boom');
+      expect(audit.log).not.toHaveBeenCalled();
+    });
+
+    it('400 on malformed HN', async () => {
+      await expect(svc.createPatient(doctor, { fullName: 'A', hn: '!!' })).rejects.toMatchObject({ status: 400 });
+    });
+  });
 });

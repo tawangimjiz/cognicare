@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { isAllowedPin, type AuditEntry, type CredentialsStatus, type IssueCardResponse } from '@cognicare/shared';
+import { CURRENT_CONSENT_VERSION, isAllowedPin, type AuditEntry, type CreatePatientBody, type CredentialsStatus, type IssueCardResponse } from '@cognicare/shared';
+import { normalizeEmail } from '../auth/credentials';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
@@ -86,6 +87,56 @@ export class PatientAccessService {
       throw e;
     }
     await this.audit_.log({ actor, action: 'patient.credentials.hn_set', patientId });
+  }
+
+  async createPatient(actor: AuthUser, body: CreatePatientBody): Promise<{ patientId: string }> {
+    const hn = normalizeHn(body.hn);
+    let patientId: string;
+    try {
+      patientId = await this.prisma.$transaction(async (tx) => {
+        let caregiverId: string | undefined;
+        if (body.caregiverEmail) {
+          const cg = await tx.user.findUnique({ where: { email: normalizeEmail(body.caregiverEmail) } });
+          if (!cg || cg.role !== 'caregiver') throw new BadRequestException('ไม่พบบัญชีผู้ดูแลที่ใช้อีเมลนี้');
+          caregiverId = cg.id;
+        }
+        const user = await tx.user.create({
+          data: {
+            role: 'patient',
+            fullName: body.fullName.trim(),
+            patientProfile: {
+              create: {
+                hnEncrypted: encryptHn(hn),
+                hnHash: hashHn(hn),
+                assignedDoctorId: actor.id,
+                ...(body.dateOfBirth ? { dateOfBirth: new Date(body.dateOfBirth) } : {}),
+              },
+            },
+          },
+        });
+        if (caregiverId) {
+          await tx.caregiverLink.create({
+            data: { caregiverId, patientId: user.id, relationship: body.relationship?.trim() || null },
+          });
+        }
+        if (body.paperConsent) {
+          await tx.consent.create({
+            data: { patientId: user.id, type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, consentedById: actor.id },
+          });
+        }
+        return user.id;
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002') {
+        throw new ConflictException('HN นี้มีผู้ป่วยในระบบแล้ว');
+      }
+      throw e;
+    }
+    await this.audit_.log({
+      actor, action: 'patient.created', patientId,
+      metadata: { withCaregiver: !!body.caregiverEmail, paperConsent: !!body.paperConsent },
+    });
+    return { patientId };
   }
 
   async audit(actor: AuthUser, patientId: string, limit: number): Promise<AuditEntry[]> {

@@ -16,12 +16,12 @@ describe('AuthService', () => {
   it('register hashes the password and stores jti in redis', async () => {
     prisma.user.findUnique.mockResolvedValue(null);
     prisma.user.create.mockImplementation(async ({ data }: any) => ({ id: 'u1', role: data.role, passwordHash: data.passwordHash }));
-    const res = await svc.register({ email: 'A@x.com', password: 'password123', fullName: 'A', role: 'patient' });
+    const res = await svc.register({ email: 'A@x.com', password: 'password123', fullName: 'A', role: 'caregiver' });
     const data = prisma.user.create.mock.calls[0][0].data;
     expect(data.email).toBe('a@x.com');
     expect(data.passwordHash).not.toBe('password123');
     expect(await bcrypt.compare('password123', data.passwordHash)).toBe(true);
-    expect(data.patientProfile).toEqual({ create: {} });
+    expect(data.patientProfile).toBeUndefined();
     const { jti, sub } = jwt.decode(res.accessToken) as any;
     expect(sub).toBe('u1');
     expect(redis.client.set).toHaveBeenCalledWith(`sess:${jti}`, 'u1', 'EX', 8 * 3600);

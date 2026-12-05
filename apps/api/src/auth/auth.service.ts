@@ -26,7 +26,6 @@ export class AuthService {
         role: body.role,
         fullName: body.fullName.trim(),
         passwordHash: await hashPassword(body.password),
-        ...(body.role === 'patient' ? { patientProfile: { create: {} } } : {}),
       },
       include: { patientProfile: true },
     });

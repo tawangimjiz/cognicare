@@ -37,6 +37,11 @@ async function main() {
   try {
     if (cmd === 'create') {
       const v = validateCreate(args);
+      if (v.role === 'patient') {
+        const u = await createUser(prisma as any, v);
+        console.log(`Created patient (id ${u.id}); set a PIN from the doctor UI`);
+        return;
+      }
       const { password, generated } = await resolvePassword(v.generate, process.env, !!process.stdin.isTTY, promptTwice);
       const u = await createUser(prisma as any, v, password);
       console.log(`Created ${u.role} ${u.email} (id ${u.id})`);

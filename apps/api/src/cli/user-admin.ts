@@ -1,5 +1,7 @@
 /** Pure-ish logic for the admin CLI (prisma/user-admin.ts). Throws CliError for user-facing failures. */
 import { randomBytes } from 'crypto';
+import { normalizeHnInput } from '@cognicare/shared';
+import { encryptHn, hashHn } from '../patient-auth/hn-crypto';
 import { hashPassword, MIN_PASSWORD_LENGTH, normalizeEmail } from '../auth/credentials';
 
 export class CliError extends Error {}
@@ -9,7 +11,7 @@ export type CliRole = (typeof ROLES)[number];
 type Args = Record<string, string | true>;
 
 const FLAGS: Record<string, { value: string[]; bool: string[] }> = {
-  create: { value: ['email', 'name', 'role', 'language'], bool: ['generate'] },
+  create: { value: ['email', 'name', 'role', 'language', 'hn'], bool: ['generate'] },
   link: { value: ['caregiver', 'patient', 'doctor', 'relationship'], bool: [] },
 };
 
@@ -37,13 +39,20 @@ const need = (a: Args, k: string) => {
 };
 
 export function validateCreate(a: Args) {
-  const email = normalizeEmail(need(a, 'email'));
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new CliError(`Invalid email "${email}"`);
   const role = need(a, 'role') as CliRole;
   if (!ROLES.includes(role)) throw new CliError(`--role must be one of ${ROLES.join(', ')}`);
   const language = typeof a.language === 'string' ? a.language.trim() : undefined;
   if (language !== undefined && !/^[a-z]{2}$/.test(language)) throw new CliError('--language must be a 2-letter code (e.g. th, en)');
-  return { email, fullName: need(a, 'name'), role, language, generate: a.generate === true };
+  if (role === 'patient') {
+    if (a.email !== undefined) throw new CliError('Patients sign in with HN + PIN: omit --email and use --hn');
+    const hn = normalizeHnInput(need(a, 'hn'));
+    if (hn === null) throw new CliError('Invalid --hn (letters, digits, / and - only, up to 20 characters)');
+    return { email: undefined, hn, fullName: need(a, 'name'), role, language, generate: false };
+  }
+  if (a.hn !== undefined) throw new CliError('--hn is only for --role patient');
+  const email = normalizeEmail(need(a, 'email'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new CliError(`Invalid email "${email}"`);
+  return { email, hn: undefined, fullName: need(a, 'name'), role, language, generate: a.generate === true };
 }
 
 export const generatePassword = () => randomBytes(15).toString('base64url').slice(0, 20);
@@ -71,7 +80,18 @@ export interface Db {
   caregiverLink: { upsert(a: any): Promise<any> };
 }
 
-export async function createUser(db: Db, v: ReturnType<typeof validateCreate>, password: string) {
+export async function createUser(db: Db, v: ReturnType<typeof validateCreate>, password?: string) {
+  if (v.role === 'patient') {
+    const hn = v.hn!;
+    return db.user.create({
+      data: {
+        role: 'patient',
+        fullName: v.fullName,
+        ...(v.language ? { languagePref: v.language } : {}),
+        patientProfile: { create: { hnEncrypted: encryptHn(hn), hnHash: hashHn(hn) } },
+      },
+    }).catch((e: any) => { throw e?.code === 'P2002' ? new CliError('HN already registered') : e; });
+  }
   const dup = new CliError(`Email already registered: ${v.email}`);
   if (await db.user.findUnique({ where: { email: v.email } })) throw dup;
   // unique(email) is the race backstop: a concurrent insert surfaces as P2002
@@ -80,9 +100,8 @@ export async function createUser(db: Db, v: ReturnType<typeof validateCreate>, p
       email: v.email,
       role: v.role,
       fullName: v.fullName,
-      passwordHash: await hashPassword(password),
+      passwordHash: await hashPassword(password!),
       ...(v.language ? { languagePref: v.language } : {}),
-      ...(v.role === 'patient' ? { patientProfile: { create: {} } } : {}),
     },
   }).catch((e: any) => { throw e?.code === 'P2002' ? dup : e; });
 }
