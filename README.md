@@ -62,6 +62,15 @@ if `JWT_SECRET` is missing, `change-me`, or shorter than 32 characters.
 
 Login is rate limited to 5 attempts per minute per IP.
 
+Patients now log in with HN + PIN (or a QR card). After `npm run db:seed` the 8 seeded patients also have:
+
+| HN | PIN |
+|---|---|
+| `DEMO0001` … `DEMO0008` | `2468` |
+
+The demo patient emails and passwords above still work. 5 wrong PINs lock an HN for 15 minutes. A patient must accept the
+data-use consent (`/patient/consent`) before starting a game.
+
 ## Tests
 
 ```bash
@@ -77,6 +86,8 @@ npx newman run docs/cognicare.postman_collection.json   # needs the API running 
 Day boundaries ("today", streaks, report ranges) use Asia/Bangkok time.
 
 ## Known audit findings
+
+`next build` compiles every page, then exits 1: Next 16.4.3 has a security advisory (upgrading Next is pending a decision), so `npm run build` and the CI web build fail until Next is upgraded.
 
 `npm audit` reports 3 high findings, all one chain: `prisma` -> `@prisma/config` -> `deepmerge-ts` < 8 (GHSA-ggr8-5vv4-36mx, stack exhaustion on recursive object graphs). Only deepmerge-ts 8.0.0 fixes it, and Prisma 6.x pins 7.x; the fix needs Prisma 7/8 (breaking), so it is accepted. It is reachable only in the Prisma CLI (`generate`, `migrate deploy`, `db seed`) merging our own config, never from request handling. `multer` is pinned to 2.5.0 via `overrides` in package.json (GHSA-q7qp-rjg7-q26m) because NestJS 11 pins 2.4.0; drop the override once NestJS ships 2.5+.
 
@@ -138,17 +149,34 @@ Docker (postgres, redis, api, web; db/redis not exposed to the host). The API ru
 |---|---|---|---|
 | `POSTGRES_PASSWORD` | yes | | DB password |
 | `JWT_SECRET` | yes | | 32+ random chars |
+| `HN_ENC_KEY` | yes | | base64 of 32 bytes; encrypts patient HNs (AES-256-GCM). The API refuses to start without it |
+| `HN_LOOKUP_KEY` | yes | | base64 of 32 bytes; HMAC key for HN lookup hashes. The API refuses to start without it |
+| `PIN_MAX_ATTEMPTS` | no | 5 | wrong PINs per HN before lockout |
+| `PIN_LOCK_MINUTES` | no | 15 | lockout length |
+| `PATIENT_LOGIN_THROTTLE_LIMIT` | no | 10 | `/auth/patient/*` requests per minute per IP |
 | `PUBLIC_API_URL` | no | `http://localhost:4000/api` | API URL as seen by browsers; baked into the web build |
 | `WEB_ORIGIN` | no | `http://localhost:3000` | CORS origin allowed by the API |
 | `API_PORT` / `WEB_PORT` | no | 4000 / 3000 | host ports |
 
 ```bash
 export POSTGRES_PASSWORD=... JWT_SECRET=$(openssl rand -hex 24)
+export HN_ENC_KEY=$(openssl rand -base64 32) HN_LOOKUP_KEY=$(openssl rand -base64 32)
 docker compose -f docker-compose.prod.yml up -d --build --wait
 curl localhost:4000/api/health
 ```
 
 Changing `PUBLIC_API_URL` needs `--build`.
+
+### HN keys (PDPA)
+
+Patient HNs are stored encrypted (`hn_encrypted`, `HN_ENC_KEY`) and looked up by an HMAC (`hn_hash`, `HN_LOOKUP_KEY`); PINs
+are bcrypt hashes and card tokens are stored as SHA-256. Both keys are required in **every** environment (also local dev and
+tests): generate each with `openssl rand -base64 32` and keep them in a secret store, never in git. Local dev keys go in the
+git-ignored `apps/api/.env`.
+
+**Back both keys up.** If `HN_ENC_KEY` is lost, stored HNs can no longer be read (HN last 4 in the doctor UI), but login by HN
+still works as long as `HN_LOOKUP_KEY` exists. If `HN_LOOKUP_KEY` is lost, login by HN is impossible until each patient's HN is
+set again (`PUT /patients/:id/hn`, which writes a new hash). Changing a key does not re-encrypt or re-hash existing rows.
 
 The prod stack starts with no accounts (doctors cannot self-register). Domains, games, levels and metric definitions
 are created by the migrations, so sessions work without the seed. For a demo/staging stack only, load the demo data with
@@ -157,7 +185,8 @@ demo accounts with the public password `password123`, so never run it on a real 
 
 ### Production bootstrap (create doctors/caregivers, link them)
 
-Self-registration only offers patient/caregiver, so create the first accounts with the admin CLI (inside the api
+Self-registration only offers caregiver (patients cannot register themselves; doctors add them in the dashboard at
+`/doctor/patients/new`, or with the CLI below), so create the first accounts with the admin CLI (inside the api
 container; the same commands work locally as `npm run user:create -- ...`). Passwords are never taken from argv:
 set `CREATE_USER_PASSWORD`, or use `--generate` (prints a 20-char password once), or omit both to get a hidden prompt
 (needs `-it`, i.e. drop `-T` on non-interactive shells). The commands refuse duplicate emails and never modify existing users.
@@ -165,8 +194,8 @@ set `CREATE_USER_PASSWORD`, or use `--generate` (prints a 20-char password once)
 ```bash
 C="docker compose -f docker-compose.prod.yml exec api"
 $C npm run -s user:create -- --email dr@clinic.example --name "Dr. Somchai" --role doctor --generate
-read -rs PW   # type the password here, never literally in a command (shell history / ps)
-CREATE_USER_PASSWORD="$PW" docker compose -f docker-compose.prod.yml exec -e CREATE_USER_PASSWORD api npm run -s user:create -- --email p@example.com --name "Somchai" --role patient
+# patients have no email or password: they log in with HN + PIN or a QR card (set the PIN / issue the card in the dashboard)
+$C npm run -s user:create -- --role patient --hn 12345/67 --name "Somchai"
 $C npm run -s user:create -- --email c@example.com --name "Daughter" --role caregiver --generate   # --language th|en optional
 
 # idempotent; emails of existing users. --relationship is optional
@@ -175,6 +204,6 @@ $C npm run -s user:link -- --patient p@example.com --doctor dr@clinic.example
 ```
 
 Roles: `patient` (also gets a patient profile), `caregiver`, `doctor`. Exit code is non-zero on any error. To pass a
-variable into the container use `exec -e CREATE_USER_PASSWORD api ...` (as in the patient example above).
+variable into the container use `exec -e CREATE_USER_PASSWORD api ...` (passwords apply to doctor/caregiver only; patients take `--hn` and no password, and `user:link --patient` still looks the patient up by email, so it cannot target HN-only patients; give the caregiver email when adding the patient in the dashboard instead).
 
  CI (`.github/workflows/ci.yml`) runs typecheck, unit + e2e tests and the web build on push/PR to main.
