@@ -1,0 +1,41 @@
+export const ALL_AUDIT_ACTIONS = [
+  'patient.login.pin',
+  'patient.login.card',
+  'patient.login.pin_failed',
+  'patient.login.card_failed',
+  'patient.login.locked',
+  'patient.view.results',
+  'patient.view.progress',
+  'patient.view.report',
+  'patient.list',
+  'patient.credentials.view',
+  'patient.credentials.pin_set',
+  'patient.credentials.card_issued',
+  'patient.credentials.card_revoked',
+  'patient.credentials.hn_set',
+  'consent.granted',
+  'consent.revoked',
+  'patient.created',
+] as const;
+
+export type AuditAction = (typeof ALL_AUDIT_ACTIONS)[number];
+
+export const AUDIT_LABEL_TH: Record<AuditAction, string> = {
+  'patient.login.pin': 'เข้าระบบด้วย PIN',
+  'patient.login.card': 'เข้าระบบด้วยบัตร',
+  'patient.login.pin_failed': 'ใส่ PIN ไม่ถูกต้อง',
+  'patient.login.card_failed': 'ใช้บัตรที่ใช้ไม่ได้แล้ว',
+  'patient.login.locked': 'ใส่ PIN ผิดหลายครั้ง บัญชีถูกล็อกชั่วคราว',
+  'patient.view.results': 'ดูผลการเล่น',
+  'patient.view.progress': 'ดูความก้าวหน้า',
+  'patient.view.report': 'ดูรายงาน',
+  'patient.list': 'ดูรายชื่อผู้ป่วย',
+  'patient.credentials.view': 'ดูข้อมูลการเข้าระบบ',
+  'patient.credentials.pin_set': 'ตั้ง PIN ใหม่',
+  'patient.credentials.card_issued': 'ออกบัตรใหม่',
+  'patient.credentials.card_revoked': 'ยกเลิกบัตร',
+  'patient.credentials.hn_set': 'แก้เลข HN',
+  'consent.granted': 'ให้ความยินยอม',
+  'consent.revoked': 'ยกเลิกความยินยอม',
+  'patient.created': 'เพิ่มผู้ป่วย',
+};
