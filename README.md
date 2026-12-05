@@ -82,6 +82,8 @@ node --test scripts/*.test.mjs   # game publish/fetch scripts (also run by npm t
 npx newman run docs/cognicare.postman_collection.json   # needs the API running on :4000
 ```
 
+Unit and e2e tests need `HN_ENC_KEY` / `HN_LOOKUP_KEY`: they read `apps/api/.env`, and `test/setup-env.ts` fills dummy keys only when there is no `.env`.
+
 `/patient/games/mock` (a fake game that speaks the bridge) exists only in dev (`npm run dev:web`).
 Day boundaries ("today", streaks, report ranges) use Asia/Bangkok time.
 

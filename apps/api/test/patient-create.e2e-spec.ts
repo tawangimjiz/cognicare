@@ -27,9 +27,12 @@ describe('Doctor creates patient (e2e)', () => {
     cgTok = await login('caregiver@cognicare.test');
   });
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: { in: created } } });
-    await prisma.$disconnect();
-    await app.close();
+    try {
+      await prisma.user.deleteMany({ where: { id: { in: created } } });
+    } finally {
+      await prisma.$disconnect();
+      await app.close();
+    }
   });
 
   it('doctor creates patient, sets PIN, patient logs in; duplicate HN -> 409', async () => {

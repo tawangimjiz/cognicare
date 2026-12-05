@@ -20,9 +20,12 @@ describe('Patient login (e2e)', () => {
     await app.init();
   });
   afterAll(async () => {
-    if (userId) await prisma.user.delete({ where: { id: userId } });
-    await prisma.$disconnect();
-    await app.close();
+    try {
+      if (userId) await prisma.user.delete({ where: { id: userId } });
+    } finally {
+      await prisma.$disconnect();
+      await app.close();
+    }
   });
 
   it('logs in with DEMO0001 / 2468, also as " demo 0001 "', async () => {

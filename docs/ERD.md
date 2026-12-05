@@ -7,7 +7,7 @@
 ```mermaid
 erDiagram
     users ||--o| patient_profiles : "1 user (role=patient) has 0..1 profile"
-    users ||--o{ patient_profiles : "assigned_doctor_id (doctor)"
+    users |o--o{ patient_profiles : "assigned_doctor_id (doctor, optional)"
     users ||--o{ caregiver_links : "caregiver_id"
     patient_profiles ||--o{ caregiver_links : "patient_id"
     patient_profiles ||--o{ game_sessions : "patient_id"

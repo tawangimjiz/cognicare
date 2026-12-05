@@ -63,9 +63,12 @@ describe('Patient access management (e2e)', () => {
   });
 
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: { in: [...created, strangerDocId] } } });
-    await prisma.$disconnect();
-    await app.close();
+    try {
+      await prisma.user.deleteMany({ where: { id: { in: [...created, strangerDocId] } } });
+    } finally {
+      await prisma.$disconnect();
+      await app.close();
+    }
   });
 
   it('caregiver linked to the patient can set PIN and issue/revoke card', async () => {

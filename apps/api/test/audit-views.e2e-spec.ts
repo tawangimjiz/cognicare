@@ -20,8 +20,11 @@ describe('Audit of patient-data views (e2e)', () => {
     await app.init();
   });
   afterAll(async () => {
-    await prisma.$disconnect();
-    await app.close();
+    try {
+      await prisma.$disconnect();
+    } finally {
+      await app.close();
+    }
   });
 
   const latest = (where: Record<string, unknown>) =>

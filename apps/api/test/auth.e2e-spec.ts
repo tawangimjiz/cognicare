@@ -21,9 +21,12 @@ describe('Auth (e2e)', () => {
     await app.init();
   });
   afterAll(async () => {
-    await prisma.user.deleteMany({ where: { id: { in: createdIds } } });
-    await prisma.$disconnect();
-    await app.close();
+    try {
+      await prisma.user.deleteMany({ where: { id: { in: createdIds } } });
+    } finally {
+      await prisma.$disconnect();
+      await app.close();
+    }
   });
 
   it('register -> login -> me -> logout -> me 401', async () => {
@@ -60,7 +63,7 @@ describe('Auth (e2e)', () => {
 
   it('rejects doctor self-registration and short passwords with 400', async () => {
     await http().post('/api/auth/register').send({ email: `d-${email}`, password, fullName: 'D', role: 'doctor' }).expect(400);
-    await http().post('/api/auth/register').send({ email: `s-${email}`, password: 'short', fullName: 'S', role: 'patient' }).expect(400);
+    await http().post('/api/auth/register').send({ email: `s-${email}`, password: 'short', fullName: 'S', role: 'caregiver' }).expect(400);
   });
 
   it('401 without token', async () => {
