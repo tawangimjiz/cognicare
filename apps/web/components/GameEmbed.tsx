@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { GAMES, parseGameMessage } from '@cognicare/shared';
 import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, HostToGame, SessionDto, StartSessionResponse } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
+import { ApiError } from '../lib/api';
 
 export interface GameEmbedProps {
   gameId: GameSlug | 'mock' | 'mock-oneback';
@@ -19,6 +21,7 @@ export interface GameEmbedProps {
 export const bridgeId = (id: GameEmbedProps['gameId']): GameSlug => (id === 'mock' ? 'spot' : id === 'mock-oneback' ? 'oneback' : id);
 
 export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fallback }: GameEmbedProps) {
+  const router = useRouter();
   const [state, setState] = useState<'checking' | 'ready' | 'missing'>('checking');
   const frame = useRef<HTMLIFrameElement>(null);
   const sessionId = useRef<string | null>(null);
@@ -89,12 +92,13 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
             break;
         }
       } catch (err) {
+        if (err instanceof ApiError && err.code === 'CONSENT_REQUIRED') { router.replace('/patient/consent'); return; }
         post({ v: 1, source: 'cognicare-host', type: 'error', message: err instanceof Error ? err.message : 'error' });
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [state, gameId, post]);
+  }, [state, gameId, post, router]);
 
   if (state === 'checking') return <div className="muted" role="status">กำลังโหลดเกม...</div>;
   if (state === 'missing') {

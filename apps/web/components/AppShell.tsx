@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { homeFor, useAuth } from '../lib/auth';
 import { Icon } from './Icon';
 
@@ -22,6 +22,12 @@ const DOCTOR_NAV: Nav[] = [
 ];
 const ROLE_LABEL: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
 
+// Patient consent gate state; pages call refresh() after granting/revoking so the gate re-reads the server.
+const ConsentGate = createContext<{ refresh: () => Promise<void> } | null>(null);
+export const useConsentGate = () => useContext(ConsentGate);
+
+const CONSENT_PATH = '/patient/consent';
+
 export function AppShell({ group, children }: { group: 'patient' | 'doctor'; children: ReactNode }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -31,6 +37,26 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
   const leaving = useRef(false); // logout goes to the landing page, not /login
 
   const allowed = !!user && (isDoctor ? user.role !== 'patient' : user.role === 'patient');
+  const [consent, setConsent] = useState<'loading' | 'yes' | 'no' | 'error'>('loading');
+  const onConsentPage = pathname === CONSENT_PATH;
+
+  const refreshConsent = useCallback(async () => {
+    try {
+      const c = await api.consentMe();
+      setConsent(c.gameplay?.active === true ? 'yes' : 'no');
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return; // session handling redirects to /login
+      setConsent('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDoctor && allowed) { setConsent('loading'); void refreshConsent(); }
+  }, [isDoctor, allowed, refreshConsent]);
+
+  useEffect(() => {
+    if (!isDoctor && allowed && consent === 'no' && !onConsentPage) router.replace(CONSENT_PATH);
+  }, [isDoctor, allowed, consent, onConsentPage, router]);
 
   useEffect(() => {
     if (loading || leaving.current) return;
@@ -44,13 +70,44 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
 
   if (loading || !user || !allowed) return null;
 
+  if (!isDoctor) {
+    if (consent === 'loading') return null;
+    if (consent === 'error') {
+      return (
+        <div className="cc cc-patient" style={{ padding: 24 }}>
+          <div className="cc-sheet" role="alert" style={{ margin: '0 auto' }}>
+            <h1 style={{ marginTop: 0 }}>เปิดหน้านี้ไม่สำเร็จ</h1>
+            <p>ตรวจสอบสถานะความยินยอมไม่ได้ในตอนนี้ กรุณาลองอีกครั้ง</p>
+            <button className="cc-btn cc-btn-primary" onClick={() => { setConsent('loading'); void refreshConsent(); }}>ลองอีกครั้ง</button>
+          </div>
+        </div>
+      );
+    }
+    if (consent === 'no' && !onConsentPage) return null; // redirecting
+  }
+
+  const doLogout = async () => { leaving.current = true; await logout(); router.replace('/'); };
+
+  if (!isDoctor && onConsentPage) {
+    return (
+      <ConsentGate.Provider value={{ refresh: refreshConsent }}>
+        <div className="cc cc-patient" style={{ display: 'flex', flexDirection: 'column' }}>
+          <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', padding: '20px 24px', maxWidth: 1200, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
+            <span style={{ fontFamily: 'var(--font-display),serif', fontWeight: 700, fontSize: 22 }}>CogniCare</span>
+            <button className="cc-btn cc-btn-outline" onClick={doLogout}>ออกจากระบบ</button>
+          </header>
+          <main style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '8px 24px 64px' }}>{children}</main>
+        </div>
+      </ConsentGate.Provider>
+    );
+  }
+
   const nav = isDoctor ? DOCTOR_NAV : PATIENT_NAV;
   const go = (href: string) => router.push(href);
-  const doLogout = async () => { leaving.current = true; await logout(); router.replace('/'); };
   const initial = user.fullName.replace(/^(คุณ|นพ\.|พญ\.)\s*/, '').charAt(0) || (isDoctor ? 'พ' : 'ส');
 
   return (
-    <>
+    <ConsentGate.Provider value={{ refresh: refreshConsent }}>
       <header className="dock app-dock">
         <div className="app-bar glass glass-bar">
           <div className="brand"><div className="brand-mark"><Icon name="brain" size={20} color="#fff" /></div><div className="brand-name">CogniCare</div></div>
@@ -84,6 +141,6 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
           ))}
         </div>
       </nav>
-    </>
+    </ConsentGate.Provider>
   );
 }

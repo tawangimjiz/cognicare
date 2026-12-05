@@ -1,7 +1,10 @@
 'use client';
-import type { AccessibilitySettings } from '@cognicare/shared';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { AccessibilitySettings, ConsentStatus } from '@cognicare/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { useConsentGate } from './AppShell';
 
 const DEFAULTS: AccessibilitySettings = { notif: true, sound: true, largeText: false };
 const ROWS: [string, keyof AccessibilitySettings][] = [
@@ -12,6 +15,28 @@ const ROWS: [string, keyof AccessibilitySettings][] = [
 
 export function Settings() {
   const { user, setUser } = useAuth();
+  const router = useRouter();
+  const gate = useConsentGate();
+  const isPatient = user?.role === 'patient';
+  const [consent, setConsent] = useState<ConsentStatus | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [consentErr, setConsentErr] = useState('');
+
+  useEffect(() => {
+    if (isPatient) api.consentMe().then(setConsent).catch(() => setConsentErr('ตรวจสอบสถานะความยินยอมไม่สำเร็จ'));
+  }, [isPatient]);
+
+  async function revoke() {
+    setConsentErr('');
+    try {
+      await api.revokeConsentMe();
+      await gate?.refresh();
+      router.replace('/patient/consent');
+    } catch {
+      setConsentErr('ยกเลิกความยินยอมไม่สำเร็จ กรุณาลองอีกครั้ง');
+    }
+  }
+
   if (!user) return null;
   const cur = { ...DEFAULTS, ...user.settings };
 
@@ -38,6 +63,25 @@ export function Settings() {
         ))}
         <div className="muted" style={{ fontSize: '0.85rem', marginTop: 6 }}>การเปิด &quot;ตัวอักษรขนาดใหญ่&quot; จะเพิ่มขนาดตัวอักษรทั่วทั้งแอปเพื่อให้อ่านง่ายขึ้น</div>
       </div>
+      {isPatient && (
+        <div className="cc cc-patient" style={{ background: 'none', minHeight: 0, marginTop: 16, maxWidth: 520 }}>
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <div style={{ fontWeight: 600 }}>ความยินยอม</div>
+            <div>{consent?.gameplay?.active ? 'ยินยอมให้เก็บผลการเล่นแล้ว' : consent ? 'ยังไม่ได้ยินยอม' : 'กำลังตรวจสอบ...'}</div>
+            {consent?.gameplay?.active && !confirming && (
+              <button className="cc-btn cc-btn-danger" onClick={() => setConfirming(true)}>ยกเลิกความยินยอม</button>
+            )}
+            {confirming && (
+              <div className="cc-confirm" role="alertdialog" aria-label="ยืนยันการยกเลิกความยินยอม">
+                <div>ยกเลิกแล้วจะเล่นเกมไม่ได้จนกว่าจะยินยอมใหม่</div>
+                <button className="cc-btn cc-btn-danger" onClick={revoke}>ยืนยันยกเลิกความยินยอม</button>
+                <button className="cc-btn cc-btn-outline" onClick={() => setConfirming(false)}>ไม่ยกเลิก</button>
+              </div>
+            )}
+            {consentErr && <div className="cc-err" role="alert">{consentErr}</div>}
+          </div>
+        </div>
+      )}
     </>
   );
 }
