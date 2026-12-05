@@ -1,7 +1,9 @@
+import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
 import type {
   ActivityDto, AlertsResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings,
+  AuditEntry, ConsentRecord, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
 
 export type { ActivityDto };
@@ -10,7 +12,7 @@ const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const TOKEN_KEY = 'cognicare.token';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -42,7 +44,7 @@ async function req<T>(method: string, path: string, body?: unknown, opts: { noRe
       if (typeof window !== 'undefined' && !location.pathname.startsWith('/login')) location.assign('/login');
     }
     const m = data?.message;
-    throw new ApiError(res.status, Array.isArray(m) ? m.join(', ') : m ?? res.statusText);
+    throw new ApiError(res.status, Array.isArray(m) ? m.join(', ') : m ?? res.statusText, typeof data?.code === 'string' ? data.code : undefined);
   }
   return data as T;
 }
@@ -68,4 +70,19 @@ export const api = {
   alerts: () => req<AlertsResponse>('GET', '/alerts'),
   report: (userId: string, f: { from?: string; to?: string } = {}) => req<ReportResponse>('GET', `/report/${userId}${qs(f)}`),
   leaderboard: (gameId: GameSlug) => req<LeaderboardResponse>('GET', `/leaderboard/${gameId}`),
+  patientPinLogin: (hn: string, pin: string) => req<AuthResponse>('POST', '/auth/patient/pin', { hn, pin }, { noRedirect: true }),
+  patientCardLogin: (token: string) => req<AuthResponse>('POST', '/auth/patient/card', { token }, { noRedirect: true }),
+  credentials: (id: string) => req<CredentialsStatus>('GET', `/patients/${id}/credentials`),
+  setPin: (id: string, pin: string) => req<void>('PUT', `/patients/${id}/pin`, { pin }),
+  issueCard: (id: string) => req<IssueCardResponse>('POST', `/patients/${id}/card`),
+  revokeCard: (id: string) => req<void>('DELETE', `/patients/${id}/card`),
+  setHn: (id: string, hn: string) => req<void>('PUT', `/patients/${id}/hn`, { hn }),
+  patientAudit: (id: string, limit?: number) => req<AuditEntry[]>('GET', `/patients/${id}/audit${qs({ limit })}`),
+  createPatient: (b: CreatePatientBody) => req<{ patientId: string }>('POST', '/patients', b),
+  consentMe: () => req<ConsentStatus>('GET', '/consents/me'),
+  grantConsent: (version: string) => req<void>('POST', '/consents/me', { type: 'gameplay_data', version }),
+  revokeConsentMe: () => req<void>('DELETE', '/consents/me/gameplay_data'),
+  patientConsents: (id: string) => req<ConsentRecord[]>('GET', `/patients/${id}/consents`),
+  recordPaperConsent: (id: string) => req<void>('POST', `/patients/${id}/consents`, { type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, paperSigned: true }),
+  revokeConsentFor: (id: string) => req<void>('DELETE', `/patients/${id}/consents/gameplay_data`),
 };

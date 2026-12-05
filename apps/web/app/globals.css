@@ -393,3 +393,47 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
   .glass::before,.glass::after{display:none;}
   .lp-links a,.topnav button,.tabbar button,.role-chip,.field-label{color:var(--c-text);}
 }
+
+/* ---- "ปฏิทินฉีก" design (additive, scoped under .cc) ---- */
+.cc{
+  --cc-bg:#DCE8E1; --cc-paper:#FFFFFF; --cc-ink:#1E2B4F; --cc-muted:#4F5B73;
+  --cc-red:#B8262B; --cc-green:#1F6E48; --cc-line:#9DBBAC; --cc-soft:#B9D3C6;
+  min-height:100vh; background:var(--cc-bg); color:var(--cc-ink);
+  font-family:var(--font-body),'Noto Sans Thai',sans-serif; font-size:18px; line-height:1.55;
+}
+.cc-patient{font-size:19px; line-height:1.6;}
+.cc h1,.cc h2,.cc h3{font-family:var(--font-display),serif;}
+.cc a{color:var(--cc-ink);}
+.cc a:hover{color:var(--cc-red);}
+.cc :focus-visible{outline:3px solid var(--cc-red); outline-offset:3px;}
+.cc-sheet{
+  position:relative; width:100%; max-width:560px; background:var(--cc-paper);
+  border-radius:6px 6px 16px 16px; box-shadow:0 30px 60px -30px rgba(30,43,79,.45);
+  padding:64px clamp(20px,5vw,44px) 36px; overflow:hidden;
+}
+.cc-sheet::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:36px; background-color:var(--cc-red);
+  background-image:radial-gradient(circle,var(--cc-bg) 5px,transparent 5.5px);
+  background-size:40px 36px; background-position:center; background-repeat:repeat-x;
+}
+.cc-btn{
+  font:inherit; font-weight:600; min-height:52px; padding:0 18px; border:2px solid transparent; border-radius:8px;
+  background:var(--cc-ink); color:#fff; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:10px;
+}
+.cc-btn:disabled{opacity:.5; cursor:not-allowed;}
+.cc-btn-primary{background:var(--cc-ink); color:#fff;}
+.cc-patient .cc-btn{min-height:64px; font-size:21px; border-radius:999px;}
+.cc-btn-outline{background:#fff; color:var(--cc-ink); border-color:var(--cc-ink);}
+.cc-btn-danger{background:#fff; color:var(--cc-red); border-color:var(--cc-red);}
+.cc-field{display:flex; flex-direction:column; gap:6px;}
+.cc-field label{font-weight:600;}
+.cc-input{
+  font:inherit; min-height:52px; padding:0 14px; border:2px solid var(--cc-line); border-radius:12px;
+  background:#fff; color:var(--cc-ink); width:100%;
+}
+.cc-patient .cc-input{height:72px; font-family:var(--font-display),serif; font-size:32px; letter-spacing:.08em; padding:0 20px;}
+.cc-toast{background:var(--cc-green); color:#fff; border-radius:10px; padding:12px 18px; font-weight:600;}
+.cc-confirm{
+  background:#fff; border:2px solid var(--cc-red); border-radius:12px; padding:16px 20px;
+  display:flex; flex-direction:column; gap:12px;
+}

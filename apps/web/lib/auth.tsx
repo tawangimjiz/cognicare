@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Role, UserDto } from '@cognicare/shared';
+import type { AuthResponse, Role, UserDto } from '@cognicare/shared';
 import { api, tokenStore } from './api';
 
 interface AuthCtx {
@@ -8,6 +8,8 @@ interface AuthCtx {
   loading: boolean;
   /** Logs in; if the account's role is not in `allowed`, the session is revoked and an Error is thrown. */
   login(email: string, password: string, allowed?: Role[]): Promise<UserDto>;
+  loginWithPin(hn: string, pin: string): Promise<UserDto>;
+  loginWithCard(token: string): Promise<UserDto>;
   logout(): Promise<void>;
   setUser(u: UserDto | null): void;
 }
@@ -48,13 +50,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r.user;
   }, []);
 
+  const acceptPatient = useCallback(async (r: AuthResponse) => {
+    tokenStore.set(r.accessToken);
+    if (r.user.role !== 'patient') {
+      await api.logout().catch(() => undefined);
+      tokenStore.clear();
+      throw new Error('บทบาทของบัญชีไม่ตรงกับที่เลือก');
+    }
+    setUser(r.user);
+    return r.user;
+  }, []);
+
+  const loginWithPin = useCallback(async (hn: string, pin: string) => acceptPatient(await api.patientPinLogin(hn, pin)), [acceptPatient]);
+  const loginWithCard = useCallback(async (token: string) => acceptPatient(await api.patientCardLogin(token)), [acceptPatient]);
+
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
   }, []);
 
-  return <Ctx.Provider value={{ user, loading, login, logout, setUser }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, loginWithPin, loginWithCard, logout, setUser }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): AuthCtx {
