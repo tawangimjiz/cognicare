@@ -1,0 +1,52 @@
+'use client';
+import { useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Role } from '@cognicare/shared';
+import { ApiError } from '../../lib/api';
+import { homeFor, useAuth } from '../../lib/auth';
+
+const STAFF_ROLES: Role[] = ['doctor', 'caregiver'];
+
+export function StaffLoginForm() {
+  const router = useRouter();
+  const { login } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [pwVisible, setPwVisible] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!email.trim() || !password) { setError('กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      const u = await login(email.trim(), password, STAFF_ROLES);
+      router.replace(homeFor(u.role));
+    } catch (err) {
+      if (err instanceof ApiError) setError(err.status === 401 ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : err.status === 429 ? 'ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่' : err.message);
+      else setError('บัญชีนี้ไม่ใช่บัญชีแพทย์หรือผู้ดูแล กรุณาเลือกบทบาทให้ถูกต้อง');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="cc-stack" onSubmit={submit} noValidate>
+      <h1>สำหรับแพทย์และผู้ดูแล</h1>
+      <div className="cc-field">
+        <label htmlFor="login-email">อีเมล</label>
+        <input id="login-email" className="cc-input" type="email" autoComplete="username" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <div className="cc-field">
+        <label htmlFor="login-password">รหัสผ่าน</label>
+        <input id="login-password" className="cc-input" type={pwVisible ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button type="button" className="cc-link" onClick={() => setPwVisible((v) => !v)}>{pwVisible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}</button>
+      </div>
+      {error && <p role="alert" className="cc-err">{error}</p>}
+      <button type="submit" className="cc-btn cc-btn-primary" disabled={busy}>เข้าสู่ระบบ</button>
+      <p className="cc-muted">บัญชีแพทย์สร้างโดยผู้ดูแลระบบของคลินิก ผู้ดูแลจะเห็นเฉพาะผู้ป่วยที่เชื่อมไว้กับบัญชีของตน</p>
+    </form>
+  );
+}
