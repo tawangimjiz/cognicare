@@ -2,15 +2,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { isAllowedPin, type AuditEntry, type ConsentRecord, type CredentialsStatus, type Role } from '@cognicare/shared';
+import { isAllowedPin, normalizeHnInput, type AuditEntry, type ConsentRecord, type CredentialsStatus, type Role } from '@cognicare/shared';
 import { api, ApiError } from '../../../../../lib/api';
 import { useAuth } from '../../../../../lib/auth';
+import { cardStore, type StoredCard } from '../../../../../lib/card-store';
 import { formatDate } from '../../../../../lib/format';
 
 const SHELL = { minHeight: 0, background: 'transparent' } as const;
 const SECTION = { background: '#fff', borderRadius: 12, padding: '20px 24px' } as const;
 const H2 = { fontSize: 22, margin: 0 } as const;
 const NOTE = { color: 'var(--cc-muted)', margin: '12px 0 0' } as const;
+const HN_BAD = 'ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข - และ / ไม่เกิน 20 ตัว';
 const ROLE_TH: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -35,8 +37,9 @@ export default function PatientAccessPage() {
   const [confirming, setConfirming] = useState<'issue' | 'revoke' | null>(null);
   const [cardErr, setCardErr] = useState('');
   const [consentErr, setConsentErr] = useState('');
-  const [hasUrl, setHasUrl] = useState(false);
-  const key = `cc.card.${id}`;
+  const [hn, setHn] = useState('');
+  const [hnErr, setHnErr] = useState('');
+  const [card, setCard] = useState<StoredCard | null>(null);
 
   const refresh = useCallback(async () => {
     const [c, a] = await Promise.all([api.credentials(id), api.patientAudit(id, 20)]);
@@ -45,10 +48,10 @@ export default function PatientAccessPage() {
   const refreshConsents = useCallback(async () => setConsents(await api.patientConsents(id)), [id]);
 
   useEffect(() => {
-    setHasUrl(sessionStorage.getItem(key) !== null);
+    setCard(cardStore.load(id));
     api.patients().then((l) => setName(l.find((p) => p.id === id)?.fullName ?? '')).catch(() => undefined);
     Promise.all([refresh(), refreshConsents()]).catch((e) => setLoadErr(e instanceof ApiError ? e.message : 'โหลดข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง'));
-  }, [id, key, refresh, refreshConsents]);
+  }, [id, refresh, refreshConsents]);
 
   async function run(fn: () => Promise<void>, onErr: (m: string) => void, ok: string) {
     if (busy) return;
@@ -68,10 +71,27 @@ export default function PatientAccessPage() {
     const action = confirming;
     setConfirming(null); setCardErr('');
     if (action === 'issue') {
-      void run(async () => { const r = await api.issueCard(id); sessionStorage.setItem(key, r.cardUrl); setHasUrl(true); }, setCardErr, 'ออกบัตรใหม่แล้ว พิมพ์บัตรได้เลย');
+      void run(async () => {
+        const r = await api.issueCard(id);
+        const c = { url: r.cardUrl, issuedAt: r.issuedAt, issuedBy: user?.id ?? '' };
+        cardStore.save(id, c); setCard(c);
+      }, setCardErr, 'ออกบัตรใหม่แล้ว พิมพ์บัตรได้เลย');
     } else if (action === 'revoke') {
-      void run(async () => { await api.revokeCard(id); sessionStorage.removeItem(key); setHasUrl(false); }, setCardErr, 'ยกเลิกบัตรแล้ว');
+      void run(async () => { await api.revokeCard(id); cardStore.remove(id); setCard(null); }, setCardErr, 'ยกเลิกบัตรแล้ว');
     }
+  }
+
+  const hnTypedBad = hn.trim() !== '' && normalizeHnInput(hn) === null;
+  const hnMsg = hnErr || (hnTypedBad ? HN_BAD : '');
+  function saveHn() {
+    setHnErr('');
+    const normalized = normalizeHnInput(hn);
+    if (!normalized) { setHnErr(hn.trim() ? HN_BAD : 'กรอกเลข HN'); return; }
+    void run(async () => {
+      try { await api.setHn(id, normalized); }
+      catch (e) { throw e instanceof ApiError && e.status === 409 ? new ApiError(409, 'HN นี้มีผู้ป่วยในระบบแล้ว') : e; }
+      setHn('');
+    }, setHnErr, 'บันทึกเลข HN แล้ว');
   }
 
   const heldBusy = busy || confirming !== null;
@@ -140,7 +160,7 @@ export default function PatientAccessPage() {
                 )}
                 {!confirming && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                    {hasUrl && cred?.cardActive && <Link href={`/doctor/patients/${id}/card/print`} className="cc-btn cc-btn-primary" style={{ textDecoration: 'none' }}>พิมพ์บัตร</Link>}
+                    {card && cred?.cardActive && card.issuedBy === user?.id && card.issuedAt === cred.cardIssuedAt && <Link href={`/doctor/patients/${id}/card/print`} className="cc-btn cc-btn-primary" style={{ textDecoration: 'none' }}>พิมพ์บัตร</Link>}
                     <button className="cc-btn cc-btn-outline" disabled={heldBusy} onClick={() => setConfirming('issue')}>ออกบัตรใหม่</button>
                     <button className="cc-btn cc-btn-danger" disabled={heldBusy} onClick={() => setConfirming('revoke')}>ยกเลิกบัตร (เมื่อบัตรหาย)</button>
                   </div>
@@ -149,6 +169,24 @@ export default function PatientAccessPage() {
               </div>
               <p style={NOTE}>บัตรไม่มีเลข HN พิมพ์ได้เฉพาะตอนออกบัตร ถ้าปิดหน้านี้ไปแล้วต้องออกบัตรใหม่</p>
             </section>
+
+            {isDoc && (
+              <section aria-labelledby="hnh2" style={SECTION}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
+                  <h2 id="hnh2" style={H2}>เลข HN</h2>
+                  <span style={{ color: cred?.hasHn ? 'var(--cc-green)' : 'var(--cc-red)', fontWeight: 600 }}>{!cred ? '' : cred.hasHn ? `มี HN แล้ว (••••${cred.hnLast4 ?? ''})` : 'ยังไม่มี HN'}</span>
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end', marginTop: 14 }}>
+                  <div className="cc-field" style={{ flex: '1 1 220px' }}>
+                    <label htmlFor="hnin">เลข HN ใหม่</label>
+                    <input id="hnin" className="cc-input" value={hn} onChange={(e) => { setHn(e.target.value); setHnErr(''); }} autoComplete="off" aria-describedby="hnerr" aria-invalid={!!hnMsg} style={hnMsg ? { borderColor: 'var(--cc-red)' } : undefined} />
+                  </div>
+                  <button className="cc-btn cc-btn-primary" disabled={busy} onClick={saveHn}>แก้เลข HN</button>
+                </div>
+                <p id="hnerr" role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: '8px 0 0' }}>{hnMsg}</p>
+                <p style={NOTE}>เก็บแบบเข้ารหัส และไม่แสดงบนบัตรเข้าระบบ</p>
+              </section>
+            )}
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

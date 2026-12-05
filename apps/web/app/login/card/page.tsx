@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cardTokenFromHash } from '@cognicare/shared';
 import { ApiError } from '../../../lib/api';
-import { useAuth } from '../../../lib/auth';
+import { RoleMismatchError, useAuth } from '../../../lib/auth';
 
 export default function CardLoginPage() {
   const router = useRouter();
@@ -21,7 +21,7 @@ export default function CardLoginPage() {
     if (!token) { setError('ไม่พบข้อมูลบัตร กรุณาสแกนบัตรอีกครั้ง'); return; }
     loginWithCard(token)
       .then(() => router.replace('/patient'))
-      .catch((e) => setError(e instanceof ApiError || e instanceof Error ? e.message : 'เกิดข้อผิดพลาด ลองอีกครั้ง'));
+      .catch((e) => setError(e instanceof ApiError || e instanceof RoleMismatchError ? e.message : 'เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง'));
   }, [loginWithCard, router]);
 
   return (

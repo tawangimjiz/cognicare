@@ -5,6 +5,7 @@ import type {
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings,
   AuditEntry, ConsentRecord, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
+import { cardStore } from './card-store';
 
 export type { ActivityDto };
 
@@ -23,7 +24,8 @@ export const tokenStore = {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   },
   set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } },
-  clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
+  // Every sign-out path (logout, 401, role mismatch) goes through here, so card URLs go with the token.
+  clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } cardStore.clearAll(); },
 };
 
 async function req<T>(method: string, path: string, body?: unknown, opts: { noRedirect?: boolean } = {}): Promise<T> {

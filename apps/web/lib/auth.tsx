@@ -14,6 +14,11 @@ interface AuthCtx {
   setUser(u: UserDto | null): void;
 }
 
+/** Thrown when the account's role is not the one the login form is for; its message is Thai and safe to show. */
+export class RoleMismatchError extends Error {
+  constructor() { super('บทบาทของบัญชีไม่ตรงกับที่เลือก'); }
+}
+
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -44,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (allowed && !allowed.includes(r.user.role)) {
       await api.logout().catch(() => undefined);
       tokenStore.clear();
-      throw new Error('บทบาทของบัญชีไม่ตรงกับที่เลือก');
+      throw new RoleMismatchError();
     }
     setUser(r.user);
     return r.user;
@@ -55,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (r.user.role !== 'patient') {
       await api.logout().catch(() => undefined);
       tokenStore.clear();
-      throw new Error('บทบาทของบัญชีไม่ตรงกับที่เลือก');
+      throw new RoleMismatchError();
     }
     setUser(r.user);
     return r.user;

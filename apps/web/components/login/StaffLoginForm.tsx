@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
 import { ApiError } from '../../lib/api';
-import { homeFor, useAuth } from '../../lib/auth';
+import { RoleMismatchError, homeFor, useAuth } from '../../lib/auth';
 
 const STAFF_ROLES: Role[] = ['doctor', 'caregiver'];
 
@@ -26,7 +26,8 @@ export function StaffLoginForm() {
       router.replace(homeFor(u.role));
     } catch (err) {
       if (err instanceof ApiError) setError(err.status === 401 ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง' : err.status === 429 ? 'ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่' : err.message);
-      else setError('บัญชีนี้ไม่ใช่บัญชีแพทย์หรือผู้ดูแล กรุณาเลือกบทบาทให้ถูกต้อง');
+      else if (err instanceof RoleMismatchError) setError('บัญชีนี้ไม่ใช่บัญชีแพทย์หรือผู้ดูแล กรุณาเลือกบทบาทให้ถูกต้อง');
+      else setError('เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
     } finally {
       setBusy(false);
     }

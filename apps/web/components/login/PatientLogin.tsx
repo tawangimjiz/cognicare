@@ -3,7 +3,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { PIN_LENGTH, normalizeHnInput } from '@cognicare/shared';
 import { ApiError } from '../../lib/api';
-import { useAuth } from '../../lib/auth';
+import { RoleMismatchError, useAuth } from '../../lib/auth';
 import { CardScanner } from './CardScanner';
 import { PinPad } from './PinPad';
 
@@ -21,7 +21,7 @@ export function PatientLogin() {
 
   const fail = (e: unknown) => (e instanceof ApiError
     ? (e.status === 429 ? 'ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่' : e.message)
-    : e instanceof Error ? e.message : 'เกิดข้อผิดพลาด ลองอีกครั้ง');
+    : e instanceof RoleMismatchError ? e.message : 'เชื่อมต่อไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
 
   function toPin(e: FormEvent) {
     e.preventDefault();

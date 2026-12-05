@@ -7,7 +7,7 @@ export type PatientStatus = 'watch' | 'improving' | 'stable' | 'new';
 
 export interface AccessibilitySettings { notif: boolean; sound: boolean; largeText: boolean }
 export interface UserDto { id: string; role: Role; fullName: string; email: string | null; languagePref: string; settings: AccessibilitySettings | null }
-export interface RegisterBody { email: string; password: string /* min 8 */; fullName: string; role: 'patient' | 'caregiver' }
+export interface RegisterBody { email: string; password: string /* min 8 */; fullName: string; role: 'caregiver' }
 export interface LoginBody { email: string; password: string }
 export interface AuthResponse { accessToken: string; user: UserDto }
 

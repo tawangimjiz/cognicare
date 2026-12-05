@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import QRCode from 'qrcode';
 import { api } from '../../../../../../lib/api';
+import { useAuth } from '../../../../../../lib/auth';
+import { cardStore } from '../../../../../../lib/card-store';
 
 const PRINT_CSS = `
 @page { size: 85.6mm 54mm; margin: 0 }
@@ -23,12 +25,19 @@ const PRINT_CSS = `
 
 export default function PrintCardPage() {
   const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [svg, setSvg] = useState('');
   const [name, setName] = useState('');
 
   useEffect(() => {
-    setUrl(sessionStorage.getItem(`cc.card.${id}`));
+    if (!user) return;
+    const card = cardStore.load(id);
+    // only the person who issued this card in this tab may print it
+    setUrl(card && card.issuedBy === user.id ? card.url : null);
+  }, [id, user]);
+
+  useEffect(() => {
     api.patients().then((l) => setName(l.find((p) => p.id === id)?.fullName ?? '')).catch(() => undefined);
   }, [id]);
 
