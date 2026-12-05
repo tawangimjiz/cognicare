@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { GAMES, type AlertsResponse, type PatientSummary, type SessionDto } from '@cognicare/shared';
@@ -47,6 +48,11 @@ function Home() {
 
   return (
     <>
+      {!readOnly && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <button className="btn btn-primary" onClick={() => router.push('/doctor/patients/new')}>เพิ่มผู้ป่วย</button>
+        </div>
+      )}
       <div className="stat-grid">
         {kpis.map((k) => (
           <div key={k.label} className="card">
@@ -69,6 +75,7 @@ function Home() {
                 <div className="h2">{sel.fullName}</div>
                 <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี{sel.severity && <> · <span className="badge-pill" style={{ background: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}>{sel.severity}</span></>}</div>
               </div>
+              <Link href={`/doctor/patients/${sel.id}/access`} style={{ color: 'var(--c-primary)', fontWeight: 600 }}>การเข้าระบบและความยินยอม</Link>
               {hasHistory ? (
                 <>
                   <div style={{ display: 'flex', justifyContent: 'center' }}><Radar baseline={sel.baseline} current={sel.current} /></div>
