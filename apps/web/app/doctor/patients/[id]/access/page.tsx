@@ -12,26 +12,6 @@ const SECTION = { background: '#fff', borderRadius: 12, padding: '20px 24px' } a
 const H2 = { fontSize: 22, margin: 0 } as const;
 const NOTE = { color: 'var(--cc-muted)', margin: '12px 0 0' } as const;
 const ROLE_TH: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
-const ACTION_TH: Record<string, string> = {
-  'consent.granted': 'ยินยอมให้เก็บผลการเล่น',
-  'consent.revoked': 'ยกเลิกความยินยอม',
-  'patient.created': 'เพิ่มผู้ป่วย',
-  'patient.credentials.card_issued': 'ออกบัตรใหม่',
-  'patient.credentials.card_revoked': 'ยกเลิกบัตร',
-  'patient.credentials.hn_set': 'แก้เลข HN',
-  'patient.credentials.pin_set': 'ตั้ง PIN ใหม่',
-  'patient.credentials.view': 'ดูหน้าการเข้าระบบ',
-  'patient.list': 'ดูรายชื่อผู้ป่วย',
-  'patient.login.card': 'เข้าระบบด้วยบัตร',
-  'patient.login.card_failed': 'ใช้บัตรเข้าระบบไม่สำเร็จ',
-  'patient.login.locked': 'ใส่ PIN ผิดหลายครั้ง บัญชีถูกล็อก',
-  'patient.login.pin': 'เข้าระบบด้วย PIN',
-  'patient.login.pin_failed': 'ใส่ PIN ผิด',
-  'patient.view.progress': 'ดูความคืบหน้า',
-  'patient.view.report': 'ดูรายงาน',
-  'patient.view.results': 'ดูผลการเล่น',
-};
-const DANGER_ACTIONS = new Set(['patient.login.locked', 'patient.login.pin_failed', 'patient.login.card_failed', 'patient.credentials.card_revoked', 'consent.revoked']);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -199,7 +179,7 @@ export default function PatientAccessPage() {
                       <tr key={i} style={{ borderBottom: '1px solid var(--cc-bg)' }}>
                         <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{when(a.at)}</td>
                         <td style={{ padding: '8px 10px' }}>{who(a)}</td>
-                        <td style={{ padding: '8px 10px', color: DANGER_ACTIONS.has(a.action) ? 'var(--cc-red)' : undefined, fontWeight: DANGER_ACTIONS.has(a.action) ? 600 : 400 }}>{ACTION_TH[a.action] ?? a.action}</td>
+                        <td style={{ padding: '8px 10px' }}>{a.action}</td>
                       </tr>
                     ))}
                     {audit && audit.length === 0 && <tr><td colSpan={3} style={{ padding: '12px 10px', color: 'var(--cc-muted)' }}>ยังไม่มีรายการ</td></tr>}
