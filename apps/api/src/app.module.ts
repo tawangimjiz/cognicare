@@ -5,6 +5,7 @@ import { GamesModule } from './games/games.module';
 import { HealthController } from './health/health.controller';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
 import { PatientAuthModule } from './patient-auth/patient-auth.module';
+import { PatientAccessModule } from './patient-access/patient-access.module';
 import { PatientsModule } from './patients/patients.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProgressModule } from './progress/progress.module';
@@ -16,7 +17,7 @@ import { UsersModule } from './users/users.module';
   imports: [
     PrismaModule, RedisModule, AuditModule,
     AuthModule, UsersModule, GamesModule,
-    SessionsModule, ProgressModule, PatientsModule, LeaderboardModule, PatientAuthModule,
+    SessionsModule, ProgressModule, PatientsModule, LeaderboardModule, PatientAuthModule, PatientAccessModule,
   ],
   controllers: [HealthController],
 })
