@@ -21,6 +21,6 @@ import { RolesGuard } from './roles.guard';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtAuthGuard, RolesGuard],
-  exports: [JwtModule, JwtAuthGuard, RolesGuard],
+  exports: [AuthService, ThrottlerModule, JwtModule, JwtAuthGuard, RolesGuard],
 })
 export class AuthModule {}

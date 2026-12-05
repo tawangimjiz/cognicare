@@ -30,7 +30,7 @@ export class AuthService {
       },
       include: { patientProfile: true },
     });
-    return this.issue(user);
+    return this.issueFor(user);
   }
 
   async login(body: LoginBody): Promise<AuthResponse> {
@@ -41,14 +41,14 @@ export class AuthService {
     if (!user || !user.passwordHash || !(await bcrypt.compare(body.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    return this.issue(user);
+    return this.issueFor(user);
   }
 
   async logout(jti: string): Promise<void> {
     await this.redis.client.del(`sess:${jti}`);
   }
 
-  private async issue(user: Parameters<UsersService['toDto']>[0]): Promise<AuthResponse> {
+  async issueFor(user: Parameters<UsersService['toDto']>[0]): Promise<AuthResponse> {
     const jti = randomUUID();
     const accessToken = await this.jwt.signAsync({ sub: user.id, role: user.role, jti });
     const { exp, iat } = this.jwt.decode(accessToken) as { exp: number; iat: number };
