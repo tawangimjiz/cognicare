@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { ConsentsModule } from './consents/consents.module';
 import { GamesModule } from './games/games.module';
 import { HealthController } from './health/health.controller';
 import { LeaderboardModule } from './leaderboard/leaderboard.module';
@@ -18,6 +19,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule, RedisModule, AuditModule,
     AuthModule, UsersModule, GamesModule,
     SessionsModule, ProgressModule, PatientsModule, LeaderboardModule, PatientAuthModule, PatientAccessModule,
+    ConsentsModule,
   ],
   controllers: [HealthController],
 })

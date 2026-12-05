@@ -29,7 +29,8 @@ function setup(over: any = {}) {
     ...over,
   };
   const redis: any = { client: { del: jest.fn(), zadd: jest.fn() } };
-  return { svc: new SessionsService(prisma, redis), prisma, redis, tx };
+  const consents: any = { hasActive: jest.fn().mockResolvedValue(true) };
+  return { svc: new SessionsService(prisma, redis, consents), prisma, redis, tx, consents };
 }
 const body = (extra: any = {}) => ({
   status: 'completed', totalDurationMs: 60000,
@@ -41,6 +42,14 @@ describe('SessionsService.start', () => {
     const { svc, prisma } = setup();
     expect(await svc.start(P, { gameId: 'spot', tier: 2 })).toEqual({ sessionId: 's1', startedAt: '2026-01-01T00:00:00.000Z' });
     expect(prisma.gameSession.create).toHaveBeenCalledWith({ data: { patientId: P, gameId: 'g1', levelId: 'l1', difficultyTier: 2 } });
+  });
+  it('403 CONSENT_REQUIRED without consent and creates no session', async () => {
+    const { svc, prisma, consents } = setup();
+    consents.hasActive.mockResolvedValue(false);
+    const err: any = await svc.start(P, { gameId: 'spot', tier: 1 }).catch((e) => e);
+    expect(err).toBeInstanceOf(ForbiddenException);
+    expect(err.getResponse()).toEqual({ code: 'CONSENT_REQUIRED', message: 'ต้องยินยอมให้เก็บผลการเล่นก่อนเริ่มเกม' });
+    expect(prisma.gameSession.create).not.toHaveBeenCalled();
   });
   it('400 on unknown game / tier', async () => {
     const a = setup({ game: { findUnique: jest.fn().mockResolvedValue(null) } });

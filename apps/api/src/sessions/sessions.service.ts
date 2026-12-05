@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DOMAINS, isValidMetrics, type GameSlug, type SessionDto, type StartSessionResponse } from '@cognicare/shared';
+import { ConsentsService } from '../consents/consents.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { addDays, mean, startOfDay } from '../scoring/dates';
@@ -27,9 +28,16 @@ export function toSessionDto(s: any): SessionDto {
 
 @Injectable()
 export class SessionsService {
-  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
+    private readonly consents: ConsentsService,
+  ) {}
 
   async start(patientId: string, body: StartSessionDto): Promise<StartSessionResponse> {
+    if (!(await this.consents.hasActive(patientId))) {
+      throw new ForbiddenException({ code: 'CONSENT_REQUIRED', message: 'ต้องยินยอมให้เก็บผลการเล่นก่อนเริ่มเกม' });
+    }
     const game = await this.prisma.game.findUnique({ where: { slug: body.gameId } });
     if (!game) throw new BadRequestException('unknown game');
     const level = await this.prisma.gameLevel.findUnique({ where: { gameId_tier: { gameId: game.id, tier: body.tier } } });
