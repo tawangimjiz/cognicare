@@ -56,6 +56,23 @@ describe('GET /progress/:userId/difficulty-threshold (e2e)', () => {
       expect(own.body.formulaVersion).toBe('v2');
       expect(own.body.points.length).toBeGreaterThanOrEqual(1);
 
+      // a timed_out session (only spot 0 found) enters the window; an abandoned one does not
+      const maxWindow = (pts: { sessions: number }[]) => Math.max(...pts.map((p) => p.sessions));
+      const before = maxWindow(own.body.points);
+      for (const [k, status] of [[4, 'timed_out'], [5, 'abandoned']] as const) {
+        const ended = new Date(Date.now() - k * 60_000);
+        const s = await prisma.gameSession.create({
+          data: {
+            patientId: patient.id, gameId: game.id, levelId: level.id, difficultyTier: 1, status,
+            startedAt: new Date(ended.getTime() - 60_000), endedAt: ended, totalDurationMs: 60_000,
+          },
+        });
+        ids.push(s.id);
+        await prisma.sessionEvent.create({ data: { sessionId: s.id, type: 'tap_hit', tMs: 1000, spotId: 0, occurredAt: new Date(s.startedAt.getTime() + 1000) } });
+      }
+      const after = await http().get('/api/progress/me/difficulty-threshold').set(auth(patTok)).expect(200);
+      expect(maxWindow(after.body.points)).toBe(Math.min(before + 1, 10));
+
       await http().get(`/api/progress/${other.id}/difficulty-threshold`).set(auth(patTok)).expect(403);
 
       await http().get(`/api/progress/${patient.id}/difficulty-threshold`).set(auth(docTok)).expect(200);

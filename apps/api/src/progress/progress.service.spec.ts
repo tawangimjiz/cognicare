@@ -148,11 +148,11 @@ describe('ProgressService.difficultyThreshold', () => {
 
   it('builds a point from sessions with events and v2 spots', async () => {
     const all = [0, 1, 2, 3, 4];
-    const { res, prisma } = await run([1, 2, 3].map((d) => session(d, { spots: spots(5) }, ev(all))));
+    const { res, prisma } = await run([7, 8, 9].map((d) => session(d, { spots: spots(5) }, ev(all))));
     expect(res.formulaVersion).toBe('v2');
     expect(res.points.at(-1)).toEqual({ weekStart: '2026-12-07', threshold: 0.6, sessions: 3 });
     const q = prisma.gameSession.findMany.mock.calls[0][0];
-    expect(q.where).toMatchObject({ patientId: 'p', status: 'completed', game: { slug: 'spot' } });
+    expect(q.where).toMatchObject({ patientId: 'p', status: { in: ['completed', 'timed_out', 'out_of_mistakes'] }, game: { slug: 'spot' } });
     expect(q.select.level.select.spots.where).toEqual({ formulaVersion: 'v2' });
   });
 
@@ -171,5 +171,21 @@ describe('ProgressService.difficultyThreshold', () => {
     const hinted = [...ev([0, 1, 2, 3, 4]), hint(0), hint(1)];
     const { res } = await run([1, 2, 3].map((d) => session(d, { spots: spots(5) }, hinted)));
     expect(res.points.at(-1)!.threshold).toBeNull(); // 9/15 found without hints < 0.8
+  });
+
+  it('timed_out sessions with unfound hard spots lower the threshold; abandoned are excluded', async () => {
+    // 5 easy (0.25) + 5 hard (0.55) spots; fake table honours where.status.in
+    const level = { spots: [...spots(5, 0.25), ...spots(5, 0.55).map((s) => ({ ...s, spotIndex: s.spotIndex + 5 }))] };
+    const rows = [
+      ...[1, 2, 3].map((d) => ({ ...session(d, level, ev([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])), status: 'completed' })),
+      ...[4, 5].map((d) => ({ ...session(d, level, ev([0, 1, 2, 3, 4])), status: 'timed_out' })),
+      ...[6, 7].map((d) => ({ ...session(d, level, ev([])), status: 'abandoned' })),
+    ];
+    const prisma: any = {
+      gameSession: { findMany: jest.fn(async ({ where }: any) => rows.filter((r) => where.status.in.includes(r.status))) },
+    };
+    const res = await new ProgressService(prisma, {} as any).difficultyThreshold('p', NOW2);
+    // completed only: hard band 15/15 -> 0.6; with timed_out: hard 15/25 = 60% fails, easy 25/25 -> 0.3
+    expect(res.points[0]).toEqual({ weekStart: '2026-11-30', threshold: 0.3, sessions: 5 });
   });
 });

@@ -39,10 +39,11 @@ export class ProgressService {
     return { month, days };
   }
 
-  /** Weekly Spot difficulty threshold (v2 scores); sessions without stream events or level spots are skipped. */
+  /** Weekly Spot difficulty threshold (v2 scores); sessions without stream events or level spots are skipped.
+   *  timed_out/out_of_mistakes count too: 'completed' means every spot was found, so excluding failures would inflate the threshold. */
   async difficultyThreshold(patientId: string, now = new Date()): Promise<DifficultyThresholdResponse> {
     const rows = await this.prisma.gameSession.findMany({
-      where: { patientId, status: 'completed', game: { slug: 'spot' }, levelId: { not: null }, endedAt: { not: null } },
+      where: { patientId, status: { in: ['completed', 'timed_out', 'out_of_mistakes'] }, game: { slug: 'spot' }, levelId: { not: null }, endedAt: { not: null } },
       orderBy: { endedAt: 'asc' },
       select: {
         endedAt: true, totalDurationMs: true,
