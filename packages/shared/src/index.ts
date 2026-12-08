@@ -3,3 +3,4 @@ export * from './domain';
 export * from './game-bridge';
 export * from './patient-auth';
 export * from './outbox';
+export * from './attention-metrics';
