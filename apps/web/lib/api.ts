@@ -28,7 +28,7 @@ export const tokenStore = {
   clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } cardStore.clearAll(); },
 };
 
-type ReqOpts = { noRedirect?: boolean };
+type ReqOpts = { noRedirect?: boolean; signal?: AbortSignal };
 
 async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpts = {}): Promise<T> {
   const token = tokenStore.get();
@@ -39,6 +39,7 @@ async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpt
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: opts.signal,
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);

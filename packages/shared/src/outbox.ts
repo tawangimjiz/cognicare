@@ -11,6 +11,14 @@ export function classifyResult(status: number | 'network'): OutboxOutcome {
   return 'drop';
 }
 
+/**
+ * Items are sent only while their owner is the signed-in user. On a shared device the next user's token
+ * would get 403 (and the item dropped), so another user's items stay queued until their owner logs in again.
+ */
+export function canFlush(currentUserId: string | null, patientId: string): boolean {
+  return currentUserId !== null && currentUserId !== '' && currentUserId === patientId;
+}
+
 export function backoffMs(attempts: number): number {
   return Math.min(60000, 1000 * 2 ** attempts);
 }

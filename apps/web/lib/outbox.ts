@@ -1,4 +1,4 @@
-import { backoffMs, classifyResult, isExpired, nextSendable, nextWakeAt } from '@cognicare/shared';
+import { backoffMs, canFlush, classifyResult, isExpired, nextSendable, nextWakeAt } from '@cognicare/shared';
 import type { EndSessionBody, OutboxItem, SessionEventsBody } from '@cognicare/shared';
 import { api, ApiError } from './api';
 
@@ -37,16 +37,37 @@ export async function enqueue(item: Omit<OutboxItem, 'seq' | 'attempts' | 'nextA
   return (await run('readwrite', (s) => s.add({ ...item, attempts: 0, nextAt: now, createdAt: now }))) as number;
 }
 
+const SEND_TIMEOUT_MS = 15000;
+
+// A hung request would stall every later flush; the abort is not an ApiError, so it counts as 'network' -> retry.
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 function send(i: OutboxItem): Promise<unknown> {
+  const opts = { noRedirect: true, signal: timeoutSignal(SEND_TIMEOUT_MS) };
   return i.kind === 'events'
-    ? api.sendEvents(i.sessionId, i.body as SessionEventsBody, { noRedirect: true })
-    : api.endSession(i.sessionId, i.body as EndSessionBody, { noRedirect: true });
+    ? api.sendEvents(i.sessionId, i.body as SessionEventsBody, opts)
+    : api.endSession(i.sessionId, i.body as EndSessionBody, opts);
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
+let currentUser: string | null = null;
+
+/** Called by the auth provider on login, logout and session restore; another user's items are never sent. */
+export function setOutboxUser(id: string | null): void {
+  if (id === currentUser) return;
+  currentUser = id;
+  clearTimeout(timer);
+  timer = undefined;
+}
 
 async function flushOnce(patientId: string, force: boolean): Promise<Map<number, unknown>> {
   const done = new Map<number, unknown>();
+  if (!canFlush(currentUser, patientId)) return done;
   if (force) {
     // Back online: retry now instead of waiting out the backoff (attempts unchanged).
     const now = Date.now();
@@ -57,7 +78,7 @@ async function flushOnce(patientId: string, force: boolean): Promise<Map<number,
     const items = await getAll();
     for (const i of items) if (isExpired(i, now)) await remove(i.seq);
     const item = nextSendable(items, patientId, now);
-    if (!item) break;
+    if (!item || !canFlush(currentUser, patientId)) break;
     let status: number | 'network' = 200;
     let body: unknown;
     try {
@@ -66,6 +87,8 @@ async function flushOnce(patientId: string, force: boolean): Promise<Map<number,
       status = e instanceof ApiError ? e.status : 'network';
     }
     const outcome = classifyResult(status);
+    // User changed while the request was in flight: leave the item as it is for its owner.
+    if (outcome !== 'done' && !canFlush(currentUser, patientId)) return done;
     if (outcome === 'wait_login') return done; // resumes on the next flush after login
     if (outcome === 'retry') {
       await put({ ...item, attempts: item.attempts + 1, nextAt: now + backoffMs(item.attempts) });
@@ -78,7 +101,7 @@ async function flushOnce(patientId: string, force: boolean): Promise<Map<number,
   // One timer for the earliest session head of this patient (covers the item just put back for retry).
   const now = Date.now();
   const at = nextWakeAt(await getAll(), patientId, now);
-  if (at !== null) {
+  if (at !== null && canFlush(currentUser, patientId)) {
     clearTimeout(timer);
     timer = setTimeout(() => { void flushOutbox(patientId).catch(() => undefined); }, Math.max(0, at - now));
   }

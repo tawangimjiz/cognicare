@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AuthResponse, Role, UserDto } from '@cognicare/shared';
 import { api, tokenStore } from './api';
+import { setOutboxUser } from './outbox';
 
 interface AuthCtx {
   user: UserDto | null;
@@ -22,13 +23,16 @@ export class RoleMismatchError extends Error {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<UserDto | null>(null);
+  const [user, setUserState] = useState<UserDto | null>(null);
+  // The offline outbox sends only the signed-in patient's items (shared device: never with the next user's token).
+  // Set synchronously, not in an effect: AppShell's flush effect (a child) runs before this provider's effects.
+  const setUser = useCallback((u: UserDto | null) => { setOutboxUser(u?.id ?? null); setUserState(u); }, []);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!tokenStore.get()) { setLoading(false); return; }
     api.me().then(setUser).catch(() => tokenStore.clear()).finally(() => setLoading(false));
-  }, []);
+  }, [setUser]);
 
   // large-text setting drives the global font scale (HTML render())
   useEffect(() => {
@@ -44,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string, allowed?: Role[]) => {
+    setOutboxUser(null); // before the token changes
     const r = await api.login({ email, password });
     tokenStore.set(r.accessToken);
     if (allowed && !allowed.includes(r.user.role)) {
@@ -53,9 +58,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setUser(r.user);
     return r.user;
-  }, []);
+  }, [setUser]);
 
   const acceptPatient = useCallback(async (r: AuthResponse) => {
+    setOutboxUser(null); // before the token changes
     tokenStore.set(r.accessToken);
     if (r.user.role !== 'patient') {
       await api.logout().catch(() => undefined);
@@ -64,16 +70,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setUser(r.user);
     return r.user;
-  }, []);
+  }, [setUser]);
 
   const loginWithPin = useCallback(async (hn: string, pin: string) => acceptPatient(await api.patientPinLogin(hn, pin)), [acceptPatient]);
   const loginWithCard = useCallback(async (token: string) => acceptPatient(await api.patientCardLogin(token)), [acceptPatient]);
 
   const logout = useCallback(async () => {
+    setOutboxUser(null);
     await api.logout().catch(() => undefined);
     tokenStore.clear();
     setUser(null);
-  }, []);
+  }, [setUser]);
 
   return <Ctx.Provider value={{ user, loading, login, loginWithPin, loginWithCard, logout, setUser }}>{children}</Ctx.Provider>;
 }

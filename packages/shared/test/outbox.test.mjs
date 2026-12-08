@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSendable, nextWakeAt, classifyResult, backoffMs, isExpired, OUTBOX_MAX_AGE_MS } from '../dist/index.js';
+import { nextSendable, nextWakeAt, classifyResult, backoffMs, isExpired, canFlush, OUTBOX_MAX_AGE_MS } from '../dist/index.js';
 
 const it = (seq, o = {}) => ({ seq, patientId: 'A', sessionId: 's1', kind: 'events', body: {}, createdAt: 0, attempts: 0, nextAt: 0, ...o });
 
@@ -31,4 +31,11 @@ test('nextWakeAt uses session heads only', () => {
   assert.equal(nextWakeAt([it(1, { patientId: 'B', nextAt: 20 }), it(2, { nextAt: 5000 })], 'A', 10), 5000);
   assert.equal(nextWakeAt([it(1, { createdAt: 0, nextAt: 99 })], 'A', OUTBOX_MAX_AGE_MS + 1), null);
   assert.equal(nextWakeAt([], 'A', 10), null);
+});
+
+test('canFlush: only the signed-in owner of the items may send them', () => {
+  assert.equal(canFlush('A', 'A'), true);
+  assert.equal(canFlush('B', 'A'), false); // next user on a shared device: A's items stay queued
+  assert.equal(canFlush(null, 'A'), false); // signed out
+  assert.equal(canFlush('', ''), false);
 });

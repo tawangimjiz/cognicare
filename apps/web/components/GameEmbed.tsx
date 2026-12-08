@@ -46,7 +46,8 @@ function toStreamEvent(e: SessionEventInput): StreamEventInput | null {
 export default function GameEmbed({ gameId, settings, patientId, onStart, onExit, fallback }: GameEmbedProps) {
   const router = useRouter();
   const [state, setState] = useState<'checking' | 'ready' | 'missing'>('checking');
-  const [queued, setQueued] = useState(false);
+  // Exit bar shown when the game gets no session:saved: the end is queued offline, or the session was already ended (409).
+  const [exitNote, setExitNote] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   // sessionId of the current start attempt (null if it failed). Games send events right after session:start,
   // before the API answers; awaiting this holds them (in arrival order) until the id is known.
@@ -127,7 +128,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             post({ v: 1, source: 'cognicare-host', type: 'init', settings: h.settings, locale: 'th', idleMs: IDLE_THRESHOLD_MS });
             break;
           case 'session:start': {
-            setQueued(false);
+            setExitNote(null);
             const p = h.onStart(m.tier, h.version ?? (gameId.startsWith('mock') ? 'mock' : null));
             started.current = p.then((r) => r.sessionId, () => null); // failed start: held events are discarded
             const r = await p;
@@ -166,9 +167,10 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             if (done.has(seq)) {
               const session = done.get(seq) as SessionDto | undefined; // undefined: 409, ended earlier
               if (session) post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
+              else setExitNote('รอบนี้บันทึกไว้แล้ว');
             } else {
               post({ v: 1, source: 'cognicare-host', type: 'session:queued' });
-              setQueued(true);
+              setExitNote('บันทึกผลไว้ในเครื่องแล้ว จะส่งให้อัตโนมัติเมื่อมีอินเทอร์เน็ต');
             }
             break;
           }
@@ -192,9 +194,9 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
   }
   return (
     <>
-      {queued && (
+      {exitNote && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
-          <p role="status" style={{ fontSize: 18, margin: 0 }}>บันทึกผลไว้ในเครื่องแล้ว จะส่งให้อัตโนมัติเมื่อมีอินเทอร์เน็ต</p>
+          <p role="status" style={{ fontSize: 18, margin: 0 }}>{exitNote}</p>
           <button type="button" className="btn btn-navy" style={{ minHeight: 48, fontSize: 18 }} onClick={onExit}>กลับหน้าหลัก</button>
         </div>
       )}
