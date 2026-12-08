@@ -382,7 +382,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 /* ---- "ปฏิทินฉีก" design (additive, scoped under .cc) ---- */
 .cc{
   --cc-bg:#DCE8E1; --cc-paper:#FFFFFF; --cc-ink:#1E2B4F; --cc-muted:#4F5B73;
-  --cc-red:#B8262B; --cc-green:#1F6E48; --cc-line:#9DBBAC; --cc-soft:#B9D3C6;
+  --cc-red:#B8262B; --cc-green:#1F6E48; --cc-line:#81998D; --cc-soft:#B9D3C6;
   min-height:100vh; background:var(--cc-bg); color:var(--cc-ink);
   font-family:var(--font-body),'Noto Sans Thai',sans-serif; font-size:18px; line-height:1.55;
 }

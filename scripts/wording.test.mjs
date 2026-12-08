@@ -27,3 +27,32 @@ test('no diagnosis-like wording outside explicit disclaimers', () => {
   }
   assert.deepEqual(hits, []);
 });
+
+// Patient screens must not show clinical jargon. Scans quoted strings and JSX text only
+// (identifiers, imports and comments are ignored).
+const PATIENT_TARGETS = ['apps/web/app/patient', 'apps/web/components/patient', 'apps/web/components/login'];
+const JARGON = /\bSD\b|z-score|DSM|baseline|session/i;
+
+function visibleText(src) {
+  const noComments = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const out = [];
+  for (const m of noComments.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)) {
+    const s = m[1] ?? m[2] ?? m[3];
+    // skip import/module specifiers and obvious identifiers (no space, no Thai)
+    if (/[\u0E00-\u0E7F\s]/.test(s)) out.push(s);
+  }
+  for (const m of noComments.matchAll(/>([^<>{}\n]+)</g)) out.push(m[1]);
+  return out;
+}
+
+test('no clinical jargon in patient-facing text', () => {
+  const hits = [];
+  for (const t of PATIENT_TARGETS) {
+    for (const f of files(join(ROOT, t))) {
+      for (const s of visibleText(readFileSync(f, 'utf8'))) {
+        if (JARGON.test(s)) hits.push(`${relative(ROOT, f)}: ${s.trim().slice(0, 120)}`);
+      }
+    }
+  }
+  assert.deepEqual(hits, []);
+});

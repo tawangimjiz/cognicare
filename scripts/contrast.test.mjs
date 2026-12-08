@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+// WCAG AA: text 4.5, large text (>= 24px, or >= 18.66px bold) 3, UI components / focus indicators 3.
+// Colours come from apps/web/app/globals.css: tokens are parsed (so the test follows token changes),
+// one-off literals are listed in LITERALS and verified to still exist in the file.
+const CSS = readFileSync(fileURLToPath(new URL('../apps/web/app/globals.css', import.meta.url)), 'utf8');
+const MIN = { text: 4.5, large: 3, ui: 3 };
+
+export function contrastRatio(a, b) {
+  const lum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+      .map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+      .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const token = (name) => {
+  const m = CSS.match(new RegExp(`${name}\\s*:\\s*(#[0-9A-Fa-f]{6})`));
+  assert.ok(m, `token ${name} not found in globals.css`);
+  return m[1].toUpperCase();
+};
+// One-off literals used by .cc rules (kept in sync by the existence check below).
+const LITERALS = {
+  gold: '#A8700C', // .cc-badge --ring
+  stampBg: '#FBEDEE', // .cc-stamp background
+  futureBg: '#F3F7F5', // .cc-cal-future
+  lockedBg: '#EEF3F0', // .cc-badge-locked
+  streakLabel: '#D5DCEA', // .cc-rw-streak-label on ink
+  white: '#FFFFFF',
+  blueLabel: '#DCE7FC', // .lp-aud-btn.primary small, .lp-cta p on --c-primary
+};
+for (const v of Object.values(LITERALS)) {
+  if (v !== '#FFFFFF') assert.ok(CSS.toUpperCase().includes(v), `literal ${v} no longer in globals.css; update LITERALS`);
+}
+
+const L = LITERALS;
+const cc = { bg: token('--cc-bg'), ink: token('--cc-ink'), muted: token('--cc-muted'), red: token('--cc-red'), green: token('--cc-green'), soft: token('--cc-soft'), line: token('--cc-line') };
+const c = Object.fromEntries(['bg', 'card', 'text', 'muted', 'subtle', 'primary', 'primary-dark', 'primary-light', 'danger', 'danger-bg', 'warning', 'warning-bg', 'success', 'success-bg', 'glass-label', 'border'].map((k) => [k, token(`--c-${k}`)]));
+
+export const PAIRS = [
+  // ---- .cc (patient + new doctor look) ----
+  { name: 'cc ink on bg', fg: cc.ink, bg: cc.bg, usage: 'text' },
+  { name: 'cc ink on white', fg: cc.ink, bg: L.white, usage: 'text' },
+  { name: 'cc muted on white', fg: cc.muted, bg: L.white, usage: 'text' },
+  { name: 'cc muted on bg', fg: cc.muted, bg: cc.bg, usage: 'text' },
+  { name: 'cc muted on future-day cell', fg: cc.muted, bg: L.futureBg, usage: 'text' },
+  { name: 'cc muted on locked badge', fg: cc.muted, bg: L.lockedBg, usage: 'text' },
+  { name: 'cc red on white', fg: cc.red, bg: L.white, usage: 'text' },
+  { name: 'cc red on bg (link hover)', fg: cc.red, bg: cc.bg, usage: 'text' },
+  { name: 'cc red on stamp', fg: cc.red, bg: L.stampBg, usage: 'text' },
+  { name: 'cc white on ink', fg: L.white, bg: cc.ink, usage: 'text' },
+  { name: 'cc white on red', fg: L.white, bg: cc.red, usage: 'text' },
+  { name: 'cc white on green (toast)', fg: L.white, bg: cc.green, usage: 'text' },
+  { name: 'cc green on white', fg: cc.green, bg: L.white, usage: 'text' },
+  { name: 'cc streak label on ink', fg: L.streakLabel, bg: cc.ink, usage: 'text' },
+  { name: 'cc focus outline red vs bg', fg: cc.red, bg: cc.bg, usage: 'ui' },
+  { name: 'cc focus outline red vs white', fg: cc.red, bg: L.white, usage: 'ui' },
+  { name: 'cc badge gold ring on white', fg: L.gold, bg: L.white, usage: 'ui' },
+  { name: 'cc input border (line) on white', fg: cc.line, bg: L.white, usage: 'ui' },
+  { name: 'cc switch track/knob muted on white', fg: cc.muted, bg: L.white, usage: 'ui' },
+  { name: 'cc switch on: green track on white', fg: cc.green, bg: L.white, usage: 'ui' },
+  { name: 'cc locked badge ring on locked bg', fg: cc.line, bg: L.lockedBg, usage: 'decorative', reason: 'locked-badge ring; badge label and state are conveyed in text' },
+  { name: 'cc soft hairlines on white', fg: cc.soft, bg: L.white, usage: 'decorative', reason: 'dividers/borders of buttons that carry their own text label' },
+  // ---- legacy doctor tokens (--c-*), still used until Tasks 2-4 migrate ----
+  { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
+  { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },
+  { name: 'c text on subtle', fg: c.text, bg: c.subtle, usage: 'text' },
+  { name: 'c muted on card', fg: c.muted, bg: c.card, usage: 'text' },
+  { name: 'c muted on bg', fg: c.muted, bg: c.bg, usage: 'text' },
+  { name: 'c muted on subtle', fg: c.muted, bg: c.subtle, usage: 'text' },
+  { name: 'c glass-label on white', fg: c['glass-label'], bg: L.white, usage: 'text' },
+  { name: 'c primary (links) on white', fg: c.primary, bg: L.white, usage: 'text' },
+  { name: 'c primary on bg', fg: c.primary, bg: c.bg, usage: 'text' },
+  { name: 'c white on primary', fg: L.white, bg: c.primary, usage: 'text' },
+  { name: 'c white on primary-dark', fg: L.white, bg: c['primary-dark'], usage: 'text' },
+  { name: 'c primary-dark on primary-light', fg: c['primary-dark'], bg: c['primary-light'], usage: 'text' },
+  { name: 'c primary-dark on white', fg: c['primary-dark'], bg: L.white, usage: 'text' },
+  { name: 'c blue label on primary', fg: L.blueLabel, bg: c.primary, usage: 'text' },
+  { name: 'c danger on danger-bg', fg: c.danger, bg: c['danger-bg'], usage: 'text' },
+  { name: 'c danger on white', fg: c.danger, bg: L.white, usage: 'text' },
+  { name: 'c white on danger', fg: L.white, bg: c.danger, usage: 'text' },
+  { name: 'c warning on warning-bg', fg: c.warning, bg: c['warning-bg'], usage: 'text' },
+  { name: 'c success on success-bg', fg: c.success, bg: c['success-bg'], usage: 'text' },
+  { name: 'c success on white', fg: c.success, bg: L.white, usage: 'text' },
+  { name: 'c focus outline primary vs bg', fg: c.primary, bg: c.bg, usage: 'ui' },
+  { name: 'c focus outline primary vs white', fg: c.primary, bg: L.white, usage: 'ui' },
+  { name: 'c progress fill primary vs track', fg: c.primary, bg: c.border, usage: 'ui' },
+  { name: 'c borders on card', fg: c.border, bg: c.card, usage: 'decorative', reason: 'card/table hairlines; content is separated by spacing and labels too' },
+];
+
+test('contrastRatio sanity', () => {
+  assert.equal(Math.round(contrastRatio('#000000', '#FFFFFF')), 21);
+  assert.equal(contrastRatio('#777777', '#777777'), 1);
+});
+
+test('every text/background pair meets WCAG AA', () => {
+  const fails = [];
+  for (const p of PAIRS) {
+    if (p.usage === 'decorative') { assert.ok(p.reason, `${p.name}: decorative pairs need a reason`); continue; }
+    const r = contrastRatio(p.fg, p.bg);
+    if (r < MIN[p.usage]) fails.push(`${p.name} (${p.usage}): ${p.fg} on ${p.bg} = ${r.toFixed(2)} < ${MIN[p.usage]}`);
+  }
+  assert.deepEqual(fails, []);
+});
