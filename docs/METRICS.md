@@ -20,15 +20,17 @@
 
 | key | หน่วย | นิยาม | null (ไม่มีแถว) เมื่อ |
 |---|---|---|---|
-| `vigilance_decrement` | `ratio` (สัดส่วน) | ความแม่นยำการแตะ hit/(hit+miss) ในครึ่งแรกของ T ลบครึ่งหลัง; บวก = แม่นลดลงช่วงหลัง | ครึ่งใดครึ่งหนึ่งแตะ < 2 ครั้ง |
+| `vigilance_decrement` | `ratio` (สัดส่วน) | ความแม่นยำการแตะ hit/(hit+miss) ในครึ่งแรกของ T ลบครึ่งหลัง; บวก = แม่นลดลงช่วงหลัง | T ≤ 0 หรือครึ่งใดครึ่งหนึ่งแตะ < 2 ครั้ง |
 | `inter_find_interval_slope` | `ms_per_find` (ms ต่อจุด) | ความชันกำลังสองน้อยสุดของช่วงห่างระหว่าง hit ที่ติดกัน (active ms) เทียบลำดับที่ (ช่วงแรก = เริ่ม -> hit แรก); บวก = หาช้าลงเรื่อย ๆ | hit < 3 |
 | `idle_count` | `count` (ครั้ง) | จำนวนเหตุการณ์ `idle` | ไม่เคย (0 ได้) |
 | `idle_total_ms` | `ms` | ผลรวม `payload.durationMs` ของ `idle` (ตัดส่วนที่ทับช่วงพักและส่วนเกิน T ทิ้ง) | ไม่เคย (0 ได้) |
-| `late_miss_ratio` | `ratio` (สัดส่วน) | miss ในหนึ่งในสามสุดท้ายของ T / miss ทั้งหมด | ไม่มี miss |
+| `late_miss_ratio` | `ratio` (สัดส่วน) | miss ในหนึ่งในสามสุดท้ายของ T / miss ทั้งหมด | T ≤ 0 หรือไม่มี miss |
 
 `idle`: `tMs` = เวลาเริ่มช่วงไม่ขยับ, `data.durationMs` = ความยาวทั้งช่วง (>= `idleMs` = 10 000 ms); ตัวจับหยุดนับตอนพัก
 
 ## One Back (oneback) ด้าน `executive_function` การคิดวางแผนและความจำขณะทำงาน
+
+หมายเหตุ: คะแนนด้านของ One Back (เกมส่ง `focus`) ลงที่ `complex_attention` แต่ตัวชี้วัดดิบด้านล่างเก็บใต้ `executive_function` (`domain_id` = 2) ตาม `metric_definitions`; การกรองตามด้านจึงเห็นสองส่วนนี้คนละด้าน
 
 | key | หน่วย | นิยาม | null (ไม่มีแถว) เมื่อ |
 |---|---|---|---|
@@ -40,7 +42,7 @@
 
 ข้อกำหนด trial ของ One Back (รูปแบบจริงเป็น snake_case ดู `docs/unity/ONEBACK_PAYLOAD.md`):
 - **ไม่นับ** trial ที่ไม่ตอบ (omission, `player_answer = null`), trial ฝึก (`is_practice = true`) และ trial ที่ฟิลด์ไม่ครบ ตรงกับ `valid_trials` ของเกมเอง
-- `isTarget` = `is_target`; `responded` = `player_answer == 'yes'`; `correct` = `outcome` เป็น `hit` หรือ `correct_rejection`; RT = `reactionTimeMs` ของเหตุการณ์
+- `isTarget` = `is_target`; `responded` = `player_answer == 'yes'`; `correct` = `outcome` เป็น `hit` หรือ `correct_rejection`; RT = `reactionTimeMs` ของเหตุการณ์ ถ้าไม่มี (หรือติดลบ) ใช้ `payload.reactionTimeMs` แทน
 - รูปแบบ camelCase เดิม (`isTarget`, `correct`, `responded?`) ที่ mock ส่งยังรับได้
 
 ## ข้อควรระวังในการตีความ

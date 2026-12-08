@@ -9,7 +9,7 @@ Unity WebGL builds live at `apps/web/public/games/<gameId>/index.html` (`spot`, 
 4. Game sends `session:end {result}`. Host queues it and calls `PUT /api/sessions/:id`. Replies `session:saved {session}` on success, or `session:queued` if it could not be sent yet (offline; kept in the outbox, sent automatically later), or `error {message}`. A game must not block on `session:saved`.
 5. Game sends `exit` to return to the hub.
 
-Offline queue (host side): items are kept in IndexedDB (db `cognicare`, store `outbox`) for at most 7 days; retry backoff is capped at 60 s and a flush is forced on the browser `online` event. 2xx/409 = done, network/5xx/429 = retry, 401 = wait for login, other 4xx = dropped (a dropped `events` item never blocks the `end`). Offline mid-session is supported; offline at session start is not.
+Offline queue (host side): items are kept in IndexedDB (db `cognicare`, store `outbox`) for at most 7 days; retry backoff is capped at 60 s and a flush is forced on the browser `online` event. 2xx/409 = done, network/5xx/429 = retry, 401 = wait for login, other 4xx = dropped (a dropped `events` item never blocks the `end`); a request still pending after 15 s is aborted and retried. Items are sent only while their patient is the signed-in user (shared device: they wait for that patient to log in again). Offline mid-session is supported; offline at session start is not.
 
 ## Game -> host (all carry `v:1, source:'cognicare-game', gameId`)
 | type | extra fields |

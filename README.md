@@ -31,6 +31,30 @@ npm run db:migrate     # prisma migrate deploy
 npm run db:seed        # replaces users and sessions with demo data; safe to rerun (domains, games and levels come from migrations)
 ```
 
+### If migration `20261208100000_phase2_event_log` fails
+
+A database seeded with the old seed (which wrote spot scores for domains 2/3/4/6) has `session_scores` rows with no metric
+definition for their game, and the migration stops with:
+
+```
+Migration name: 20261208100000_phase2_event_log
+Database error:
+ERROR: phase2: session_scores rows without metric_definition
+```
+
+The migration runs as one transaction, so nothing was changed. Recover (from `apps/api`, with `DATABASE_URL` set):
+
+```bash
+npx prisma migrate resolve --rolled-back 20261208100000_phase2_event_log
+# remove the orphan rows (demo data only; or wipe demo sessions: DELETE FROM game_sessions;)
+echo 'DELETE FROM session_scores s WHERE NOT EXISTS (SELECT 1 FROM metric_definitions m WHERE m.game_id = s.game_id AND m.domain_id = s.domain_id);'   | npx prisma db execute --stdin --schema prisma/schema.prisma
+npx prisma migrate deploy
+npm run db:seed        # optional, demo data only: run after deploy (the seed targets the new schema)
+```
+
+`docker-compose.prod.yml` runs `prisma migrate deploy` when the API container starts, so the API exits with this error until
+the steps above are run against its database (e.g. `docker compose -f docker-compose.prod.yml run --rm api sh`).
+
 ## Run
 
 Development:
