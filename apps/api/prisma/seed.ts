@@ -139,8 +139,8 @@ async function main() {
       const vals = DOMAINS.map((_, d) => value(p, d, k));
       daily[ago] = vals;
       const start = ago === 0 ? new Date(now.getTime() - 40 * 60_000) : new Date(Y, M, D - ago, 10, 0);
-      // spot is scored only on the domains it has metric definitions for (reference_data migration)
-      const s = addSession(user.id, 'spot', start, { complex_attention: vals[0], learning_memory: vals[4] });
+      // spot is scored on complex_attention + perceptual_motor (its domain_score definitions after the Phase 4 DSM-5 re-map)
+      const s = addSession(user.id, 'spot', start, { complex_attention: vals[0], perceptual_motor: vals[2] });
       // DEMO0001: every 4th day carries a level and events; the cap (hardest spot found unaided) rises over time
       if (i === 0 && ago % 4 === 2) addSpotPlay(s, ((ago / 2) % 3) + 1, 0.68 - (0.09 * ago) / 46, false);
     }
@@ -154,15 +154,13 @@ async function main() {
         addSpotPlay(s, 3, 0.63 - (0.09 * ago) / 46, true);
       }
     }
-    // a few oneback sessions (complex_attention + executive_function)
+    // a few oneback sessions (executive_function: working memory, as the game now reports it)
     for (const ago of [1, 3, 6]) {
-      addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), {
-        complex_attention: clamp(daily[ago][0] + 3), executive_function: clamp(daily[ago][1] - 2),
-      });
+      addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), { executive_function: clamp(daily[ago][1] - 2) });
     }
     // patient4: second session today -> goal 2/4
     if (i === 3) {
-      addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { complex_attention: 78, executive_function: 70 });
+      addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { executive_function: 70 });
     }
 
     // weekly snapshots, w = 0 is the most recent window (today-6 .. today)

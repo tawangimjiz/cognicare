@@ -38,7 +38,7 @@ document.getElementById('end').onclick=function(){
     var mrt=rts.length?Math.round(rts.reduce(function(a,b){return a+b},0)/rts.length):0, acc=valid?Math.round(100*(hits+cr)/valid):0;
     var now=new Date().toISOString();
     send({type:'session:end',result:{status:'completed',totalDurationMs:Date.now()-t0,
-      scores:[{domain:'focus',rawScore:acc,errorRate:valid?(misses+fa)/valid:0,meanReactionTimeMs:mrt}],
+      scores:[{domain:'executive_function',rawScore:acc,errorRate:valid?(misses+fa)/valid:0,meanReactionTimeMs:mrt}],
       events:trials,
       metrics:{session:{session_id:'mock',game_code:'ONE_BACK_TASK',difficulty_tier:2,tier_defaulted:false,n_back:1,presentation:'reshow_reference',sequence_seed:1,started_at:new Date(t0).toISOString(),ended_at:now},
         clinical:{hits:hits,misses:misses,false_alarms:fa,correct_rejections:cr,omissions:om,anticipations:0,invalidated:0,valid_trials:valid,accuracy_percent:acc,d_prime:0,criterion_c:0,mean_rt_ms:mrt,median_rt_ms:mrt,normalized_score:acc,data_quality:'mock'},
@@ -46,7 +46,7 @@ document.getElementById('end').onclick=function(){
         client:{platform:'mock',rt_resolution_ms:1,app_version:'mock'}}}});return;}
   ev('session_end');
   send({type:'session:end',result:{status:'completed',totalDurationMs:Date.now()-t0,
-    scores:[{domain:'learning_memory',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10},
+    scores:[{domain:'perceptual_motor',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10},
       {domain:'complex_attention',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10}]}});};
 document.getElementById('exit').onclick=function(){send({type:'exit'});};
 send({type:'ready'});

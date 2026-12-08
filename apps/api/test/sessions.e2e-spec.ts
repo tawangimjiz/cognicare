@@ -59,7 +59,7 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       events: [{ type: 'click', at: new Date().toISOString(), reactionTimeMs: 350 }],
     }).expect(200);
     expect(end.body).toMatchObject({ id: sid, gameId: 'spot', status: 'completed', score: 85 });
-    expect(end.body.scores.map((x: any) => x.domain).sort()).toEqual(['complex_attention', 'learning_memory']);
+    expect(end.body.scores.map((x: any) => x.domain).sort()).toEqual(['complex_attention', 'perceptual_motor']);
 
     const results = await http().get('/api/results/me?limit=5').set(auth('patient')).expect(200);
     expect(results.body.items[0].id).toBe(sid);
@@ -160,6 +160,19 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     await http().get('/api/leaderboard/nope').set(auth('patient')).expect(400);
   });
 
+  it('DSM-5 game aliases: One Back complex_attention -> executive_function; spot learning_memory -> perceptual_motor', async () => {
+    const ob = await startSession('oneback');
+    const obEnd = await http().put(`/api/sessions/${ob}`).set(auth('patient')).send({
+      status: 'completed', totalDurationMs: 1000, scores: [{ domain: 'complex_attention', rawScore: 60 }],
+    }).expect(200);
+    expect(obEnd.body.scores.map((x: any) => x.domain)).toEqual(['executive_function']);
+    const sp = await startSession('spot');
+    const spEnd = await http().put(`/api/sessions/${sp}`).set(auth('patient')).send({
+      status: 'completed', totalDurationMs: 1000, scores: [{ domain: 'learning_memory', rawScore: 60 }],
+    }).expect(200);
+    expect(spEnd.body.scores.map((x: any) => x.domain)).toEqual(['perceptual_motor']);
+  });
+
   describe('phase 2 event stream', () => {
     it('stores clientVersion on start', async () => {
       const sid = await startSession('spot', { clientVersion: 'abc123' });
@@ -209,7 +222,7 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       expect(results.body.items[0].scores).toHaveLength(1);
     });
 
-    it('real One Back shape: domain score on domain 1, One Back indicators, no spot indicators', async () => {
+    it('real One Back shape: legacy focus lands on executive_function (domain 2), One Back indicators, no spot indicators', async () => {
       const sid = await startSession('oneback');
       const at = new Date().toISOString();
       const trial = (n: number, isTarget: boolean, answer: 'yes' | 'no' | null, outcome: string, reactionTimeMs?: number, isPractice = false) => ({
@@ -228,8 +241,9 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
         ],
       }).expect(200);
       expect(end.body.scores).toHaveLength(1);
+      expect(end.body.scores[0].domain).toBe('executive_function');
       const scores = await prisma.sessionScore.findMany({ where: { sessionId: sid }, include: { metric: true } });
-      expect(scores.find((r) => r.metric.kind === 'domain_score')!.domainId).toBe(1);
+      expect(scores.find((r) => r.metric.kind === 'domain_score')!.domainId).toBe(2);
       const ind = await indicators(sid);
       expect(ind.oneback_accuracy.rawScore).toBe(0.5);
       expect(ind.oneback_hit_rate.rawScore).toBe(0.5);

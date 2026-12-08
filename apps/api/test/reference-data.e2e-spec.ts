@@ -50,7 +50,7 @@ describe('Reference data from migrations only (fresh DB, no seed)', () => {
     const rows = await fresh.metricDefinition.findMany({ where: { kind: 'domain_score' }, include: { game: true, domain: true } });
     const pairs = rows.map((r) => `${r.game.slug}:${r.domain.key}:${r.maxRawScore}`).sort();
     expect(pairs).toEqual([
-      'maze:executive_function:100', 'maze:perceptual_motor:100', 'oneback:complex_attention:100', 'oneback:executive_function:100', 'spot:complex_attention:100', 'spot:learning_memory:100',
+      'maze:executive_function:100', 'maze:perceptual_motor:100', 'oneback:complex_attention:100', 'oneback:executive_function:100', 'spot:complex_attention:100', 'spot:perceptual_motor:100',
     ]);
   });
 

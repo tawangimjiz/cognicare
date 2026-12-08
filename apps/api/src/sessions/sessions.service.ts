@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, isValidMetrics, oneBackIndicators, parseOneBackTrial, resolveDomainKey, spotIndicators,
+  DOMAINS, gameDomainKey, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
   type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
 } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
@@ -12,7 +12,7 @@ import { computeTrend } from '../scoring/trend';
 import type { EndSessionDto, SessionEventsDto, StartSessionDto } from './dto/session.dto';
 
 const domainKey = (id: number) => DOMAINS[id - 1].key;
-const domainId = (key: string) => DOMAINS.findIndex((d) => d.key === resolveDomainKey(key)) + 1;
+const domainId = (game: GameSlug, key: string) => DOMAINS.findIndex((d) => d.key === gameDomainKey(game, key)) + 1;
 
 /** Display/trend readers only ever see domain scores; indicators (raw values) stay out. */
 const domainScoresOnly = { metric: { kind: 'domain_score' } } as const;
@@ -83,7 +83,8 @@ export class SessionsService {
     if (body.metrics !== undefined && !isValidMetrics(body.metrics)) {
       throw new BadRequestException('metrics must be an object (<=32KB, nesting <=4, finite numbers)');
     }
-    const ids = body.scores.map((s) => domainId(s.domain));
+    const slug = session.game.slug;
+    const ids = body.scores.map((s) => domainId(slug as GameSlug, s.domain));
     if (ids.some((i) => i < 1) || new Set(ids).size !== ids.length) throw new BadRequestException('invalid or duplicate domain');
     const metrics = await this.prisma.metricDefinition.findMany({
       where: { gameId: session.gameId, domainId: { in: ids }, key: 'domain_score' },
@@ -91,7 +92,6 @@ export class SessionsService {
     const metricByDomain = new Map(metrics.map((m) => [m.domainId, m]));
     if (ids.some((i) => !metricByDomain.has(i))) throw new BadRequestException('no metric definition for game/domain');
 
-    const slug = session.game.slug;
     const indicatorDefs = slug === 'spot' || slug === 'oneback'
       ? await this.prisma.metricDefinition.findMany({ where: { gameId: session.gameId, kind: 'indicator' } })
       : [];

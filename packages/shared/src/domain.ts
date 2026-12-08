@@ -30,9 +30,21 @@ export function resolveDomainKey(k: string): DomainKey | null {
   return Object.prototype.hasOwnProperty.call(LEGACY_DOMAIN_ALIASES, k) ? LEGACY_DOMAIN_ALIASES[k as LegacyDomainKey] : null;
 }
 
+/** Game-specific DSM-5 aliases (Phase 4 re-map): checked before the generic legacy aliases. */
+const GAME_DOMAIN_ALIASES: Partial<Record<GameSlug, Record<string, DomainKey>>> = {
+  spot: { memory: 'perceptual_motor', learning_memory: 'perceptual_motor' },
+  oneback: { focus: 'executive_function', complex_attention: 'executive_function' },
+};
+
+/** Resolve a domain key sent by a game, applying that game's aliases first; null if unknown. */
+export function gameDomainKey(game: GameSlug, key: string): DomainKey | null {
+  const aliases = GAME_DOMAIN_ALIASES[game];
+  return aliases && Object.prototype.hasOwnProperty.call(aliases, key) ? aliases[key] : resolveDomainKey(key);
+}
+
 export const GAMES: GameDef[] = [
-  { id: 'spot', name: 'จับผิดภาพ', domainIdx: 4, icon: 'brain', ready: true, ai: true },
-  { id: 'oneback', name: 'One Back Task', domainIdx: 0, icon: 'target', ready: true, ai: true },
+  { id: 'spot', name: 'จับผิดภาพ', domainIdx: 0, icon: 'brain', ready: true, ai: true },
+  { id: 'oneback', name: 'One Back Task', domainIdx: 1, icon: 'target', ready: true, ai: true },
   { id: 'maze', name: 'เขาวงกต 3D', domainIdx: 2, icon: 'compass', ready: false, ai: false },
 ];
 

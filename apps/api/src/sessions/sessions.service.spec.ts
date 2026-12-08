@@ -23,7 +23,7 @@ function setup(over: any = {}) {
       }),
       findMany: jest.fn(),
     },
-    metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 100 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
+    metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 3, maxRawScore: 100 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
     sessionScore: { findMany: jest.fn().mockResolvedValue([]) },
     cognitiveTrendSnapshot: { upsert: jest.fn() },
     $transaction: jest.fn((cb: any) => cb(tx)),
@@ -89,6 +89,24 @@ describe('SessionsService.end', () => {
     await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
     expect(tx.sessionScore.createMany.mock.calls[0][0].data[0]).toMatchObject({ domainId: 1 });
   });
+  it('spot: memory / learning_memory land on perceptual_motor (domain 3)', async () => {
+    for (const domain of ['memory', 'learning_memory']) {
+      const { svc, tx } = setup();
+      await svc.end(P, 's1', body({ scores: [{ domain, rawScore: 60 }] }) as any);
+      expect(tx.sessionScore.createMany.mock.calls[0][0].data[0]).toMatchObject({ domainId: 3, metricId: 15 });
+    }
+  });
+  it('oneback: legacy focus / complex_attention land on executive_function (domain 2)', async () => {
+    for (const domain of ['focus', 'complex_attention']) {
+      const { svc, tx } = setup({
+        gameSession: { findUnique: jest.fn().mockResolvedValue({ id: 's1', patientId: P, gameId: 'g2', status: 'in_progress', game: { slug: 'oneback' } }),
+          findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 's1', game: { slug: 'oneback' }, difficultyTier: 1, status: 'completed', startedAt: new Date(), endedAt: new Date(), totalDurationMs: 1, scores: [] }) },
+        metricDefinition: { findMany: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.kind === 'indicator' ? [] : [{ id: 3, domainId: 1, maxRawScore: 100 }, { id: 4, domainId: 2, maxRawScore: 100 }])) },
+      });
+      await svc.end(P, 's1', body({ scores: [{ domain, rawScore: 70 }] }) as any);
+      expect(tx.sessionScore.createMany.mock.calls[0][0].data[0]).toMatchObject({ domainId: 2, metricId: 4 });
+    }
+  });
   it('400 on legacy + new key for the same domain', async () => {
     const { svc } = setup();
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 1 }, { domain: 'complex_attention', rawScore: 2 }] }))).rejects.toBeInstanceOf(BadRequestException);
@@ -97,22 +115,22 @@ describe('SessionsService.end', () => {
     const { svc } = setup();
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'nope', rawScore: 1 }] }))).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 1 }, { domain: 'focus', rawScore: 2 }] }))).rejects.toBeInstanceOf(BadRequestException);
-    const m = setup({ metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 100 }]) } });
+    const m = setup({ metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 3, maxRawScore: 100 }]) } });
     await expect(m.svc.end(P, 's1', body() as any)).rejects.toBeInstanceOf(BadRequestException);
   });
   it('stores normalized scores + events, drops cache, bumps leaderboard, upserts snapshots', async () => {
     const { svc, tx, redis, prisma } = setup({
-      metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 200 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
+      metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 3, maxRawScore: 200 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
       sessionScore: {
         findMany: jest.fn().mockResolvedValue([
-          { domainId: 5, normalizedScore: 30, session: { startedAt: new Date() } },
-          { domainId: 5, normalizedScore: 80, session: { startedAt: new Date(Date.now() - 10 * 86400000) } },
+          { domainId: 3, normalizedScore: 30, session: { startedAt: new Date() } },
+          { domainId: 3, normalizedScore: 80, session: { startedAt: new Date(Date.now() - 10 * 86400000) } },
         ]),
       },
     });
     const dto = await svc.end(P, 's1', body({ events: [{ type: 'click', at: '2026-01-01T00:00:01Z', reactionTimeMs: 300 }, { type: 'hit', at: '2026-01-01T00:00:02Z', data: { a: 1 } }] }) as any);
     const scores = tx.sessionScore.createMany.mock.calls[0][0].data;
-    expect(scores.map((s: any) => [s.domainId, s.normalizedScore])).toEqual([[5, 40], [1, 60]]);
+    expect(scores.map((s: any) => [s.domainId, s.normalizedScore])).toEqual([[3, 40], [1, 60]]);
     expect(scores.map((s: any) => s.metricId)).toEqual([15, 11]);
     expect(prisma.metricDefinition.findMany.mock.calls[0][0].where).toMatchObject({ key: 'domain_score' });
     expect(prisma.sessionScore.findMany.mock.calls[0][0].where).toMatchObject({ metric: { kind: 'domain_score' } });
@@ -120,8 +138,8 @@ describe('SessionsService.end', () => {
     expect(redis.client.del).toHaveBeenCalledWith(`cache:progress:${P}`);
     expect(redis.client.zadd).toHaveBeenCalledWith('lb:spot', 'GT', 70, P);
     expect(prisma.cognitiveTrendSnapshot.upsert).toHaveBeenCalledTimes(2);
-    const memory = prisma.cognitiveTrendSnapshot.upsert.mock.calls[0][0].create;
-    expect(memory).toMatchObject({ domainId: 5, avgNormalizedScore: 30, trendDirection: 'declining', flaggedForReview: true });
+    const perceptual = prisma.cognitiveTrendSnapshot.upsert.mock.calls[0][0].create;
+    expect(perceptual).toMatchObject({ domainId: 3, avgNormalizedScore: 30, trendDirection: 'declining', flaggedForReview: true });
     expect(dto).toMatchObject({ id: 's1', gameId: 'spot', score: 70 });
   });
   it('non-completed status: no snapshots, no leaderboard, no events insert when none', async () => {
@@ -192,7 +210,7 @@ describe('SessionsService.end indicators', () => {
         findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 's1', game: { slug }, difficultyTier: 1, status: 'completed', startedAt: new Date(), endedAt: new Date(), totalDurationMs: 1, scores: [] }),
       },
       metricDefinition: {
-        findMany: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.kind === 'indicator' ? defs : [{ id: 11, domainId: 1, maxRawScore: 100 }])),
+        findMany: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.kind === 'indicator' ? defs : [{ id: 11, domainId: 1, maxRawScore: 100 }, { id: 12, domainId: 2, maxRawScore: 100 }])),
       },
     });
     r.tx.sessionEvent.findMany.mockResolvedValue(stored);
