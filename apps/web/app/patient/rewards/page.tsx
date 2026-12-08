@@ -53,6 +53,7 @@ export default function Rewards() {
   const badges = badgesFor(progress);
   const earned = badges.filter((b) => !b.locked).length;
   const gamesOn = new Map(cal.days.map((d) => [Number(d.date.slice(8, 10)), d.games]));
+  const todayGames = gamesOn.get(month.today) ?? 0;
 
   const cells: { day: number | null }[] = [
     ...Array.from({ length: month.firstWeekday }, () => ({ day: null })),
@@ -77,6 +78,11 @@ export default function Rewards() {
         <span className="cc-cal-num" aria-hidden="true">{day}</span>
         {full && <span className="cc-cal-stamp" aria-hidden="true" />}
         {isToday && <span className="cc-cal-count" aria-hidden="true">{games}/{DAILY_GOAL}</span>}
+        {games > 0 && !full && (
+          <span className={isToday ? 'cc-cal-dots cc-cal-dots-today' : 'cc-cal-dots'} aria-hidden="true">
+            {Array.from({ length: games }, (_, i) => <span key={i} />)}
+          </span>
+        )}
       </div>
     );
   };
@@ -89,7 +95,7 @@ export default function Rewards() {
           <div className="cc-rw-cal-body">
             <div className="cc-rw-cal-head">
               <h1 id="month" className="cc-rw-month">{month.monthYear}</h1>
-              <span className="cc-rw-legend">ตราประทับ = วันที่เล่นครบ {DAILY_GOAL} เกม</span>
+              <span className="cc-rw-legend">ตราประทับ = วันที่เล่นครบ {DAILY_GOAL} เกม · จุด = จำนวนเกมที่เล่น</span>
             </div>
             <div role="grid" aria-label={`ปฏิทินการฝึก ${month.monthYear}`} className="cc-cal">
               <div role="row" className="cc-cal-row">
@@ -101,6 +107,9 @@ export default function Rewards() {
                 <div key={w} role="row" className="cc-cal-row">{week.map((c, col) => cellFor(c.day, col))}</div>
               ))}
             </div>
+            <p className="cc-rw-today">
+              {todayGames >= DAILY_GOAL ? `วันนี้เล่นครบ ${DAILY_GOAL} เกมแล้ว` : `วันนี้เล่นแล้ว ${todayGames} จาก ${DAILY_GOAL} เกม`}
+            </p>
             {cal.days.length === 0 && <p className="cc-rw-empty">เล่นครบ {DAILY_GOAL} เกมในวันไหน วันนั้นจะได้ตราประทับ</p>}
           </div>
         </section>
