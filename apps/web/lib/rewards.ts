@@ -1,18 +1,18 @@
 import type { ProgressResponse } from '@cognicare/shared';
 
-export interface Badge { icon: string; label: string; desc: string; locked: boolean; color: string }
+export interface Badge { mark: string; label: string; desc: string; locked: boolean }
 
-// Verbatim from the HTML prototype (computeVM.badges); `locked` is the fallback when no rule applies.
+// Copy from the PatientRewards mockup; `mark` is the letter in the stamp circle; `locked` is the fallback when no rule applies.
 export const BADGES: Badge[] = [
-  { icon: 'target', label: 'นักสังเกตการณ์', desc: 'เล่นจับผิดภาพครบ 10 ครั้ง', locked: false, color: '#0F5C73' },
-  { icon: 'bolt', label: 'สายฟ้า', desc: 'Reaction time ต่ำกว่า 300ms', locked: false, color: '#0E9F6E' },
-  { icon: 'flame', label: 'ต่อเนื่อง 7 วัน', desc: 'เล่นติดต่อกัน 7 วัน', locked: false, color: '#B4690E' },
-  { icon: 'brain', label: 'นักจำเลิศ', desc: 'One Back Task ได้ 90%+', locked: false, color: '#1D7A8C' },
-  { icon: 'star', label: 'ผู้เริ่มต้น', desc: 'เล่นเกมครั้งแรก', locked: false, color: '#B4690E' },
-  { icon: 'leaf', label: 'นักสมาธิ', desc: 'ฝึกสมาธิสะสม 60 นาที', locked: true, color: '#52697A' },
-  { icon: 'compass', label: 'นักสำรวจ', desc: 'เล่นเขาวงกตทุก level', locked: true, color: '#52697A' },
-  { icon: 'message', label: 'นักภาษา', desc: 'ทายคำจากภาพถูก 50 คำ', locked: true, color: '#52697A' },
-  { icon: 'crown', label: 'แชมป์ CogniCare', desc: 'ได้คะแนนรวม 10,000+', locked: true, color: '#52697A' },
+  { mark: 'ส', label: 'นักสังเกตการณ์', desc: 'เล่นจับผิดภาพครบ 10 ครั้ง', locked: false },
+  { mark: 'ฟ', label: 'สายฟ้า', desc: 'ตอบเร็วกว่า 300 มิลลิวินาที', locked: false },
+  { mark: '7', label: 'ต่อเนื่อง 7 วัน', desc: 'เล่นติดต่อกัน 7 วัน', locked: false },
+  { mark: 'จ', label: 'นักจำเลิศ', desc: 'One Back Task ได้ 90% ขึ้นไป', locked: false },
+  { mark: '1', label: 'ผู้เริ่มต้น', desc: 'เล่นเกมครั้งแรก', locked: false },
+  { mark: 'ม', label: 'นักสมาธิ', desc: 'ฝึกสมาธิสะสม 60 นาที', locked: true },
+  { mark: 'ท', label: 'นักสำรวจ', desc: 'เล่นเขาวงกตครบทุกด่าน', locked: true },
+  { mark: 'ภ', label: 'นักภาษา', desc: 'ทายคำจากภาพถูก 50 คำ', locked: true },
+  { mark: 'ช', label: 'แชมป์ CogniCare', desc: 'คะแนนรวม 10,000 ขึ้นไป', locked: true },
 ];
 
 // Rules computable from /progress; any badge without a rule keeps its HTML `locked` value.
