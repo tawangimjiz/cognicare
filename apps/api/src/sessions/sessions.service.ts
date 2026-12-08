@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import {
   DOMAINS, isValidMetrics, oneBackIndicators, parseOneBackTrial, resolveDomainKey, spotIndicators,
   type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
-}  from '@cognicare/shared';
+} from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -91,7 +91,7 @@ export class SessionsService {
     const metricByDomain = new Map(metrics.map((m) => [m.domainId, m]));
     if (ids.some((i) => !metricByDomain.has(i))) throw new BadRequestException('no metric definition for game/domain');
 
-    const slug = (session as any).game?.slug as string | undefined;
+    const slug = session.game.slug;
     const indicatorDefs = slug === 'spot' || slug === 'oneback'
       ? await this.prisma.metricDefinition.findMany({ where: { gameId: session.gameId, kind: 'indicator' } })
       : [];

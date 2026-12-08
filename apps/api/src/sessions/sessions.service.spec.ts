@@ -14,7 +14,7 @@ function setup(over: any = {}) {
     gameLevel: { findUnique: jest.fn().mockResolvedValue({ id: 'l1' }) },
     gameSession: {
       create: jest.fn().mockResolvedValue({ id: 's1', startedAt: new Date('2026-01-01T00:00:00Z') }),
-      findUnique: jest.fn().mockResolvedValue({ id: 's1', patientId: P, gameId: 'g1', status: 'in_progress' }),
+      findUnique: jest.fn().mockResolvedValue({ id: 's1', patientId: P, gameId: 'g1', status: 'in_progress', game: { slug: 'spot' } }),
       findUniqueOrThrow: jest.fn().mockResolvedValue({
         id: 's1', game: { slug: 'spot' }, difficultyTier: 1, status: 'completed',
         startedAt: new Date('2026-01-01T00:00:00Z'), endedAt: new Date('2026-01-01T00:01:00Z'), totalDurationMs: 60000,
