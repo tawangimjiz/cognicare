@@ -1,10 +1,11 @@
 import * as bcrypt from 'bcryptjs';
-import { CliError, createUser, generatePassword, linkUsers, parseArgs, resolvePassword, validateCreate } from './user-admin';
+import { CliError, createUser, generatePassword, linkUsers, parseArgs, resolvePassword, setResearchFlag, validateCreate } from './user-admin';
 
 const mkDb = (users: Record<string, any> = {}) => ({
   user: {
     findUnique: jest.fn(async ({ where }: any) => users[where.email] ?? null),
     create: jest.fn(async ({ data }: any) => ({ id: 'new', ...data })),
+    update: jest.fn(async ({ data }: any) => data),
   },
   patientProfile: { update: jest.fn() },
   caregiverLink: { upsert: jest.fn() },
@@ -127,5 +128,34 @@ describe('linkUsers', () => {
     const db = mkDb(users);
     await expect(linkUsers(db, a as any)).rejects.toThrow(re);
     expect(db.patientProfile.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('setResearchFlag (user:research)', () => {
+  const users = {
+    'd@x.co': { id: 'd', role: 'doctor', email: 'd@x.co' },
+    'c@x.co': { id: 'c', role: 'caregiver', email: 'c@x.co' },
+  };
+  it('parses --email with --grant or --revoke', () => {
+    expect(parseArgs('research', ['--email', 'd@x.co', '--grant'])).toEqual({ email: 'd@x.co', grant: true });
+    expect(() => parseArgs('research', ['--email', 'd@x.co', '--role', 'x'])).toThrow(/Unknown argument/);
+  });
+  it('grants and revokes the export flag on a doctor', async () => {
+    const db = mkDb(users);
+    expect(await setResearchFlag(db, { email: ' D@x.co ', grant: true })).toMatch(/granted.*d@x\.co/);
+    expect(db.user.update).toHaveBeenLastCalledWith({ where: { id: 'd' }, data: { canExportResearch: true } });
+    expect(await setResearchFlag(db, { email: 'd@x.co', revoke: true })).toMatch(/revoked/);
+    expect(db.user.update).toHaveBeenLastCalledWith({ where: { id: 'd' }, data: { canExportResearch: false } });
+  });
+  it.each([
+    [{ email: 'd@x.co' }, /exactly one of --grant or --revoke/],
+    [{ email: 'd@x.co', grant: true, revoke: true }, /exactly one of --grant or --revoke/],
+    [{ grant: true }, /--email is required/],
+    [{ email: 'zz@x.co', grant: true }, /No user/],
+    [{ email: 'c@x.co', grant: true }, /expected doctor/],
+  ])('rejects %j', async (a, re) => {
+    const db = mkDb(users);
+    await expect(setResearchFlag(db, a as any)).rejects.toThrow(re);
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 });

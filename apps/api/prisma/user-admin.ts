@@ -1,6 +1,6 @@
-/** Admin CLI. Usage: ts-node prisma/user-admin.ts create|link ... (see README, Deploy). */
+/** Admin CLI. Usage: ts-node prisma/user-admin.ts create|link|research ... (see README, Deploy). */
 import { PrismaClient } from '@prisma/client';
-import { CliError, createUser, linkUsers, parseArgs, resolvePassword, validateCreate } from '../src/cli/user-admin';
+import { CliError, createUser, linkUsers, parseArgs, resolvePassword, setResearchFlag, validateCreate } from '../src/cli/user-admin';
 
 // Hidden-input prompt: raw mode, nothing echoed.
 function readHidden(label: string): Promise<string> {
@@ -46,6 +46,8 @@ async function main() {
       const u = await createUser(prisma as any, v, password);
       console.log(`Created ${u.role} ${u.email} (id ${u.id})`);
       if (generated) console.log(`Generated password (shown once): ${password}`);
+    } else if (cmd === 'research') {
+      console.log(await setResearchFlag(prisma as any, args));
     } else {
       (await linkUsers(prisma as any, args)).forEach((l) => console.log(l));
     }

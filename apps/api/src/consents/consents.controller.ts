@@ -30,6 +30,11 @@ export class ConsentsController {
     await this.consents.revoke(u, u.id, 'gameplay_data');
   }
 
+  @Delete('consents/me/research') @Roles('patient') @HttpCode(204)
+  async revokeResearchSelf(@CurrentUser() u: AuthUser): Promise<void> {
+    await this.consents.revoke(u, u.id, 'research');
+  }
+
   @Post('patients/:id/consents') @Roles('doctor') @HttpCode(201)
   async grantFor(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: GrantConsentOnBehalfDto): Promise<void> {
     await this.access.assertCanAccessPatient(u, id);

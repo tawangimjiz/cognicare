@@ -1,8 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { CURRENT_CONSENT_VERSION, type ConsentRecord, type ConsentStatus, type ConsentType, type Role } from '@cognicare/shared';
+import {
+  CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION, type ConsentRecord, type ConsentState, type ConsentStatus, type ConsentType, type Role,
+} from '@cognicare/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
+
+const VERSION: Record<ConsentType, string> = { gameplay_data: CURRENT_CONSENT_VERSION, research: CURRENT_RESEARCH_CONSENT_VERSION };
+const ACTIONS = {
+  gameplay_data: { granted: 'consent.granted', revoked: 'consent.revoked' },
+  research: { granted: 'consent.research.granted', revoked: 'consent.research.revoked' },
+} as const;
 
 @Injectable()
 export class ConsentsService {
@@ -14,25 +22,39 @@ export class ConsentsService {
 
   async hasActive(patientId: string, type: ConsentType = 'gameplay_data'): Promise<boolean> {
     const c = await this.latest(patientId, type);
-    return !!c && !c.revokedAt && c.version === CURRENT_CONSENT_VERSION;
+    return !!c && !c.revokedAt && c.version === VERSION[type];
+  }
+
+  private async state(patientId: string, type: ConsentType): Promise<ConsentState | null> {
+    const c = await this.latest(patientId, type);
+    return c ? { active: !c.revokedAt && c.version === VERSION[type], version: c.version, consentedAt: c.consentedAt.toISOString() } : null;
   }
 
   async statusFor(patientId: string): Promise<ConsentStatus> {
-    const c = await this.latest(patientId, 'gameplay_data');
     return {
-      gameplay: c
-        ? { active: !c.revokedAt && c.version === CURRENT_CONSENT_VERSION, version: c.version, consentedAt: c.consentedAt.toISOString() }
-        : null,
+      gameplay: await this.state(patientId, 'gameplay_data'),
       currentVersion: CURRENT_CONSENT_VERSION,
+      research: await this.state(patientId, 'research'),
+      researchVersion: CURRENT_RESEARCH_CONSENT_VERSION,
     };
   }
 
+  /** Patients whose latest consent of this type is the current version and not revoked. */
+  async activePatientIds(type: ConsentType): Promise<string[]> {
+    const rows = await this.prisma.consent.findMany({
+      where: { type }, orderBy: { consentedAt: 'desc' }, select: { patientId: true, version: true, revokedAt: true },
+    });
+    const latest = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) if (!latest.has(r.patientId)) latest.set(r.patientId, r);
+    return [...latest.values()].filter((r) => !r.revokedAt && r.version === VERSION[type]).map((r) => r.patientId);
+  }
+
   async grant(actor: AuthUser, patientId: string, type: ConsentType, version: string): Promise<void> {
-    if (version !== CURRENT_CONSENT_VERSION) throw new BadRequestException('ฉบับความยินยอมไม่ใช่ฉบับปัจจุบัน');
+    if (version !== VERSION[type]) throw new BadRequestException('ฉบับความยินยอมไม่ใช่ฉบับปัจจุบัน');
     if (await this.hasActive(patientId, type)) return;
     await this.prisma.consent.create({ data: { patientId, type, version, consentedById: actor.id } });
     await this.audit.log({
-      actor, action: 'consent.granted', patientId, metadata: { version, onBehalf: actor.id !== patientId },
+      actor, action: ACTIONS[type].granted, patientId, metadata: { version, onBehalf: actor.id !== patientId },
     });
   }
 
@@ -43,7 +65,7 @@ export class ConsentsService {
     if (!active) throw new NotFoundException('ไม่พบความยินยอมที่ใช้งานอยู่');
     await this.prisma.consent.update({ where: { id: active.id }, data: { revokedAt: new Date(), revokedById: actor.id } });
     await this.audit.log({
-      actor, action: 'consent.revoked', patientId, metadata: { version: active.version, onBehalf: actor.id !== patientId },
+      actor, action: ACTIONS[type].revoked, patientId, metadata: { version: active.version, onBehalf: actor.id !== patientId },
     });
   }
 

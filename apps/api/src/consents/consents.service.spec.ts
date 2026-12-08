@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import { ConsentsService } from './consents.service';
 
 const P = 'p1';
@@ -39,8 +39,18 @@ describe('ConsentsService.hasActive', () => {
 });
 
 describe('ConsentsService.statusFor', () => {
-  it('null gameplay when none', async () =>
-    expect(await setup(null).svc.statusFor(P)).toEqual({ gameplay: null, currentVersion: CURRENT_CONSENT_VERSION }));
+  it('null gameplay and research when none', async () =>
+    expect(await setup(null).svc.statusFor(P)).toEqual({
+      gameplay: null, currentVersion: CURRENT_CONSENT_VERSION, research: null, researchVersion: CURRENT_RESEARCH_CONSENT_VERSION,
+    }));
+  it('reports research separately', async () => {
+    const { svc, prisma } = setup(null);
+    prisma.consent.findFirst.mockImplementation(async ({ where }: any) =>
+      where.type === 'research' ? row({ type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION }) : null);
+    const s = await svc.statusFor(P);
+    expect(s.gameplay).toBeNull();
+    expect(s.research).toEqual({ active: true, version: CURRENT_RESEARCH_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });
+  });
   it('reports active flag', async () => {
     const s = await setup(row({ revokedAt: new Date() })).svc.statusFor(P);
     expect(s.gameplay).toEqual({ active: false, version: CURRENT_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });
@@ -75,6 +85,40 @@ describe('ConsentsService.grant', () => {
     await svc.grant(patient, P, 'gameplay_data', CURRENT_CONSENT_VERSION);
     expect(prisma.consent.create).not.toHaveBeenCalled();
     expect(audit.log).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConsentsService research consent', () => {
+  it('hasActive(research) checks the research version', async () => {
+    expect(await setup(row({ type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION })).svc.hasActive(P, 'research')).toBe(true);
+    expect(await setup(row({ type: 'research', version: CURRENT_CONSENT_VERSION })).svc.hasActive(P, 'research')).toBe(false);
+  });
+  it('grant rejects the gameplay version for research, audits research grant separately', async () => {
+    const { svc, prisma, audit } = setup(null);
+    await expect(svc.grant(patient, P, 'research', CURRENT_CONSENT_VERSION)).rejects.toBeInstanceOf(BadRequestException);
+    await svc.grant(patient, P, 'research', CURRENT_RESEARCH_CONSENT_VERSION);
+    expect(prisma.consent.create).toHaveBeenCalledWith({
+      data: { patientId: P, type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION, consentedById: P },
+    });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.research.granted', patientId: P }));
+  });
+  it('revoke(research) audits research revoke', async () => {
+    const { svc, audit } = setup(row({ type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION }));
+    await svc.revoke(patient, P, 'research');
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.research.revoked' }));
+  });
+  it('activePatientIds keeps the latest row per patient that is current and unrevoked', async () => {
+    const { svc, prisma } = setup();
+    prisma.consent.findMany.mockResolvedValue([
+      { patientId: 'a', version: CURRENT_RESEARCH_CONSENT_VERSION, revokedAt: null },
+      { patientId: 'b', version: CURRENT_RESEARCH_CONSENT_VERSION, revokedAt: new Date() },
+      { patientId: 'b', version: CURRENT_RESEARCH_CONSENT_VERSION, revokedAt: null },
+      { patientId: 'c', version: 'research-v0', revokedAt: null },
+    ]);
+    expect(await svc.activePatientIds('research')).toEqual(['a']);
+    expect(prisma.consent.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { type: 'research' }, orderBy: { consentedAt: 'desc' },
+    }));
   });
 });
 

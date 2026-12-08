@@ -22,6 +22,7 @@ const DOCTOR_NAV: Nav[] = [
   { icon: 'bell', label: 'แจ้งเตือน', href: '/doctor/alerts', match: (p) => p.startsWith('/doctor/alerts') },
   { icon: 'settings', label: 'ตั้งค่า', href: '/doctor/settings', match: (p) => p.startsWith('/doctor/settings') },
 ];
+const RESEARCH_NAV: Nav = { icon: 'download', label: 'ข้อมูลวิจัย', href: '/doctor/research', match: (p) => p.startsWith('/doctor/research') };
 const ROLE_LABEL: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
 
 // Patient consent gate state; pages call refresh() after granting/revoking so the gate re-reads the server.
@@ -137,7 +138,8 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
     );
   }
 
-  const nav = DOCTOR_NAV;
+  // research export only for doctors granted it via CLI (the API re-checks the flag)
+  const nav = user.canExportResearch ? [...DOCTOR_NAV.slice(0, -1), RESEARCH_NAV, DOCTOR_NAV[DOCTOR_NAV.length - 1]] : DOCTOR_NAV;
   const go = (href: string) => router.push(href);
   const initial = user.fullName.replace(/^(คุณ|นพ\.|พญ\.)\s*/, '').charAt(0) || (isDoctor ? 'พ' : 'ส');
 

@@ -14,7 +14,8 @@
     "db:seed": "prisma db seed",
     "spots:import": "ts-node src/cli/spots-import.ts",
     "user:create": "ts-node prisma/user-admin.ts create",
-    "user:link": "ts-node prisma/user-admin.ts link"
+    "user:link": "ts-node prisma/user-admin.ts link",
+    "user:research": "ts-node prisma/user-admin.ts research"
   },
   "prisma": { "seed": "ts-node prisma/seed.ts" },
   "dependencies": {

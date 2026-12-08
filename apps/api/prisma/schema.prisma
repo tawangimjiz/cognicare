@@ -23,6 +23,7 @@ enum SessionStatus {
 
 enum ConsentType {
   gameplay_data
+  research
 }
 
 enum TrendDirection {
@@ -38,6 +39,7 @@ model User {
   email        String?  @unique
   passwordHash String?  @map("password_hash")
   languagePref String   @default("th") @map("language_pref")
+  canExportResearch Boolean @default(false) @map("can_export_research") // granted only via CLI user:research
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
   patientProfile PatientProfile?  @relation("PatientUser")

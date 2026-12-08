@@ -9,7 +9,8 @@ export type TrendDirection = 'improving' | 'stable' | 'declining';
 export type PatientStatus = 'watch' | 'improving' | 'stable' | 'new';
 
 export interface AccessibilitySettings { notif: boolean; sound: boolean; largeText: boolean }
-export interface UserDto { id: string; role: Role; fullName: string; email: string | null; languagePref: string; settings: AccessibilitySettings | null }
+/** canExportResearch: doctor granted research CSV export via CLI (user:research) */
+export interface UserDto { id: string; role: Role; fullName: string; email: string | null; languagePref: string; settings: AccessibilitySettings | null; canExportResearch: boolean }
 export interface RegisterBody { email: string; password: string /* min 8 */; fullName: string; role: 'caregiver' }
 export interface LoginBody { email: string; password: string }
 export interface AuthResponse { accessToken: string; user: UserDto }
@@ -23,8 +24,11 @@ export interface CredentialsStatus {
 }
 export interface IssueCardResponse { cardUrl: string; issuedAt: string }
 
-export type ConsentType = 'gameplay_data';
-export interface ConsentStatus { gameplay: { active: boolean; version: string; consentedAt: string } | null; currentVersion: string }
+export type ConsentType = 'gameplay_data' | 'research';
+export interface ConsentState { active: boolean; version: string; consentedAt: string }
+/** research is optional and independent of gameplay; it never gates play */
+export interface ConsentStatus { gameplay: ConsentState | null; currentVersion: string; research: ConsentState | null; researchVersion: string }
+export type ResearchDataset = 'sessions' | 'assessments';
 export interface ConsentRecord {
   id: string; type: ConsentType; version: string; consentedAt: string;
   consentedBy: { id: string; name: string; role: Role };

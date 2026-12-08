@@ -1,4 +1,7 @@
 export const CURRENT_CONSENT_VERSION = 'gameplay-v1' as const;
+/** Optional consent to use pseudonymised play data in research; never gates play. */
+export const CURRENT_RESEARCH_CONSENT_VERSION = 'research-v1' as const;
+export const RESEARCH_CONSENT_TEXT = 'ยินยอมให้นำข้อมูลการเล่นแบบไม่ระบุตัวตนไปใช้ในงานวิจัย (เลือกได้ ไม่กระทบการใช้งาน)';
 export const PIN_LENGTH = 4;
 export const HN_PATTERN = /^[A-Z0-9/-]{1,20}$/;
 

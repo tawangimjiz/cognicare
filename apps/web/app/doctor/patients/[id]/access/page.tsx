@@ -98,7 +98,7 @@ export default function PatientAccessPage() {
   const lock = !cred ? '' : cred.locked && cred.lockedUntil ? `ถูกล็อกถึง ${hhmm(new Date(cred.lockedUntil))} (ใส่ผิดหลายครั้ง)` : cred.hasPin ? 'ใช้งานได้' : 'ยังไม่ได้ตั้ง PIN';
   const cardText = !cred ? '' : cred.cardActive ? `ใช้งานได้ ออกเมื่อ ${cred.cardIssuedAt ? formatDate(cred.cardIssuedAt) : '-'}` : cred.cardIssuedAt ? 'ยกเลิกแล้ว ใช้เข้าระบบไม่ได้' : 'ยังไม่ได้ออกบัตร';
   const active = consents?.find((c) => c.type === 'gameplay_data' && !c.revokedAt);
-  const lastRevoked = consents?.filter((c) => c.revokedAt).sort((a, b) => (b.revokedAt as string).localeCompare(a.revokedAt as string))[0];
+  const lastRevoked = consents?.filter((c) => c.type === 'gameplay_data' && c.revokedAt).sort((a, b) => (b.revokedAt as string).localeCompare(a.revokedAt as string))[0];
   const consentText = !consents ? '' : active
     ? <><b>ยินยอมแล้ว</b> เมื่อ {formatDate(active.consentedAt)} {active.consentedBy.role === 'patient' ? 'ผู้ป่วยกดยินยอมเอง' : `บันทึกโดย ${active.consentedBy.name} (${ROLE_TH[active.consentedBy.role]})`} (ฉบับ {active.version})</>
     : lastRevoked ? <><b>ยกเลิกความยินยอมแล้ว</b> เมื่อ {formatDate(lastRevoked.revokedAt as string)} ระบบหยุดเก็บผลการเล่น</>

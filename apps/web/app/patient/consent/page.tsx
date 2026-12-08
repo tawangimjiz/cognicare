@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CONSENT_VERSION, RESEARCH_CONSENT_TEXT } from '@cognicare/shared';
 import { api } from '../../../lib/api';
 import { useAuth } from '../../../lib/auth';
 import { useConsentGate } from '../../../components/AppShell';
@@ -18,12 +18,15 @@ export default function ConsentPage() {
   const gate = useConsentGate();
   const [declined, setDeclined] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [research, setResearch] = useState(false); // optional, unticked by default
   const [error, setError] = useState('');
 
   async function accept() {
     setBusy(true); setError('');
     try {
       await api.grantConsent(CURRENT_CONSENT_VERSION);
+      // optional research consent must never block play: on failure the patient can still turn it on in Settings
+      if (research) await api.grantResearchConsent().catch(() => undefined);
       await gate?.refresh(); // so the gate sees the new status before we leave this page
       router.replace('/patient');
     } catch {
@@ -56,6 +59,11 @@ export default function ConsentPage() {
             <summary style={{ cursor: 'pointer', minHeight: 48, display: 'flex', alignItems: 'center', fontWeight: 600, textDecoration: 'underline' }}>อ่านฉบับเต็ม</summary>
             <p style={{ margin: '8px 0 0' }}>ข้อมูลการเล่นใช้เพื่อดูแนวโน้มการฝึกเทียบกับผลของคุณเองในช่วงแรก ไม่ใช่การวินิจฉัยโรค การประเมินทางคลินิกเป็นหน้าที่ของแพทย์ ระบบเก็บเลข HN แบบเข้ารหัส และไม่ส่งข้อมูลให้บุคคลอื่นโดยไม่ได้รับความยินยอมจากคุณ (ฉบับวันที่ 5 ธันวาคม 2569)</p>
           </details>
+          <label style={{ marginTop: 16, display: 'flex', alignItems: 'center', gap: 14, minHeight: 48, cursor: 'pointer' }}>
+            <input type="checkbox" checked={research} onChange={(e) => setResearch(e.target.checked)} disabled={busy}
+              style={{ width: 28, height: 28, flex: '0 0 28px', accentColor: 'var(--cc-ink)' }} />
+            <span>{RESEARCH_CONSENT_TEXT}</span>
+          </label>
           <p className="cc-err" role="alert" style={{ marginTop: 12 }}>{error}</p>
           <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 12 }}>
             <button className="cc-btn cc-btn-primary" style={{ flex: '2 1 260px', fontSize: 22 }} onClick={accept} disabled={busy}>ยินยอม และเริ่มเล่น</button>

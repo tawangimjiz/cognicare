@@ -16,7 +16,8 @@
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "user:create": "npm run user:create -w apps/api --",
-    "user:link": "npm run user:link -w apps/api --"
+    "user:link": "npm run user:link -w apps/api --",
+    "user:research": "npm run user:research -w apps/api --"
   },
   "overrides": { "@nestjs/platform-express": { "multer": "^2.5.0" } }
 }

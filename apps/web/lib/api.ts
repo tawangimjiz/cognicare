@@ -1,9 +1,9 @@
-import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import type {
   ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
-  AssessmentDto, AuditEntry, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
+  AssessmentDto, AuditEntry, ResearchDataset, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
 import { cardStore } from './card-store';
 
@@ -94,7 +94,25 @@ export const api = {
   consentMe: () => req<ConsentStatus>('GET', '/consents/me'),
   grantConsent: (version: string) => req<void>('POST', '/consents/me', { type: 'gameplay_data', version }),
   revokeConsentMe: () => req<void>('DELETE', '/consents/me/gameplay_data'),
+  grantResearchConsent: () => req<void>('POST', '/consents/me', { type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION }),
+  revokeResearchConsentMe: () => req<void>('DELETE', '/consents/me/research'),
   patientConsents: (id: string) => req<ConsentRecord[]>('GET', `/patients/${id}/consents`),
   recordPaperConsent: (id: string) => req<void>('POST', `/patients/${id}/consents`, { type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, paperSigned: true }),
   revokeConsentFor: (id: string) => req<void>('DELETE', `/patients/${id}/consents/gameplay_data`),
 };
+
+/** Research CSV (bearer token from localStorage, so fetch + blob instead of a plain link). Saves the file in the browser. */
+export async function downloadResearchCsv(dataset: ResearchDataset): Promise<void> {
+  const token = tokenStore.get();
+  const res = await fetch(`${BASE}/research/export.csv?dataset=${dataset}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `cognicare-research-${dataset}.csv`;
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

@@ -12,6 +12,7 @@ import { PatientsModule } from './patients/patients.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProgressModule } from './progress/progress.module';
 import { RedisModule } from './redis/redis.module';
+import { ResearchModule } from './research/research.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { UsersModule } from './users/users.module';
 
@@ -20,7 +21,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule, RedisModule, AuditModule,
     AuthModule, UsersModule, GamesModule,
     SessionsModule, ProgressModule, PatientsModule, LeaderboardModule, PatientAuthModule, PatientAccessModule,
-    ConsentsModule, AssessmentsModule,
+    ConsentsModule, AssessmentsModule, ResearchModule,
   ],
   controllers: [HealthController],
 })

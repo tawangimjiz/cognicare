@@ -13,11 +13,12 @@ type Args = Record<string, string | true>;
 const FLAGS: Record<string, { value: string[]; bool: string[] }> = {
   create: { value: ['email', 'name', 'role', 'language', 'hn'], bool: ['generate'] },
   link: { value: ['caregiver', 'patient', 'doctor', 'relationship'], bool: [] },
+  research: { value: ['email'], bool: ['grant', 'revoke'] },
 };
 
 export function parseArgs(cmd: string, argv: string[]): Args {
   const spec = FLAGS[cmd];
-  if (!spec) throw new CliError(`Unknown command "${cmd}" (use create | link)`);
+  if (!spec) throw new CliError(`Unknown command "${cmd}" (use create | link | research)`);
   const out: Args = {};
   for (let i = 0; i < argv.length; i++) {
     const key = /^--([a-z-]+)$/.exec(argv[i])?.[1] ?? '';
@@ -75,7 +76,7 @@ export async function resolvePassword(generate: boolean, env: NodeJS.ProcessEnv,
 
 // Minimal structural Prisma surface so tests can mock it.
 export interface Db {
-  user: { findUnique(a: any): Promise<any>; create(a: any): Promise<any> };
+  user: { findUnique(a: any): Promise<any>; create(a: any): Promise<any>; update(a: any): Promise<any> };
   patientProfile: { update(a: any): Promise<any> };
   caregiverLink: { upsert(a: any): Promise<any> };
 }
@@ -135,4 +136,13 @@ export async function linkUsers(db: Db, a: Args) {
     done.push(`doctor ${doc.email} assigned to ${patient.email}`);
   }
   return done;
+}
+
+/** --email <doctor> with --grant or --revoke: the per-user research CSV export permission. Idempotent. */
+export async function setResearchFlag(db: Db, a: Args) {
+  if ((a.grant === true) === (a.revoke === true)) throw new CliError('Give exactly one of --grant or --revoke');
+  const doc = await byEmail(db, need(a, 'email'), 'doctor', 'email');
+  const grant = a.grant === true;
+  await db.user.update({ where: { id: doc.id }, data: { canExportResearch: grant } });
+  return `research export ${grant ? 'granted to' : 'revoked from'} ${doc.email}`;
 }

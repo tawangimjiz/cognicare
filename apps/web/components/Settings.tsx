@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { AccessibilitySettings, ConsentStatus } from '@cognicare/shared';
+import { RESEARCH_CONSENT_TEXT, type AccessibilitySettings, type ConsentStatus } from '@cognicare/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useConsentGate } from './AppShell';
@@ -25,6 +25,18 @@ export function Settings() {
   useEffect(() => {
     if (isPatient) api.consentMe().then(setConsent).catch(() => setConsentErr('ตรวจสอบสถานะความยินยอมไม่สำเร็จ'));
   }, [isPatient]);
+
+  // Research consent is optional and independent of play: no confirmation, no redirect.
+  async function toggleResearch() {
+    if (!consent) return;
+    setConsentErr('');
+    try {
+      await (consent.research?.active ? api.revokeResearchConsentMe() : api.grantResearchConsent());
+      setConsent(await api.consentMe());
+    } catch {
+      setConsentErr('บันทึกความยินยอมด้านงานวิจัยไม่สำเร็จ กรุณาลองอีกครั้ง');
+    }
+  }
 
   async function revoke() {
     setConsentErr('');
@@ -77,6 +89,15 @@ export function Settings() {
               <button className="cc-btn cc-btn-danger" onClick={revoke}>ยืนยันยกเลิกความยินยอม</button>
               <button className="cc-btn cc-btn-outline" onClick={() => setConfirming(false)}>ไม่ยกเลิก</button>
             </div>
+          )}
+          {consent && (
+            <button type="button" className="cc-set-row" role="switch" aria-checked={consent.research?.active === true} onClick={toggleResearch}>
+              <span className="cc-set-label">{RESEARCH_CONSENT_TEXT}</span>
+              <span className="cc-set-state" aria-hidden="true">
+                <span className="cc-set-track"><span className="cc-set-knob" /></span>
+                <span className="cc-set-word">{consent.research?.active ? 'เปิด' : 'ปิด'}</span>
+              </span>
+            </button>
           )}
           {consentErr && <div className="cc-err" role="alert">{consentErr}</div>}
         </section>
