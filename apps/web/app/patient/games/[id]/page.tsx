@@ -1,6 +1,7 @@
 'use client';
 
 import { use } from 'react';
+import Link from 'next/link';
 import { notFound, useRouter } from 'next/navigation';
 import { GAMES } from '@cognicare/shared';
 import type { AccessibilitySettings, GameSlug } from '@cognicare/shared';
@@ -21,14 +22,22 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   const slug: GameSlug = bridgeId(gameId);
   if (!user) return null; // AppShell renders pages only for a signed-in patient
 
+  const name = GAMES.find((g) => g.id === id)?.name ?? 'เกมทดลอง';
+
   return (
-    <GameEmbed
-      gameId={gameId}
-      settings={user.settings ?? DEFAULTS}
-      patientId={user.id}
-      onStart={(tier, clientVersion) => api.startSession({ gameId: slug, tier, clientVersion: clientVersion ?? undefined })}
-      onExit={() => router.push('/patient/games')}
-      fallback={id === 'spot' ? <SpotDemo /> : undefined}
-    />
+    <div className="cc-play">
+      <div className="cc-play-bar">
+        <Link className="cc-btn cc-btn-outline cc-play-back" href="/patient"><span aria-hidden="true">←</span>กลับหน้าหลัก</Link>
+        <h1 className="cc-play-name">{name}</h1>
+      </div>
+      <GameEmbed
+        gameId={gameId}
+        settings={user.settings ?? DEFAULTS}
+        patientId={user.id}
+        onStart={(tier, clientVersion) => api.startSession({ gameId: slug, tier, clientVersion: clientVersion ?? undefined })}
+        onExit={() => router.push('/patient/games')}
+        fallback={id === 'spot' ? <SpotDemo /> : undefined}
+      />
+    </div>
   );
 }

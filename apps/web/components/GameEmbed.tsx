@@ -187,7 +187,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     return () => window.removeEventListener('message', onMessage);
   }, [state, gameId, post, router, enqueueBuffer]);
 
-  if (state === 'checking') return <div className="muted" role="status">กำลังโหลดเกม...</div>;
+  if (state === 'checking') return <div className="cc-card cc-home-msg" role="status">กำลังโหลดเกม...</div>;
   if (state === 'missing') {
     const name = GAMES.find((g) => g.id === gameId)?.name ?? gameId;
     return <>{fallback ?? <ComingSoon name={name} onBack={onExit} />}</>;
@@ -195,9 +195,9 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
   return (
     <>
       {exitNote && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
-          <p role="status" style={{ fontSize: 18, margin: 0 }}>{exitNote}</p>
-          <button type="button" className="btn btn-navy" style={{ minHeight: 48, fontSize: 18 }} onClick={onExit}>กลับหน้าหลัก</button>
+        <div className="cc-card cc-exitnote">
+          <p role="status">{exitNote}</p>
+          <button type="button" className="cc-btn cc-btn-primary" onClick={onExit}>กลับหน้าหลัก</button>
         </div>
       )}
       <iframe

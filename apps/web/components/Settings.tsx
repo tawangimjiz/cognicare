@@ -49,6 +49,41 @@ export function Settings() {
     try { setUser(await api.updateSettings({ [key]: next[key] })); } catch { setUser(prev); }
   }
 
+  if (isPatient) {
+    return (
+      <div className="cc-set-page">
+        <h1 className="cc-home-h2">การตั้งค่า</h1>
+        <div className="cc-card cc-set">
+          {ROWS.map(([label, key]) => (
+            <button type="button" className="cc-set-row" role="switch" aria-checked={cur[key]} key={key} onClick={() => toggle(key)}>
+              <span className="cc-set-label">{label}</span>
+              <span className="cc-set-state" aria-hidden="true">
+                <span className="cc-set-track"><span className="cc-set-knob" /></span>
+                <span className="cc-set-word">{cur[key] ? 'เปิด' : 'ปิด'}</span>
+              </span>
+            </button>
+          ))}
+          <p className="cc-set-note">การเปิด &quot;ตัวอักษรขนาดใหญ่&quot; จะเพิ่มขนาดตัวอักษรทั่วทั้งแอปเพื่อให้อ่านง่ายขึ้น</p>
+        </div>
+        <section className="cc-card cc-set cc-set-consent" aria-labelledby="consent-title">
+          <h2 id="consent-title" className="cc-set-h2">ความยินยอม</h2>
+          <p>{consent?.gameplay?.active ? 'ยินยอมให้เก็บผลการเล่นแล้ว' : consent ? 'ยังไม่ได้ยินยอม' : 'กำลังตรวจสอบ...'}</p>
+          {consent?.gameplay?.active && !confirming && (
+            <button className="cc-btn cc-btn-danger" onClick={() => setConfirming(true)}>ยกเลิกความยินยอม</button>
+          )}
+          {confirming && (
+            <div className="cc-confirm" role="alertdialog" aria-label="ยืนยันการยกเลิกความยินยอม">
+              <div>ยกเลิกแล้วจะเล่นเกมไม่ได้จนกว่าจะยินยอมใหม่</div>
+              <button className="cc-btn cc-btn-danger" onClick={revoke}>ยืนยันยกเลิกความยินยอม</button>
+              <button className="cc-btn cc-btn-outline" onClick={() => setConfirming(false)}>ไม่ยกเลิก</button>
+            </div>
+          )}
+          {consentErr && <div className="cc-err" role="alert">{consentErr}</div>}
+        </section>
+      </div>
+    );
+  }
+
   return (
     <>
       <div className="h1">การตั้งค่า</div>
@@ -63,25 +98,6 @@ export function Settings() {
         ))}
         <div className="muted" style={{ fontSize: '0.85rem', marginTop: 6 }}>การเปิด &quot;ตัวอักษรขนาดใหญ่&quot; จะเพิ่มขนาดตัวอักษรทั่วทั้งแอปเพื่อให้อ่านง่ายขึ้น</div>
       </div>
-      {isPatient && (
-        <div className="cc cc-patient" style={{ background: 'none', minHeight: 0, marginTop: 16, maxWidth: 520 }}>
-          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ fontWeight: 600 }}>ความยินยอม</div>
-            <div>{consent?.gameplay?.active ? 'ยินยอมให้เก็บผลการเล่นแล้ว' : consent ? 'ยังไม่ได้ยินยอม' : 'กำลังตรวจสอบ...'}</div>
-            {consent?.gameplay?.active && !confirming && (
-              <button className="cc-btn cc-btn-danger" onClick={() => setConfirming(true)}>ยกเลิกความยินยอม</button>
-            )}
-            {confirming && (
-              <div className="cc-confirm" role="alertdialog" aria-label="ยืนยันการยกเลิกความยินยอม">
-                <div>ยกเลิกแล้วจะเล่นเกมไม่ได้จนกว่าจะยินยอมใหม่</div>
-                <button className="cc-btn cc-btn-danger" onClick={revoke}>ยืนยันยกเลิกความยินยอม</button>
-                <button className="cc-btn cc-btn-outline" onClick={() => setConfirming(false)}>ไม่ยกเลิก</button>
-              </div>
-            )}
-            {consentErr && <div className="cc-err" role="alert">{consentErr}</div>}
-          </div>
-        </div>
-      )}
     </>
   );
 }

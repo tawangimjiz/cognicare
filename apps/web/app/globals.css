@@ -582,6 +582,37 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
   .cc-rw-streak-num{font-size:52px;}
 }
 
+/* ---- patient games hub, game page, settings ---- */
+.cc-hub{display:flex; flex-direction:column; gap:12px;}
+.cc-play{display:flex; flex-direction:column; gap:16px;}
+.cc-play-bar{display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
+.cc-patient .cc-btn.cc-play-back{min-height:56px; padding:0 24px; font-size:20px; text-decoration:none;}
+.cc-play-name{font-size:30px; line-height:1.2; margin:0; overflow-wrap:anywhere;}
+.cc-play iframe{display:block; background:#fff; border-radius:14px; padding:12px;}
+.cc-exitnote{padding:18px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
+.cc-exitnote p{margin:0; flex:1 1 260px; font-weight:600;}
+.cc-exitnote .cc-btn{padding:0 28px;}
+.cc-set-page{display:flex; flex-direction:column; gap:16px; width:100%; max-width:640px;}
+.cc-set{padding:8px 24px 20px; display:flex; flex-direction:column;}
+.cc-set-row{
+  font:inherit; color:inherit; background:none; border:0; border-bottom:1px solid var(--cc-bg); width:100%; min-height:72px;
+  padding:8px 0; display:flex; align-items:center; justify-content:space-between; gap:16px; text-align:left; cursor:pointer;
+}
+.cc-set-label{font-weight:600; min-width:0;}
+.cc-set-state{display:inline-flex; align-items:center; gap:12px; font-weight:600; flex-shrink:0;}
+.cc-set-word{min-width:2.5em;}
+.cc-set-track{position:relative; width:60px; height:34px; border-radius:999px; border:2px solid var(--cc-muted); background:#fff;}
+.cc-set-knob{position:absolute; top:4px; left:4px; width:22px; height:22px; border-radius:50%; background:var(--cc-muted); transition:left .15s ease;}
+.cc-set-row[aria-checked="true"] .cc-set-state{color:var(--cc-green);}
+.cc-set-row[aria-checked="true"] .cc-set-track{background:var(--cc-green); border-color:var(--cc-green);}
+.cc-set-row[aria-checked="true"] .cc-set-knob{left:30px; background:#fff;}
+@media (prefers-reduced-motion:reduce){ .cc-set-knob{transition:none;} }
+.cc-set-note{margin:14px 0 0; font-size:18px; color:var(--cc-muted);}
+.cc-set-consent{padding:20px 24px 24px; gap:12px;}
+.cc-set-consent p{margin:0;}
+.cc-set-h2{font-size:26px; line-height:1.2; margin:0;}
+.cc-set-consent > .cc-btn{align-self:flex-start; padding:0 28px;}
+
 /* ---- login page (scoped under .cc-login) ---- */
 .cc-login{min-height:100vh; display:flex; flex-direction:column;}
 .cc-login-main{flex:1; display:flex; justify-content:center; padding:8px 24px 64px;}
