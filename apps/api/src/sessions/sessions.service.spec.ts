@@ -210,7 +210,7 @@ describe('SessionsService.end indicators', () => {
     expect(rows[0]).toMatchObject({ sessionId: 's1', gameId: 'g1', domainId: 1 });
   });
   it('spot without tMs events: no indicator rows', async () => {
-    const { svc, tx } = withGame('spot', [{ type: 'hit', tMs: null, spotId: null, reactionTimeMs: null, payload: {} }]);
+    const { svc, tx } = withGame('spot', [{ type: 'tap_hit', tMs: null, spotId: null, reactionTimeMs: null, payload: {} }]);
     await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
     expect(tx.sessionScore.createMany).toHaveBeenCalledTimes(1);
   });

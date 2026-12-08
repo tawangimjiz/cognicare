@@ -155,13 +155,25 @@ export function parseOneBackTrial(e: { type: string; reactionTimeMs?: number | n
   const p = e.payload;
   if (typeof p !== 'object' || p === null || Array.isArray(p)) return null;
   const o = p as Record<string, unknown>;
-  if (typeof o.isTarget !== 'boolean' || typeof o.correct !== 'boolean') return null;
-  const responded = typeof o.responded === 'boolean' ? o.responded : o.isTarget ? o.correct : !o.correct;
   const rt = isNum(e.reactionTimeMs) && e.reactionTimeMs >= 0
     ? e.reactionTimeMs
     : isNum(o.reactionTimeMs) && o.reactionTimeMs >= 0
       ? o.reactionTimeMs
       : null;
+  if (typeof o.is_target === 'boolean') {
+    // Real game shape (snake_case): only answered, non-practice trials count; omissions are excluded.
+    if (o.is_practice === true) return null;
+    if (o.player_answer !== 'yes' && o.player_answer !== 'no') return null;
+    if (o.outcome !== 'hit' && o.outcome !== 'miss' && o.outcome !== 'false_alarm' && o.outcome !== 'correct_rejection') return null;
+    return {
+      isTarget: o.is_target,
+      responded: o.player_answer === 'yes',
+      correct: o.outcome === 'hit' || o.outcome === 'correct_rejection',
+      reactionTimeMs: rt,
+    };
+  }
+  if (typeof o.isTarget !== 'boolean' || typeof o.correct !== 'boolean') return null;
+  const responded = typeof o.responded === 'boolean' ? o.responded : o.isTarget ? o.correct : !o.correct;
   return { isTarget: o.isTarget, responded, correct: o.correct, reactionTimeMs: rt };
 }
 

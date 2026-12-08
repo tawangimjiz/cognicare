@@ -184,21 +184,32 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       expect(results.body.items[0].scores).toHaveLength(1);
     });
 
-    it('old One Back shape: domain score on domain 1, One Back indicators, no spot indicators', async () => {
+    it('real One Back shape: domain score on domain 1, One Back indicators, no spot indicators', async () => {
       const sid = await startSession('oneback');
       const at = new Date().toISOString();
-      const trial = (index: number, isTarget: boolean, correct: boolean, reactionTimeMs?: number) => ({
-        type: 'trial', at, ...(reactionTimeMs === undefined ? {} : { reactionTimeMs }), data: { index, isTarget, correct },
+      const trial = (n: number, isTarget: boolean, answer: 'yes' | 'no' | null, outcome: string, reactionTimeMs?: number, isPractice = false) => ({
+        type: 'trial', at, ...(reactionTimeMs === undefined ? {} : { reactionTimeMs }),
+        data: {
+          sequence_no: n, is_practice: isPractice, is_target: isTarget, is_lure: false, reference_card: 'A', probe_card: 'B',
+          player_answer: answer, outcome, points_awarded: 0, combo_streak: 0, display_time_ms: 5500,
+        },
       });
       const end = await http().put(`/api/sessions/${sid}`).set(auth('patient')).send({
         status: 'completed', totalDurationMs: 30000, scores: [{ domain: 'focus', rawScore: 70 }],
-        events: [trial(0, true, true, 450), trial(1, false, true), trial(2, true, false), trial(3, false, false, 600)],
+        events: [
+          trial(1, true, 'yes', 'hit', 450), trial(2, false, 'no', 'correct_rejection', 500),
+          trial(3, true, 'no', 'miss', 700), trial(4, false, 'yes', 'false_alarm', 600),
+          trial(5, true, null, 'omission'), trial(6, true, 'yes', 'hit', 300, true),
+        ],
       }).expect(200);
       expect(end.body.scores).toHaveLength(1);
       const scores = await prisma.sessionScore.findMany({ where: { sessionId: sid }, include: { metric: true } });
       expect(scores.find((r) => r.metric.kind === 'domain_score')!.domainId).toBe(1);
       const ind = await indicators(sid);
       expect(ind.oneback_accuracy.rawScore).toBe(0.5);
+      expect(ind.oneback_hit_rate.rawScore).toBe(0.5);
+      expect(ind.oneback_false_alarm_rate.rawScore).toBe(0.5);
+      expect(ind.oneback_mean_rt_ms.rawScore).toBe(475);
       expect(Object.keys(ind).every((k) => k.startsWith('oneback_'))).toBe(true);
     });
   });

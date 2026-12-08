@@ -156,3 +156,68 @@ test('inverseNormalCdf', () => {
   assert.ok(Math.abs(inverseNormalCdf(0.5)) < 1e-9);
   assert.ok(Math.abs(inverseNormalCdf(0.01) + 2.32635) < 1e-4);
 });
+
+test('vigilanceDecrement: a tap exactly at T/2 counts in the second half', () => {
+  const events = [ev('tap_hit', 1000), ev('tap_hit', 2000), ev('tap_miss', 30000), ev('tap_miss', 31000)];
+  assert.equal(vigilanceDecrement(events, 60000), 1);
+});
+
+test('lateMissRatio: a miss exactly at 2T/3 counts as late', () => {
+  assert.equal(lateMissRatio([ev('tap_miss', 10000), ev('tap_miss', 40000)], 60000), 0.5);
+});
+
+test('interFindIntervalSlope: pause time is removed from intervals', () => {
+  const hits = [10000, 20000, 45000].map((t) => ev('tap_hit', t));
+  assert.equal(interFindIntervalSlope(hits, 80000), 7500);
+  assert.equal(interFindIntervalSlope([...hits, ev('pause', 25000), ev('resume', 35000)], 80000), 2500);
+});
+
+test('lateMissRatio: pause shifts a miss out of the late third', () => {
+  const misses = [ev('tap_miss', 1000), ev('tap_miss', 48000), ev('session_end', 70000)];
+  assert.equal(lateMissRatio(misses, 70000), 0.5);
+  assert.equal(lateMissRatio([...misses, ev('pause', 25000), ev('resume', 35000)], 70000), 0);
+});
+
+// Real One Back shape, see docs/unity/ONEBACK_PAYLOAD.md
+const realAnswered = {
+  type: 'trial', at: '2026-12-08T05:57:04.333Z', reactionTimeMs: 2888,
+  payload: {
+    sequence_no: 5, is_practice: false, is_target: false, is_lure: false, reference_card: '14. Temperance',
+    probe_card: '13. Death', player_answer: 'no', outcome: 'correct_rejection', points_awarded: 50, combo_streak: 1, display_time_ms: 5500,
+  },
+};
+const realOmission = {
+  type: 'trial', at: '2026-12-08T05:55:45.042Z',
+  payload: {
+    sequence_no: 1, is_practice: false, is_target: false, is_lure: false, reference_card: '4. The Emperor',
+    probe_card: '14. Temperance', player_answer: null, outcome: 'omission', points_awarded: 0, combo_streak: 0, display_time_ms: 5500,
+  },
+};
+
+test('parseOneBackTrial: real answered trial', () => {
+  assert.deepEqual(parseOneBackTrial(realAnswered), { isTarget: false, responded: false, correct: true, reactionTimeMs: 2888 });
+});
+
+test('parseOneBackTrial: real omission and practice trials are skipped', () => {
+  assert.equal(parseOneBackTrial(realOmission), null);
+  assert.equal(parseOneBackTrial({ ...realAnswered, payload: { ...realAnswered.payload, is_practice: true } }), null);
+});
+
+test('parseOneBackTrial: real miss and false alarm', () => {
+  const p = (o) => parseOneBackTrial({ type: 'trial', payload: { ...realAnswered.payload, ...o } });
+  assert.deepEqual(p({ is_target: true, player_answer: 'no', outcome: 'miss' }), { isTarget: true, responded: false, correct: false, reactionTimeMs: null });
+  assert.deepEqual(p({ is_target: false, player_answer: 'yes', outcome: 'false_alarm' }), { isTarget: false, responded: true, correct: false, reactionTimeMs: null });
+  assert.equal(p({ outcome: 'anticipation' }), null);
+});
+
+test('real 20-trial capture: only the two valid trials count', () => {
+  const omit = (n, is_target) => ({ type: 'trial', payload: { ...realOmission.payload, sequence_no: n, is_target } });
+  const miss = { type: 'trial', reactionTimeMs: 1304, payload: { ...realAnswered.payload, sequence_no: 6, is_target: true, player_answer: 'no', outcome: 'miss' } };
+  const events = [];
+  for (let n = 1; n <= 20; n++) events.push(n === 5 ? realAnswered : n === 6 ? miss : omit(n, false));
+  const r = oneBackIndicators(events.map(parseOneBackTrial).filter((t) => t !== null));
+  assert.equal(r.oneback_accuracy, 0.5);
+  assert.equal(r.oneback_hit_rate, 0);
+  assert.equal(r.oneback_false_alarm_rate, 0);
+  assert.equal(r.oneback_mean_rt_ms, 2888);
+});
