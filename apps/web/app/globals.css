@@ -526,7 +526,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
   .cc-home-day{font-size:88px;}
   .cc-home-stamps{gap:10px;}
   .cc-stamp,.cc-stamp-empty{width:56px; height:56px;}
-  .cc-statstrip > *{padding:16px 18px;}
+  .cc-statstrip{grid-template-columns:minmax(0,1fr);}
 }
 
 /* ---- patient rewards: month calendar + stamp badges ---- */

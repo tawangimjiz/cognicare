@@ -35,7 +35,7 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
         settings={user.settings ?? DEFAULTS}
         patientId={user.id}
         onStart={(tier, clientVersion) => api.startSession({ gameId: slug, tier, clientVersion: clientVersion ?? undefined })}
-        onExit={() => router.push('/patient/games')}
+        onExit={() => router.push('/patient')}
         fallback={id === 'spot' ? <SpotDemo /> : undefined}
       />
     </div>
