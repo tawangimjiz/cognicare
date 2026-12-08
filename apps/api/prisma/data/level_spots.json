@@ -1,0 +1,237 @@
+{
+  "generated_at": "2026-12-08T17:35:54+00:00",
+  "reference_size": [
+    850,
+    850
+  ],
+  "patch_radius_px": 60,
+  "blur_sigma": 0.0,
+  "weights_v2": {
+    "h_local": 0.3,
+    "rms_contrast": 0.15,
+    "h_global": 0.05,
+    "delta_e": 0.25,
+    "nmi": 0.25
+  },
+  "mi": {
+    "bins": 256,
+    "baseline_shuffles": 10,
+    "seed": 0,
+    "difficulty_v2_uses": "mutual_info_corrected"
+  },
+  "levels": {
+    "level_1": {
+      "tier": 1,
+      "global_entropy": 5.442389,
+      "spots": [
+        {
+          "spot_index": 0,
+          "x": -204.47627,
+          "y": 259.46384,
+          "radius": 32.136106,
+          "h_local": 3.53652,
+          "rms_contrast": 0.146228,
+          "delta_e": 4.669254,
+          "mutual_info": 1.114955,
+          "mutual_info_corrected": 0.88629,
+          "difficulty_score_v1": 2.160451,
+          "difficulty_score_v2": 0.563697
+        },
+        {
+          "spot_index": 1,
+          "x": 29.506683,
+          "y": -111.03941,
+          "radius": 32.136106,
+          "h_local": 0.994335,
+          "rms_contrast": 0.001945,
+          "delta_e": 41.421548,
+          "mutual_info": 0.795009,
+          "mutual_info_corrected": 0.794833,
+          "difficulty_score_v1": 0.932644,
+          "difficulty_score_v2": 0.463452
+        },
+        {
+          "spot_index": 2,
+          "x": -318.36176,
+          "y": -111.03941,
+          "radius": 32.136106,
+          "h_local": 3.645357,
+          "rms_contrast": 0.107943,
+          "delta_e": 8.487028,
+          "mutual_info": 1.936219,
+          "mutual_info_corrected": 1.571108,
+          "difficulty_score_v1": 2.226355,
+          "difficulty_score_v2": 0.603645
+        },
+        {
+          "spot_index": 3,
+          "x": 56.42505,
+          "y": 271.36755,
+          "radius": 32.136106,
+          "h_local": 3.469292,
+          "rms_contrast": 0.122812,
+          "delta_e": 3.634354,
+          "mutual_info": 1.736181,
+          "mutual_info_corrected": 1.570896,
+          "difficulty_score_v1": 2.133862,
+          "difficulty_score_v2": 0.622298
+        },
+        {
+          "spot_index": 4,
+          "x": 280.0548,
+          "y": 232.68048,
+          "radius": 32.136106,
+          "h_local": 2.500998,
+          "rms_contrast": 0.05145,
+          "delta_e": 3.706925,
+          "mutual_info": 1.399065,
+          "mutual_info_corrected": 1.24227,
+          "difficulty_score_v1": 1.671124,
+          "difficulty_score_v2": 0.61801
+        }
+      ]
+    },
+    "level_2": {
+      "tier": 2,
+      "global_entropy": 5.137485,
+      "spots": [
+        {
+          "spot_index": 0,
+          "x": -196.19368,
+          "y": -8.369785,
+          "radius": 32.136106,
+          "h_local": 2.312299,
+          "rms_contrast": 0.019652,
+          "delta_e": 54.670108,
+          "mutual_info": 1.064174,
+          "mutual_info_corrected": 1.029271,
+          "difficulty_score_v1": 1.578691,
+          "difficulty_score_v2": 0.389143
+        },
+        {
+          "spot_index": 1,
+          "x": -22.259459,
+          "y": 46.684853,
+          "radius": 32.136106,
+          "h_local": 3.133737,
+          "rms_contrast": 0.020674,
+          "delta_e": 4.122101,
+          "mutual_info": 1.438852,
+          "mutual_info_corrected": 1.325565,
+          "difficulty_score_v1": 1.989103,
+          "difficulty_score_v2": 0.628561
+        },
+        {
+          "spot_index": 2,
+          "x": -136.14494,
+          "y": 161.2581,
+          "radius": 32.136106,
+          "h_local": 4.916745,
+          "rms_contrast": 0.144134,
+          "delta_e": 4.9799,
+          "mutual_info": 2.652019,
+          "mutual_info_corrected": 2.302391,
+          "difficulty_score_v1": 2.84357,
+          "difficulty_score_v2": 0.665416
+        },
+        {
+          "spot_index": 3,
+          "x": 68.84891,
+          "y": -195.8535,
+          "radius": 32.136106,
+          "h_local": 3.017222,
+          "rms_contrast": 0.008015,
+          "delta_e": 2.265752,
+          "mutual_info": 1.048491,
+          "mutual_info_corrected": 1.013298,
+          "difficulty_score_v1": 1.934644,
+          "difficulty_score_v2": 0.615482
+        },
+        {
+          "spot_index": 4,
+          "x": -158.92209,
+          "y": -316.3785,
+          "radius": 32.136106,
+          "h_local": 3.287135,
+          "rms_contrast": 0.010684,
+          "delta_e": 3.031362,
+          "mutual_info": 1.334052,
+          "mutual_info_corrected": 1.29821,
+          "difficulty_score_v1": 2.0688,
+          "difficulty_score_v2": 0.635749
+        }
+      ]
+    },
+    "level_3": {
+      "tier": 3,
+      "global_entropy": 6.939712,
+      "spots": [
+        {
+          "spot_index": 0,
+          "x": 31.577318,
+          "y": 374.03714,
+          "radius": 32.136106,
+          "h_local": 3.134567,
+          "rms_contrast": 0.008487,
+          "delta_e": 0.865144,
+          "mutual_info": 1.146586,
+          "mutual_info_corrected": 1.133602,
+          "difficulty_score_v1": 2.03823,
+          "difficulty_score_v2": 0.64459
+        },
+        {
+          "spot_index": 1,
+          "x": -299.72595,
+          "y": -102.111664,
+          "radius": 32.136106,
+          "h_local": 4.075419,
+          "rms_contrast": 0.033334,
+          "delta_e": 61.712618,
+          "mutual_info": 1.418687,
+          "mutual_info_corrected": 1.26528,
+          "difficulty_score_v1": 2.501202,
+          "difficulty_score_v2": 0.413818
+        },
+        {
+          "spot_index": 2,
+          "x": 8.800226,
+          "y": -44.08098,
+          "radius": 32.136106,
+          "h_local": 5.270489,
+          "rms_contrast": 0.102441,
+          "delta_e": 1.286302,
+          "mutual_info": 3.213815,
+          "mutual_info_corrected": 2.80559,
+          "difficulty_score_v1": 3.078005,
+          "difficulty_score_v2": 0.736933
+        },
+        {
+          "spot_index": 3,
+          "x": 259.34836,
+          "y": -215.1971,
+          "radius": 32.136106,
+          "h_local": 3.169191,
+          "rms_contrast": 0.021417,
+          "delta_e": 9.440122,
+          "mutual_info": 1.191821,
+          "mutual_info_corrected": 1.077074,
+          "difficulty_score_v1": 2.051663,
+          "difficulty_score_v2": 0.593556
+        },
+        {
+          "spot_index": 4,
+          "x": -274.8782,
+          "y": 271.36755,
+          "radius": 32.136106,
+          "h_local": 2.604824,
+          "rms_contrast": 0.080762,
+          "delta_e": 7.990455,
+          "mutual_info": 1.271972,
+          "mutual_info_corrected": 1.176873,
+          "difficulty_score_v1": 1.751676,
+          "difficulty_score_v2": 0.589824
+        }
+      ]
+    }
+  }
+}

@@ -118,8 +118,28 @@ model GameLevel {
   avgDifficultyScore Float?  @map("avg_difficulty_score")
   imagePath          String? @map("image_path")
   sessions GameSession[]
+  spots    LevelSpot[]
   @@unique([gameId, tier])
   @@map("game_levels")
+}
+
+model LevelSpot {
+  id             String    @id @default(uuid()) @map("level_spot_id") @db.Uuid
+  levelId        String    @map("level_id") @db.Uuid
+  level          GameLevel @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  spotIndex      Int       @map("spot_index") @db.SmallInt // 0-based = LevelData.differencePositions order
+  x              Float     @db.Real // reference space 850x850, centre origin, Y up
+  y              Float     @db.Real
+  radius         Float     @db.Real
+  hLocal         Float     @map("h_local") @db.Real
+  rmsContrast    Float     @map("rms_contrast") @db.Real
+  deltaE         Float?    @map("delta_e") @db.Real // NULL for v1
+  mutualInfo     Float?    @map("mutual_info") @db.Real // NULL for v1
+  difficultyScore Float    @map("difficulty_score") @db.Real
+  formulaVersion String    @map("formula_version")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  @@unique([levelId, spotIndex, formulaVersion])
+  @@map("level_spots")
 }
 
 model GameSession {

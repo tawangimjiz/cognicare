@@ -2,7 +2,9 @@
 import { PrismaClient, TrendDirection } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
+import { join } from 'path';
 import { CURRENT_CONSENT_VERSION, DOMAINS, GAMES } from '@cognicare/shared';
+import { importLevelSpots, readSpotsJson } from '../src/cli/spots-import';
 import { encryptHn, hashHn } from '../src/patient-auth/hn-crypto';
 
 const prisma = new PrismaClient();
@@ -144,6 +146,8 @@ async function main() {
   await prisma.gameSession.createMany({ data: sessions });
   await prisma.sessionScore.createMany({ data: scores });
   await prisma.cognitiveTrendSnapshot.createMany({ data: snapshots });
+  const spots = await importLevelSpots(prisma, readSpotsJson(join(__dirname, 'data', 'level_spots.json')), { versions: ['v1', 'v2'] });
+  console.log(`level_spots: ${spots.upserted} rows`);
   console.log(`seeded: ${PATIENTS.length} patients, ${sessions.length} sessions, ${scores.length} scores, ${snapshots.length} snapshots`);
 }
 
