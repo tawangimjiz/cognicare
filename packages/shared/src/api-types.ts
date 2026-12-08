@@ -1,4 +1,5 @@
 import type { StreamEventType } from './game-bridge';
+import type { Baseline, ZPoint } from './baseline';
 export type Role = 'patient' | 'caregiver' | 'doctor';
 export type DomainKey = 'complex_attention' | 'executive_function' | 'perceptual_motor' | 'language' | 'learning_memory' | 'social_cognition';
 export type LegacyDomainKey = 'focus' | 'speed' | 'direction' | 'memory' | 'mood';
@@ -61,8 +62,16 @@ export interface CalendarDay { date: string /*YYYY-MM-DD, Asia/Bangkok*/; games:
 export interface CalendarResponse { month: string /*YYYY-MM*/; days: CalendarDay[] /*only days with >=1 completed session, ascending*/ }
 export interface DifficultyThresholdPoint { weekStart: string /*Bangkok Monday, YYYY-MM-DD*/; threshold: number | null; sessions: number }
 export interface DifficultyThresholdResponse { formulaVersion: 'v2'; points: DifficultyThresholdPoint[] }
+export interface BaselineTrendMetric {
+  game: GameSlug; key: string; domain: DomainKey; kind: 'domain_score' | 'indicator'; higherIsBetter: boolean;
+  baseline: Baseline | null; points: ZPoint[] /*chronological; empty while baseline is null*/;
+}
+export interface BaselineTrendResponse {
+  config: { baselineSessions: number; alertZ: number; alertConsecutive: number };
+  metrics: BaselineTrendMetric[];
+}
 export interface PatientSummary {
-  id: string; fullName: string; age: number | null; severity: string | null; status: PatientStatus;
+  id: string; fullName: string; age: number | null; status: PatientStatus;
   lastSessionAt: string | null; sessionsToday: number; avgScore: number | null;
   sparkline: number[]; baseline: number[] /*6*/; current: number[] /*6*/;
 }

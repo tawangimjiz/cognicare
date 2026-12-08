@@ -1,3 +1,5 @@
+import { positiveInt } from './patient-auth/positive-int';
+
 // Imported first by main.ts so process.env is populated before modules read it at decoration time.
 // Real environment variables win; .env (cwd = apps/api) only fills gaps.
 try {
@@ -22,3 +24,17 @@ export function assertHnKeys(): void {
 }
 
 assertHnKeys();
+
+export function positiveNumber(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return raw !== undefined && raw.trim() !== '' && Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
+/** Baseline/alert configuration; read per call so a changed env applies without a code change. */
+export function trendConfig(): { baselineSessions: number; alertZ: number; alertConsecutive: number } {
+  return {
+    baselineSessions: positiveInt(process.env.BASELINE_SESSIONS, 3),
+    alertZ: positiveNumber(process.env.ALERT_Z, 1.5),
+    alertConsecutive: positiveInt(process.env.ALERT_CONSECUTIVE, 2),
+  };
+}

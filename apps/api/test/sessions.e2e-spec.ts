@@ -113,7 +113,9 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
   it('doctor sees 8 seeded patients; patient 403; caregiver sees 1', async () => {
     const d = await http().get('/api/patients').set(auth('doctor')).expect(200);
     expect(d.body).toHaveLength(8);
-    expect(d.body.filter((p: any) => p.status === 'watch')).toHaveLength(3);
+    // Phase 4 baseline rule: only seeded patients whose latest 2 sessions sit >1.5 SD below their own baseline
+    // (คุณประเสริฐ's gradual decline, a snapshot-era 'watch', stays within the band on the latest sessions)
+    expect(d.body.filter((p: any) => p.status === 'watch').map((p: any) => p.fullName).sort()).toEqual(['คุณบุญมี', 'คุณสมหญิง']);
     await http().get('/api/patients').set(auth('patient')).expect(403);
     const c = await http().get('/api/patients').set(auth('caregiver')).expect(200);
     expect(c.body).toHaveLength(1);

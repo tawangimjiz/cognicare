@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { DOMAINS, type DomainKey, type CalendarResponse, type DifficultyThresholdResponse, spotResults, weeklyThresholdSeries, type SpotAttempt, type DomainProgress, type ProgressResponse } from '@cognicare/shared';
+import {
+  DOMAINS, type DomainKey, type CalendarResponse, type DifficultyThresholdResponse, spotResults, weeklyThresholdSeries, type SpotAttempt,
+  type DomainProgress, type ProgressResponse, type BaselineTrendMetric, type BaselineTrendResponse, type GameSlug,
+  computeBaseline, sdFloorFor, zScore,
+} from '@cognicare/shared';
+import { trendConfig } from '../env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { DAY, dayIndex, mean, startOfDay } from '../scoring/dates';
@@ -69,14 +74,49 @@ export class ProgressService {
     return { formulaVersion: 'v2', points: weeklyThresholdSeries(sessions, now.toISOString()) };
   }
 
+  /** Every metric the patient has scores for, as z against the personal baseline (first N scored sessions). */
+  async baselineTrend(patientId: string): Promise<BaselineTrendResponse> {
+    const config = trendConfig();
+    const rows = await this.prisma.sessionScore.findMany({
+      where: { session: { patientId, status: { in: ['completed', 'timed_out', 'out_of_mistakes'] } } },
+      orderBy: [{ session: { startedAt: 'asc' } }, { sessionId: 'asc' }],
+      select: {
+        sessionId: true, rawScore: true, normalizedScore: true, session: { select: { startedAt: true } },
+        metric: { select: { id: true, key: true, kind: true, domainId: true, higherIsBetter: true, game: { select: { slug: true } } } },
+      },
+    });
+    const byMetric = new Map<number, { def: (typeof rows)[number]['metric']; pts: { sessionId: string; at: string; value: number }[] }>();
+    for (const r of rows) {
+      const value = r.metric.kind === 'domain_score' ? r.normalizedScore : r.rawScore;
+      if (value === null) continue;
+      const entry = byMetric.get(r.metric.id) ?? { def: r.metric, pts: [] };
+      entry.pts.push({ sessionId: r.sessionId, at: r.session.startedAt.toISOString(), value });
+      byMetric.set(r.metric.id, entry);
+    }
+    const metrics = [...byMetric].sort((a, b) => a[0] - b[0]).map(([, { def, pts }]): BaselineTrendMetric => {
+      const kind = def.kind as BaselineTrendMetric['kind'];
+      const values = pts.map((p) => p.value);
+      const sdFloor = sdFloorFor(kind, mean(values.slice(0, config.baselineSessions)) ?? 0);
+      const baseline = computeBaseline(values, { sessions: config.baselineSessions, sdFloor });
+      return {
+        game: def.game.slug as GameSlug, key: def.key, domain: DOMAINS[def.domainId - 1].key, kind, higherIsBetter: def.higherIsBetter,
+        baseline,
+        points: baseline
+          ? pts.map((p, i) => ({ ...p, z: zScore(p.value, baseline, def.higherIsBetter), inBaseline: i < config.baselineSessions }))
+          : [],
+      };
+    });
+    return { config, metrics };
+  }
+
   async compute(patientId: string, now = new Date()): Promise<ProgressResponse> {
-    const [sessions, snaps] = await Promise.all([
+    const [sessions, trend] = await Promise.all([
       this.prisma.gameSession.findMany({
         where: { patientId, status: 'completed' },
         orderBy: { startedAt: 'asc' },
         select: { startedAt: true, totalDurationMs: true, scores: { where: { metric: { kind: 'domain_score' } }, select: { domainId: true, normalizedScore: true } } },
       }),
-      this.prisma.cognitiveTrendSnapshot.findMany({ where: { patientId }, orderBy: { periodStart: 'desc' } }),
+      this.baselineTrend(patientId),
     ]);
 
     const today = dayIndex(now);
@@ -106,9 +146,6 @@ export class ProgressService {
       };
     });
 
-    const latest = new Map<number, (typeof snaps)[number]>();
-    for (const s of snaps) if (!latest.has(s.domainId)) latest.set(s.domainId, s);
-
     const sparkline = [6, 5, 4, 3, 2, 1, 0].map((w) => {
       const to = today - w * 7;
       return round2(avgIn(to - 6, to) ?? 0);
@@ -127,7 +164,7 @@ export class ProgressService {
     const last = sessions[sessions.length - 1];
 
     return {
-      patientId, status: patientStatus([...latest.values()]), domains, sparkline,
+      patientId, status: patientStatus(trend), domains, sparkline,
       today: {
         score: round2(todayAvg ?? 0),
         scoreChangePct: todayAvg !== null && yesterday ? Math.round(((todayAvg - yesterday) / yesterday) * 100) : null,

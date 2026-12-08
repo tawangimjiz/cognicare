@@ -13,17 +13,26 @@ const prog = (status: string, lastSessionAt: string | null, over: any = {}) => (
   patientId: 'x', status, totalSessions: lastSessionAt ? 5 : 0, lastSessionAt, sparkline: [1, 2, 3, 4, 5, 6, 7],
   today: { games: 2 }, domains: [10, 20, 0, 0, 30, 0].map((c) => ({ current: c, baseline: c - 5 })), ...over,
 });
-const snap = (patientId: string, domainId: number, avg: number, flagged: boolean, dir = 'stable', age = 0) => ({
-  patientId, domainId, avgNormalizedScore: avg, flaggedForReview: flagged, trendDirection: dir, createdAt: day(age),
+let seq = 0;
+const pt = (z: number, inBaseline = false, at = day(0)) => ({ sessionId: `s${seq++}`, at: at.toISOString(), value: 0, z, inBaseline });
+// domain-score metric with a 3-session baseline (z 0) followed by the given post-baseline z values (last one newest)
+const metric = (game: string, domain: string, zs: number[], over: any = {}) => ({
+  game, key: 'domain_score', domain, kind: 'domain_score', higherIsBetter: true, baseline: { mean: 70, sd: 10, n: 3 },
+  points: [pt(0, true, day(9)), pt(0, true, day(8)), pt(0, true, day(7)), ...zs.map((z, i) => pt(z, false, day(zs.length - 1 - i)))],
+  ...over,
 });
+const trend = (...metrics: any[]) => ({ config: { baselineSessions: 3, alertZ: 1.5, alertConsecutive: 2 }, metrics });
 
-function setup(profiles: any[], progressById: Record<string, any>, snaps: any[] = [], recent: any[] = []) {
+// no cognitiveTrendSnapshot fake: alerts must not read snapshots any more
+function setup(profiles: any[], progressById: Record<string, any>, recent: any[] = [], trends: Record<string, any> = {}) {
   const prisma: any = {
     patientProfile: { findMany: jest.fn().mockResolvedValue(profiles), findUnique: jest.fn().mockResolvedValue(profiles[0] ?? null) },
-    cognitiveTrendSnapshot: { findMany: jest.fn().mockResolvedValue(snaps) },
     gameSession: { findMany: jest.fn().mockResolvedValue(recent) },
   };
-  const progress: any = { get: jest.fn(async (id: string) => progressById[id]) };
+  const progress: any = {
+    get: jest.fn(async (id: string) => progressById[id]),
+    baselineTrend: jest.fn(async (id: string) => trends[id] ?? trend()),
+  };
   return { svc: new PatientsService(prisma, progress), prisma };
 }
 
@@ -36,12 +45,13 @@ describe('PatientsService.list', () => {
     const r = await svc.list(doctor);
     expect(prisma.patientProfile.findMany.mock.calls[0][0].where).toEqual({ assignedDoctorId: 'd1' });
     expect(r).toHaveLength(3);
-    expect(r[0]).toMatchObject({ id: 'a', fullName: 'สมชาย', severity: 'ระยะเริ่มต้น', status: 'watch', sessionsToday: 2, avgScore: 20, sparkline: [1, 2, 3, 4, 5, 6, 7] });
+    expect(r[0]).toMatchObject({ id: 'a', fullName: 'สมชาย', status: 'watch', sessionsToday: 2, avgScore: 20, sparkline: [1, 2, 3, 4, 5, 6, 7] });
+    expect(Object.keys(r[0]).sort()).toEqual(['age', 'avgScore', 'baseline', 'current', 'fullName', 'id', 'lastSessionAt', 'sessionsToday', 'sparkline', 'status']);
     expect(r[0].age).toBeGreaterThanOrEqual(69);
     expect(r[0].current).toEqual([10, 20, 0, 0, 30, 0]);
     expect(r[0].baseline).toEqual([5, 15, -5, -5, 25, -5]);
-    expect(r[1]).toMatchObject({ severity: 'ปานกลาง', age: null });
-    expect(r[2]).toMatchObject({ severity: null, avgScore: null, status: 'new' });
+    expect(r[1]).toMatchObject({ age: null });
+    expect(r[2]).toMatchObject({ avgScore: null, status: 'new' });
   });
   it('caregiver scope via caregiver links; filters by status and q', async () => {
     const { svc, prisma } = setup(profiles, progs);
@@ -56,31 +66,43 @@ describe('PatientsService.alerts', () => {
     expect(await setup([], {}).svc.alerts(doctor)).toEqual({ alerts: [], activity: [] });
   });
 
-  it('declining (critical), improving, inactive; sorted critical first; activity mapped', async () => {
-    const profiles = [prof('a', 'A'), prof('b', 'B'), prof('c', 'C'), prof('d', 'D')];
-    const snaps = [
-      snap('a', 5, 45, true, 'declining', 1), snap('a', 5, 60, false, 'stable', 8), // delta -15 -> critical
-      snap('b', 1, 70, false, 'improving', 1), snap('b', 1, 55, false, 'stable', 8), // +15 -> improving
-      snap('c', 2, 50, true, 'stable', 1), // flagged, no prev, not critical (avg 50, delta 0)
-    ];
+  it('baseline alerts with exact copy (below critical, above), inactive; sorted critical first; activity mapped', async () => {
+    const profiles = [prof('a', 'A'), prof('b', 'B'), prof('c', 'C'), prof('d', 'D'), prof('e', 'E')];
+    const trends = {
+      a: trend(metric('spot', 'complex_attention', [-2, -1.8]), metric('spot', 'perceptual_motor', [0, 0])),
+      b: trend(metric('oneback', 'executive_function', [1.6, 2])),
+      c: trend(metric('spot', 'complex_attention', [-3, 0])), // isolated low session
+      d: trend(metric('spot', 'complex_attention', [0, 0]),
+        metric('spot', 'complex_attention', [-4, -4], { key: 'idle_count', kind: 'indicator', higherIsBetter: false })), // indicator-only drop
+    };
     const progs = {
       a: prog('watch', day(0).toISOString()), b: prog('improving', day(0).toISOString()),
-      c: prog('watch', day(5).toISOString()), d: prog('new', null),
+      c: prog('stable', day(5).toISOString()), d: prog('stable', day(0).toISOString()), e: prog('new', null),
     };
     const recent = [{
       patient: { user: { fullName: 'A' } }, game: { slug: 'spot' }, endedAt: day(0), startedAt: day(0), difficultyTier: 1, status: 'completed',
-      scores: [{ domainId: 1, normalizedScore: 80 }, { domainId: 5, normalizedScore: 60 }],
+      scores: [{ domainId: 1, normalizedScore: 80 }, { domainId: 3, normalizedScore: 60 }],
     }];
-    const { svc } = setup(profiles, progs, snaps, recent);
+    const { svc } = setup(profiles, progs, recent, trends);
     const r = await svc.alerts(doctor, NOW);
     const byId = Object.fromEntries(r.alerts.map((a) => [a.id, a]));
-    expect(byId['a:declining']).toMatchObject({ kind: 'declining', critical: true, text: 'คะแนนการเรียนรู้และความจำลดลง 15%' });
-    expect(byId['b:improving']).toMatchObject({ kind: 'improving', critical: false, text: 'คะแนนดีขึ้น 15% สัปดาห์นี้' });
-    expect(byId['c:declining']).toMatchObject({ critical: false, text: 'คะแนนการคิดวางแผนและความจำขณะทำงานต่ำกว่าเกณฑ์' });
+    expect(byId['a:below:spot:complex_attention']).toEqual({
+      id: 'a:below:spot:complex_attention', patientId: 'a', patientName: 'A', kind: 'declining', critical: true,
+      text: 'สมาธิและความใส่ใจ ในเกมจับผิดภาพ ต่ำกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ', at: day(0).toISOString(),
+    });
+    expect(byId['b:above:oneback:executive_function']).toMatchObject({
+      kind: 'improving', critical: false, text: 'การคิดวางแผนและความจำขณะทำงาน ในเกมOne Back Task สูงกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ',
+    });
     expect(byId['c:inactive']).toMatchObject({ kind: 'inactive', text: 'ไม่ได้เล่นเกม 5 วัน' });
-    expect(Object.keys(byId).some((k) => k.startsWith('d:'))).toBe(false);
-    expect(r.alerts[0].id).toBe('a:declining');
+    expect(Object.keys(byId).sort()).toEqual(['a:below:spot:complex_attention', 'b:above:oneback:executive_function', 'c:inactive']);
+    expect(r.alerts[0].id).toBe('a:below:spot:complex_attention');
     expect(r.activity).toEqual([{ patientName: 'A', gameId: 'spot', score: 70, at: day(0).toISOString() }]);
+  });
+
+  it('copy uses the configured alertZ and alertConsecutive', async () => {
+    const t = { config: { baselineSessions: 3, alertZ: 2, alertConsecutive: 3 }, metrics: [metric('spot', 'perceptual_motor', [-2.5, -2.5, -3])] };
+    const r = await setup([prof('a', 'A')], { a: prog('watch', day(0).toISOString()) }, [], { a: t }).svc.alerts(doctor, NOW);
+    expect(r.alerts.map((a) => a.text)).toEqual(['การรับรู้มิติและการเคลื่อนไหว ในเกมจับผิดภาพ ต่ำกว่าค่าฐานของตัวเอง 2 SD ติดต่อกัน 3 รอบ']);
   });
 
   it('inactive threshold: 2 days no alert, 3 days alert', async () => {

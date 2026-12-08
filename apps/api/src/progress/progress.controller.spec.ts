@@ -57,3 +57,28 @@ describe('ProgressController.difficultyThreshold audit', () => {
     expect(audit.log).not.toHaveBeenCalled();
   });
 });
+
+describe('ProgressController.baselineTrend audit', () => {
+  const pid = '11111111-1111-4111-8111-111111111111';
+  const setup = () => {
+    const progress = { baselineTrend: jest.fn().mockResolvedValue({ config: {}, metrics: [] }) };
+    const access = { resolvePatientId: jest.fn().mockReturnValue(pid), assertCanAccessPatient: jest.fn().mockResolvedValue(undefined) };
+    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    return { ctrl: new ProgressController(progress as any, access as any, audit as any), audit, progress, access };
+  };
+  const user = (role: AuthUser['role']): AuthUser => ({ id: 'u1', role, jti: 'j1' });
+
+  it.each(['doctor', 'caregiver'] as const)('%s view writes patient.view.progress', async (role) => {
+    const { ctrl, audit, progress, access } = setup();
+    await ctrl.baselineTrend(user(role), pid, { ip: '10.0.0.1' });
+    expect(access.assertCanAccessPatient).toHaveBeenCalledWith(user(role), pid);
+    expect(audit.log).toHaveBeenCalledWith({ actor: user(role), action: 'patient.view.progress', patientId: pid, ip: '10.0.0.1' });
+    expect(progress.baselineTrend).toHaveBeenCalledWith(pid);
+  });
+
+  it('patient self view writes no audit', async () => {
+    const { ctrl, audit } = setup();
+    await ctrl.baselineTrend(user('patient'), 'me', {});
+    expect(audit.log).not.toHaveBeenCalled();
+  });
+});

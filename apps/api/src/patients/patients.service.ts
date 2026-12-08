@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, type ActivityDto, type AlertDto, type AlertsResponse, type GameSlug, type PatientStatus,
+  DOMAINS, GAMES, type ActivityDto, type AlertDto, type AlertsResponse, type GameSlug, type PatientStatus,
   type PatientSummary, type ReportResponse,
 } from '@cognicare/shared';
 import type { AuthUser } from '../auth/auth.types';
@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProgressService } from '../progress/progress.service';
 import { DAY, addDays, dayIndex, mean, startOfDay } from '../scoring/dates';
 import { round2 } from '../scoring/scoring';
+import { baselineSignals } from '../scoring/status';
 import { sessionInclude, toSessionDto } from '../sessions/sessions.service';
 
 const profileInclude = { user: { select: { fullName: true } } } as const;
@@ -30,7 +31,6 @@ export class PatientsService {
     const age = p.dateOfBirth ? Math.floor((now.getTime() - new Date(p.dateOfBirth).getTime()) / (365.25 * DAY)) : null;
     return {
       id: p.patientId, fullName: p.user.fullName, age,
-      severity: p.baselineMocaScore == null ? null : p.baselineMocaScore >= 22 ? 'ระยะเริ่มต้น' : 'ปานกลาง',
       status: pr.status, lastSessionAt: pr.lastSessionAt, sessionsToday: pr.today.games,
       avgScore: hasData && avg !== null ? round2(avg) : null, sparkline: pr.sparkline,
       baseline: pr.domains.map((d) => d.baseline), current: pr.domains.map((d) => d.current),
@@ -47,37 +47,25 @@ export class PatientsService {
     const profiles = await this.profilesFor(user);
     const ids = profiles.map((p) => p.patientId);
     if (!ids.length) return { alerts: [], activity: [] };
-    const [snaps, recent] = await Promise.all([
-      this.prisma.cognitiveTrendSnapshot.findMany({ where: { patientId: { in: ids } }, orderBy: { periodStart: 'desc' } }),
-      this.prisma.gameSession.findMany({
-        where: { patientId: { in: ids }, status: 'completed' }, orderBy: { endedAt: 'desc' }, take: 10,
-        include: { ...sessionInclude, patient: { select: { user: { select: { fullName: true } } } } },
-      }),
-    ]);
+    const recent = await this.prisma.gameSession.findMany({
+      where: { patientId: { in: ids }, status: 'completed' }, orderBy: { endedAt: 'desc' }, take: 10,
+      include: { ...sessionInclude, patient: { select: { user: { select: { fullName: true } } } } },
+    });
 
     const alerts: AlertDto[] = [];
     for (const p of profiles) {
       const name = p.user.fullName;
-      const mine = snaps.filter((s) => s.patientId === p.patientId);
-      // snaps are newest-first; per domain: [latest, previous]
-      const hist = DOMAINS.map((_, i) => mine.filter((s) => s.domainId === i + 1));
-      const flagged = hist.map((h, i) => ({ h, i })).filter((x) => x.h[0]?.flaggedForReview);
-      const delta = (h: typeof mine) => (h[1] ? h[0].avgNormalizedScore - h[1].avgNormalizedScore : 0);
-      if (flagged.length) {
-        const critical = flagged.some((x) => x.h[0].avgNormalizedScore < 40 || delta(x.h) <= -10);
-        const worst = flagged.reduce((a, b) => (delta(b.h) < delta(a.h) ? b : a));
-        const drop = Math.round(-delta(worst.h));
+      const trend = await this.progress.baselineTrend(p.patientId);
+      const { alertZ, alertConsecutive } = trend.config;
+      for (const { metric: m, point, dir } of baselineSignals(trend)) {
+        const domainTh = DOMAINS.find((d) => d.key === m.domain)!.th;
+        const gameName = GAMES.find((g) => g.id === m.game)?.name ?? m.game;
+        const side = dir === 'below' ? 'ต่ำกว่า' : 'สูงกว่า';
         alerts.push({
-          id: `${p.patientId}:declining`, patientId: p.patientId, patientName: name, kind: 'declining', critical,
-          text: drop > 0 ? `คะแนน${DOMAINS[worst.i].th}ลดลง ${drop}%` : `คะแนน${DOMAINS[worst.i].th}ต่ำกว่าเกณฑ์`,
-          at: worst.h[0].createdAt.toISOString(),
-        });
-      }
-      const up = hist.filter((h) => h[0] && delta(h) >= 10).sort((a, b) => delta(b) - delta(a))[0];
-      if (up) {
-        alerts.push({
-          id: `${p.patientId}:improving`, patientId: p.patientId, patientName: name, kind: 'improving', critical: false,
-          text: `คะแนนดีขึ้น ${Math.round(delta(up))}% สัปดาห์นี้`, at: up[0].createdAt.toISOString(),
+          id: `${p.patientId}:${dir}:${m.game}:${m.domain}`, patientId: p.patientId, patientName: name,
+          kind: dir === 'below' ? 'declining' : 'improving', critical: dir === 'below',
+          text: `${domainTh} ในเกม${gameName} ${side}ค่าฐานของตัวเอง ${alertZ} SD ติดต่อกัน ${alertConsecutive} รอบ`,
+          at: point.at,
         });
       }
       const last = (await this.progress.get(p.patientId)).lastSessionAt;

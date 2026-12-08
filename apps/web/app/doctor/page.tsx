@@ -73,7 +73,7 @@ function Home() {
             <>
               <div>
                 <div className="h2">{sel.fullName}</div>
-                <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี{sel.severity && <> · <span className="badge-pill" style={{ background: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}>{sel.severity}</span></>}</div>
+                <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี</div>
               </div>
               <Link href={`/doctor/patients/${sel.id}/access`} style={{ color: 'var(--c-primary)', fontWeight: 600 }}>การเข้าระบบและความยินยอม</Link>
               {hasHistory ? (

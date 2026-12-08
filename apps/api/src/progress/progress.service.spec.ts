@@ -6,10 +6,20 @@ const sess = (daysAgo: number, scores: [number, number][], ms = 120000) => ({
   startedAt: at(daysAgo), totalDurationMs: ms, scores: scores.map(([domainId, normalizedScore]) => ({ domainId, normalizedScore })),
 });
 
-function setup(sessions: any[], snaps: any[] = [], cached: string | null = null) {
+// metric definitions + score rows as returned by the baselineTrend query (already chronological)
+const DOM = { id: 1, key: 'domain_score', kind: 'domain_score', domainId: 1, higherIsBetter: true, game: { slug: 'spot' } };
+const IND = { id: 7, key: 'idle_count', kind: 'indicator', domainId: 1, higherIsBetter: false, game: { slug: 'spot' } };
+const score = (metric: any, i: number, value: number) => ({
+  sessionId: `s${i}`, session: { startedAt: at(30 - i) }, metric,
+  rawScore: metric.kind === 'domain_score' ? -1 : value, normalizedScore: metric.kind === 'domain_score' ? value : null,
+});
+const series = (metric: any, values: number[]) => values.map((v, i) => score(metric, i, v));
+
+// no cognitiveTrendSnapshot fake: progress must not read snapshots any more
+function setup(sessions: any[], scoreRows: any[] = [], cached: string | null = null) {
   const prisma: any = {
     gameSession: { findMany: jest.fn().mockResolvedValue(sessions) },
-    cognitiveTrendSnapshot: { findMany: jest.fn().mockResolvedValue(snaps) },
+    sessionScore: { findMany: jest.fn().mockResolvedValue(scoreRows) },
   };
   const redis: any = { client: { get: jest.fn().mockResolvedValue(cached), set: jest.fn() } };
   return { svc: new ProgressService(prisma, redis), prisma, redis };
@@ -42,10 +52,7 @@ describe('ProgressService.compute', () => {
         sess(0, [[5, 90], [1, 70]]), // today
         sess(0, [[5, 70]], 180000),
       ],
-      [
-        { domainId: 5, trendDirection: 'improving', flaggedForReview: false },
-        { domainId: 5, trendDirection: 'declining', flaggedForReview: true }, // older, ignored
-      ],
+      series(DOM, [60, 70, 80, 92, 95]), // above baseline (z 2.2, 2.5) on the last 2 sessions
     );
     const r = await svc.compute('p', NOW);
     const memory = r.domains[4];
@@ -74,18 +81,74 @@ describe('ProgressService.compute', () => {
     expect(a.today.scoreChangePct).toBeNull();
   });
 
-  it('watch when any latest snapshot flagged; stable otherwise; weakest null with a single domain', async () => {
-    const w = await setup([sess(0, [[1, 30]])], [{ domainId: 1, trendDirection: 'stable', flaggedForReview: true }]).svc.compute('p', NOW);
+  it('status follows the baseline rule: watch on 2 low sessions, stable otherwise; weakest null with a single domain', async () => {
+    const w = await setup([sess(0, [[1, 30]])], series(DOM, [60, 70, 80, 50, 52])).svc.compute('p', NOW);
     expect(w.status).toBe('watch');
     expect(w.weakest).toBeNull();
     expect(w.best).toBe('complex_attention');
-    const s = await setup([sess(0, [[1, 50]])], [{ domainId: 1, trendDirection: 'stable', flaggedForReview: false }]).svc.compute('p', NOW);
+    const s = await setup([sess(0, [[1, 50]])], series(DOM, [60, 70, 80, 50, 75])).svc.compute('p', NOW);
     expect(s.status).toBe('stable');
+    const n = await setup([sess(0, [[1, 50]])], series(DOM, [60, 70])).svc.compute('p', NOW);
+    expect(n.status).toBe('new');
   });
 
   it('decline: current falls >=5 vs previous window', async () => {
     const r = await setup([sess(10, [[2, 80]]), sess(1, [[2, 60]])]).svc.compute('p', NOW);
     expect(r.domains[1].trend).toBe('declining');
+  });
+});
+
+describe('ProgressService.baselineTrend', () => {
+  const env = { ...process.env };
+  afterEach(() => { process.env = { ...env }; });
+
+  it('baseline from the first 3 sessions; every point gets a z, baseline points marked', async () => {
+    const { svc } = setup([], series(DOM, [60, 70, 80, 50, 90]));
+    const r = await svc.baselineTrend('p');
+    expect(r.config).toEqual({ baselineSessions: 3, alertZ: 1.5, alertConsecutive: 2 });
+    expect(r.metrics).toHaveLength(1);
+    const m = r.metrics[0];
+    expect(m).toMatchObject({ game: 'spot', key: 'domain_score', domain: 'complex_attention', kind: 'domain_score', higherIsBetter: true });
+    expect(m.baseline).toEqual({ mean: 70, sd: 10, n: 3 });
+    expect(m.points.map((p) => p.z)).toEqual([-1, 0, 1, -2, 2]);
+    expect(m.points.map((p) => p.inBaseline)).toEqual([true, true, true, false, false]);
+    expect(m.points[3]).toEqual({ sessionId: 's3', at: at(27).toISOString(), value: 50, z: -2, inBaseline: false });
+  });
+
+  it('indicators use raw_score, the 10% SD floor and direction adjustment', async () => {
+    const r = await setup([], series(IND, [10, 10, 10, 13])).svc.baselineTrend('p');
+    expect(r.metrics[0].baseline).toEqual({ mean: 10, sd: 1, n: 3 });
+    expect(r.metrics[0].points[3].z).toBeCloseTo(-3); // more idle = worse
+  });
+
+  it('domain scores use normalized_score with the 5-point SD floor', async () => {
+    const r = await setup([], series(DOM, [70, 70, 70, 60])).svc.baselineTrend('p');
+    expect(r.metrics[0].baseline).toEqual({ mean: 70, sd: 5, n: 3 });
+    expect(r.metrics[0].points[3].z).toBe(-2);
+  });
+
+  it('fewer sessions than the window: no baseline, no points; one entry per metric', async () => {
+    const r = await setup([], [...series(DOM, [60, 70]), ...series(IND, [1, 2, 3])]).svc.baselineTrend('p');
+    expect(r.metrics.map((m) => [m.key, m.baseline === null, m.points.length])).toEqual([['domain_score', true, 0], ['idle_count', false, 3]]);
+  });
+
+  it('queries scored statuses in chronological order', async () => {
+    const { svc, prisma } = setup([]);
+    await svc.baselineTrend('p');
+    const q = prisma.sessionScore.findMany.mock.calls[0][0];
+    expect(q.where).toEqual({ session: { patientId: 'p', status: { in: ['completed', 'timed_out', 'out_of_mistakes'] } } });
+    expect(q.orderBy[0]).toEqual({ session: { startedAt: 'asc' } });
+  });
+
+  it('config comes from env, invalid values fall back to defaults', async () => {
+    process.env.BASELINE_SESSIONS = '2';
+    process.env.ALERT_Z = '2.5';
+    process.env.ALERT_CONSECUTIVE = 'x';
+    const r = await setup([], series(DOM, [60, 80, 70])).svc.baselineTrend('p');
+    expect(r.config).toEqual({ baselineSessions: 2, alertZ: 2.5, alertConsecutive: 2 });
+    expect(r.metrics[0].baseline!.n).toBe(2);
+    process.env.ALERT_Z = '-1';
+    expect((await setup([]).svc.baselineTrend('p')).config.alertZ).toBe(1.5);
   });
 });
 

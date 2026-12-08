@@ -49,10 +49,10 @@ export const GAMES: GameDef[] = [
 ];
 
 export const STATUS_META: Record<PatientStatus, StatusMeta> = {
-  watch: { color: '#C0392B', bg: '#FDECEA', icon: 'alert', label: 'ต้องติดตาม' },
-  improving: { color: '#1E8F5E', bg: '#E9F8F0', icon: 'trendup', label: 'ดีขึ้น' },
-  stable: { color: '#B4690E', bg: '#FDF3E4', icon: 'minuscircle', label: 'คงที่' },
-  new: { color: '#52697A', bg: '#EEF2F3', icon: 'userplus', label: 'ผู้ป่วยใหม่' },
+  watch: { color: '#C0392B', bg: '#FDECEA', icon: 'alert', label: 'ต่ำกว่าค่าฐาน ควรติดตาม' },
+  improving: { color: '#1E8F5E', bg: '#E9F8F0', icon: 'trendup', label: 'สูงกว่าค่าฐาน' },
+  stable: { color: '#B4690E', bg: '#FDF3E4', icon: 'minuscircle', label: 'ใกล้เคียงค่าฐาน' },
+  new: { color: '#52697A', bg: '#EEF2F3', icon: 'userplus', label: 'ยังไม่มีค่าฐาน' },
 };
 
 export const DAILY_GOAL = 4;

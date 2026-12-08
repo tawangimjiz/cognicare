@@ -1,6 +1,5 @@
 import { normalize } from './scoring';
 import { computeTrend } from './trend';
-import { patientStatus } from './status';
 
 describe('normalize', () => {
   it('scales and rounds to 2 dp', () => {
@@ -30,15 +29,5 @@ describe('computeTrend', () => {
   it('flags when cur < 40 even if stable; 40 is not flagged', () => {
     expect(computeTrend(39.9, 40)).toEqual({ direction: 'stable', flagged: true });
     expect(computeTrend(40, 40).flagged).toBe(false);
-  });
-});
-
-describe('patientStatus', () => {
-  const s = (trendDirection: any, flaggedForReview = false) => ({ trendDirection, flaggedForReview });
-  it('new / watch / improving / stable', () => {
-    expect(patientStatus([])).toBe('new');
-    expect(patientStatus([s('improving'), s('declining', true)])).toBe('watch');
-    expect(patientStatus([s('stable'), s('improving')])).toBe('improving');
-    expect(patientStatus([s('stable')])).toBe('stable');
   });
 });
