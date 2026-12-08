@@ -54,7 +54,7 @@ export default function ConsentPage() {
           </dl>
           <details style={{ marginTop: 16 }}>
             <summary style={{ cursor: 'pointer', minHeight: 48, display: 'flex', alignItems: 'center', fontWeight: 600, textDecoration: 'underline' }}>อ่านฉบับเต็ม</summary>
-            <p style={{ margin: '8px 0 0' }}>ข้อมูลการเล่นใช้เพื่อดูแนวโน้มการฝึกเทียบกับผลของคุณเองในช่วงแรก ไม่ใช้วินิจฉัยโรค การวินิจฉัยเป็นหน้าที่ของแพทย์ ระบบเก็บเลข HN แบบเข้ารหัส และไม่ส่งข้อมูลให้บุคคลอื่นโดยไม่ได้รับความยินยอมจากคุณ (ฉบับวันที่ 5 ธันวาคม 2569)</p>
+            <p style={{ margin: '8px 0 0' }}>ข้อมูลการเล่นใช้เพื่อดูแนวโน้มการฝึกเทียบกับผลของคุณเองในช่วงแรก ไม่ใช่การวินิจฉัยโรค การประเมินทางคลินิกเป็นหน้าที่ของแพทย์ ระบบเก็บเลข HN แบบเข้ารหัส และไม่ส่งข้อมูลให้บุคคลอื่นโดยไม่ได้รับความยินยอมจากคุณ (ฉบับวันที่ 5 ธันวาคม 2569)</p>
           </details>
           <p className="cc-err" role="alert" style={{ marginTop: 12 }}>{error}</p>
           <div style={{ marginTop: 16, display: 'flex', flexWrap: 'wrap', gap: 12 }}>

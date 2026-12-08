@@ -4,7 +4,7 @@ import { relativeDay } from '../../lib/format';
 import { Icon } from '../Icon';
 import { Sparkline } from '../charts';
 
-export const FILTERS = [{ key: 'all', label: 'ทั้งหมด' }, { key: 'improving', label: 'กำลังดีขึ้น' }, { key: 'watch', label: 'ต้องติดตาม' }] as const;
+export const FILTERS = [{ key: 'all', label: 'ทั้งหมด' }, { key: 'improving', label: STATUS_META.improving.label }, { key: 'watch', label: STATUS_META.watch.label }] as const;
 export type Filter = (typeof FILTERS)[number]['key'];
 
 export function PatientList({ patients, selectedId, search, filter, onSearch, onFilter, onSelect }: {

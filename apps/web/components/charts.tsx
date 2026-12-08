@@ -46,6 +46,46 @@ export function ThresholdLine({ points, color = 'var(--c-primary)' }: { points: 
   );
 }
 
+export interface ZSeries { label: string; color: string; points: { t: number; z: number }[] }
+
+/** Direction-adjusted z vs own baseline over time (x = time). Zero line = baseline, dashed lines at ±alertZ; values beyond the axis are clamped. */
+export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; alertZ: number; xLabel: (t: number) => string }) {
+  const W = 600, H = 220, L = 44, R = 540, T = 10, B = 190;
+  const all = series.flatMap((s) => s.points);
+  const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
+  const yMax = Math.min(6, Math.max(Math.ceil(alertZ) + 1, Math.ceil(Math.max(...all.map((p) => Math.abs(p.z))))));
+  const x = (t: number) => (t1 === t0 ? (L + R) / 2 : L + ((t - t0) / (t1 - t0)) * (R - L));
+  const y = (z: number) => T + ((yMax - Math.max(-yMax, Math.min(yMax, z))) / (2 * yMax)) * (B - T);
+  const step = yMax > 3 ? 2 : 1;
+  const ticks = Array.from({ length: Math.floor(yMax / step) * 2 + 1 }, (_, i) => -Math.floor(yMax / step) * step + i * step);
+  const xTicks = t1 === t0 ? [t0] : [t0, t0 + (t1 - t0) / 2, t1];
+  return (
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="แนวโน้มคะแนนรายด้านเทียบกับค่าฐานของตัวเอง (z-score)">
+      {ticks.map((g) => (
+        <g key={g}>
+          {g !== 0 && <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke="#F0F4F5" />}
+          <text x={L - 6} y={y(g) + 4} fontSize="11" textAnchor="end" fill="var(--c-muted)">{g > 0 ? `+${g}` : g}</text>
+        </g>
+      ))}
+      {[alertZ, -alertZ].map((g) => (
+        <g key={g}>
+          <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke="var(--c-muted)" strokeDasharray="5,4" />
+          <text x={R + 6} y={y(g) + 4} fontSize="11" fill="var(--c-muted)">{g > 0 ? '+' : '−'}{alertZ} SD</text>
+        </g>
+      ))}
+      <line x1={L} y1={y(0)} x2={R} y2={y(0)} stroke="var(--c-text)" strokeWidth="1.5" />
+      <text x={R + 6} y={y(0) + 4} fontSize="12" fontWeight="600" fill="var(--c-text)">ค่าฐาน</text>
+      {series.map((s) => (
+        <g key={s.label}>
+          {s.points.length > 1 && <polyline fill="none" stroke={s.color} strokeWidth="2.5" points={s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.z).toFixed(1)}`).join(' ')} />}
+          {s.points.map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.z)} r="3.5" fill={s.color} />)}
+        </g>
+      ))}
+      {xTicks.map((t, i) => <text key={i} x={x(t)} y="212" fontSize="11" textAnchor="middle" fill="var(--c-muted)">{xLabel(t)}</text>)}
+    </svg>
+  );
+}
+
 function polar(index: number, total: number, radius: number, cx: number, cy: number) {
   const angle = -Math.PI / 2 + index * ((2 * Math.PI) / total);
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };

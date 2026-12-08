@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { GAMES, type AlertsResponse, type PatientSummary, type SessionDto } from '@cognicare/shared';
+import { GAMES, STATUS_META, type AlertsResponse, type PatientSummary, type SessionDto } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate } from '../../lib/format';
@@ -28,7 +28,7 @@ function Home() {
 
   const sel = patients?.find((p) => p.id === pid) ?? patients?.[0];
   const selId = sel?.id;
-  const hasHistory = !!sel && sel.status !== 'new';
+  const hasHistory = !!sel?.lastSessionAt; // status 'new' = no baseline yet, not "never played"
   useEffect(() => {
     setRows([]);
     if (selId && hasHistory) api.results(selId, 5).then((r) => setRows(r.items)).catch(() => undefined);
@@ -42,7 +42,7 @@ function Home() {
   const kpis = [
     { label: 'ผู้ป่วยทั้งหมด', value: `${patients.length} คน`, danger: false, badge: '' },
     { label: 'Session วันนี้', value: `${patients.reduce((a, p) => a + p.sessionsToday, 0)} sessions`, danger: false, badge: '' },
-    { label: 'ต้องติดตามด่วน', value: `${watch} คน`, danger: true, badge: 'ด่วน' },
+    { label: STATUS_META.watch.label, value: `${watch} คน`, danger: true, badge: '' },
     { label: 'ค่าเฉลี่ยคะแนนรวม', value: `${avg}/100`, danger: false, badge: '' },
   ];
 

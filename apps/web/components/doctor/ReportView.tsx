@@ -1,14 +1,28 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { DOMAINS, GAMES, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
+import { DOMAINS, GAMES, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { Icon } from '../Icon';
-import { Sparkline, ThresholdLine } from '../charts';
+import { Sparkline, ThresholdLine, ZTrendChart, type ZSeries } from '../charts';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 const PAGE_SIZE = 10;
+const EXTRA_COLORS = ['#7C3AED', '#BE185D', '#0F766E', '#52697A'];
+const gameName = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
+const domainTh = (key: string) => DOMAINS.find((d) => d.key === key)?.th ?? key;
+
+/** One line per domain-score metric, post-baseline points only; colour = domain colour unless already taken. */
+function zSeries(bt: BaselineTrendResponse): ZSeries[] {
+  const used = new Set<string>();
+  return bt.metrics.filter((m) => m.kind === 'domain_score' && m.baseline).map((m) => {
+    const own = DOMAINS.find((d) => d.key === m.domain)?.color;
+    const color = own && !used.has(own) ? own : EXTRA_COLORS.find((c) => !used.has(c)) ?? '#52697A';
+    used.add(color);
+    return { label: `${domainTh(m.domain)} · ${gameName(m.game)}`, color, points: m.points.filter((p) => !p.inBaseline).map((p) => ({ t: new Date(p.at).getTime(), z: p.z })) };
+  }).filter((s) => s.points.length > 0);
+}
 
 export function ReportView({ patientId }: { patientId: string }) {
   const [r, setR] = useState<ReportResponse | null>(null);
@@ -17,12 +31,16 @@ export function ReportView({ patientId }: { patientId: string }) {
   const [page, setPage] = useState(0);
   const [dt, setDt] = useState<DifficultyThresholdResponse | null>(null);
   const [dtErr, setDtErr] = useState('');
+  const [bt, setBt] = useState<BaselineTrendResponse | null>(null);
+  const [btErr, setBtErr] = useState('');
 
   useEffect(() => {
     setR(null); setErr(''); setPage(0);
     api.report(patientId).then(setR).catch((e) => setErr(e.message));
     setDt(null); setDtErr('');
     api.difficultyThreshold(patientId).then(setDt).catch((e) => setDtErr(e.message));
+    setBt(null); setBtErr('');
+    api.baselineTrend(patientId).then(setBt).catch((e) => setBtErr(e.message));
   }, [patientId]);
 
   if (err) return <div className="muted">{err}</div>;
@@ -80,6 +98,52 @@ export function ReportView({ patientId }: { patientId: string }) {
             </button>
           ))}
         </div>
+      </div>
+      <div className="card">
+        <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> แนวโน้มเทียบกับค่าฐานของตัวเอง</div>
+        {btErr ? <div className="muted">{btErr}</div>
+          : !bt ? <div className="muted">กำลังโหลด...</div>
+          : !bt.metrics.some((m) => m.baseline) ? <div className="muted">ยังไม่มีค่าฐาน (ต้องเล่นอย่างน้อย {bt.config.baselineSessions} รอบ)</div>
+          : (() => {
+            const series = zSeries(bt);
+            const indicators = bt.metrics.filter((m) => m.kind === 'indicator');
+            return (
+              <>
+                <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>ค่าฐาน = ค่าเฉลี่ยจาก {bt.config.baselineSessions} รอบแรกของผู้ป่วยเอง · ค่าติดลบ = แย่กว่าค่าฐาน · เส้นประ = ±{bt.config.alertZ} SD</div>
+                {series.length ? (
+                  <>
+                    <ZTrendChart series={series} alertZ={bt.config.alertZ} xLabel={(t) => short(new Date(t))} />
+                    <div className="legend-row" style={{ marginTop: 14, justifyContent: 'center' }}>
+                      {series.map((s) => <span key={s.label} className="legend-chip"><span className="dot" style={{ width: 10, height: 10, background: s.color }} />{s.label}</span>)}
+                    </div>
+                  </>
+                ) : <div className="muted">มีค่าฐานแล้ว ยังไม่มีรอบที่เล่นหลังช่วงค่าฐาน</div>}
+                {indicators.length > 0 && (
+                  <details style={{ marginTop: 14 }}>
+                    <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: 48, display: 'flex', alignItems: 'center' }}>ตัวชี้วัดย่อย</summary>
+                    <table className="data-table">
+                      <thead><tr><th>เกม</th><th>ตัวชี้วัด</th><th>z ล่าสุด</th><th>เทียบกับค่าฐาน</th></tr></thead>
+                      <tbody>
+                        {indicators.map((m) => {
+                          const last = m.points[m.points.length - 1];
+                          return (
+                            <tr key={`${m.game}:${m.key}`}>
+                              <td>{gameName(m.game)}</td>
+                              <td>{m.key}</td>
+                              <td style={{ fontWeight: 600 }}>{last ? (last.z > 0 ? '+' : '') + last.z.toFixed(1) : '-'}</td>
+                              <td style={{ color: !last || last.z === 0 ? 'var(--c-muted)' : last.z > 0 ? 'var(--c-success)' : 'var(--c-danger)' }}>
+                                {!last ? 'ยังไม่มีค่าฐาน' : last.z > 0 ? 'ดีกว่าค่าฐาน' : last.z < 0 ? 'แย่กว่าค่าฐาน' : 'เท่ากับค่าฐาน'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </details>
+                )}
+              </>
+            );
+          })()}
       </div>
       <div className="card">
         <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> ระดับความยากที่หาเจอได้สม่ำเสมอ</div>

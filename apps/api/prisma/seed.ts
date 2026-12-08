@@ -11,17 +11,17 @@ const prisma = new PrismaClient();
 const DAYS = 49;
 const WEEKS = 7;
 
-type P = { name: string; age: number; status: 'watch' | 'improving' | 'stable'; baseline: number[]; current: number[]; severity: string };
+type P = { name: string; age: number; status: 'watch' | 'improving' | 'stable'; baseline: number[]; current: number[]; moca: number };
 // First 8 PATIENTS from the HTML prototype. Index 3 (คุณสมชาย) is patient@cognicare.test.
 const PATIENTS: P[] = [
-  { name: 'คุณสมหญิง', age: 78, status: 'watch', baseline: [60, 58, 55, 62, 65, 60], current: [55, 50, 40, 58, 60, 52], severity: 'ปานกลาง' },
-  { name: 'คุณประเสริฐ', age: 74, status: 'watch', baseline: [58, 60, 52, 60, 62, 58], current: [50, 52, 45, 55, 58, 50], severity: 'ปานกลาง' },
-  { name: 'คุณวิไล', age: 69, status: 'improving', baseline: [55, 52, 50, 58, 60, 55], current: [68, 70, 65, 72, 75, 70], severity: 'ระยะเริ่มต้น' },
-  { name: 'คุณสมชาย', age: 71, status: 'improving', baseline: [55, 60, 50, 65, 58, 62], current: [68, 72, 45, 70, 80, 66], severity: 'ระยะเริ่มต้น' },
-  { name: 'คุณมาลี', age: 80, status: 'stable', baseline: [58, 56, 55, 60, 60, 58], current: [60, 58, 56, 62, 62, 60], severity: 'ระยะเริ่มต้น' },
-  { name: 'คุณสมพงษ์', age: 76, status: 'stable', baseline: [60, 58, 58, 62, 60, 60], current: [62, 60, 59, 63, 62, 61], severity: 'ระยะเริ่มต้น' },
-  { name: 'คุณบุญมี', age: 83, status: 'watch', baseline: [56, 54, 52, 58, 55, 54], current: [45, 42, 38, 48, 44, 40], severity: 'ปานกลาง' },
-  { name: 'คุณละออง', age: 72, status: 'improving', baseline: [50, 48, 46, 54, 52, 50], current: [64, 66, 60, 68, 70, 65], severity: 'ระยะเริ่มต้น' },
+  { name: 'คุณสมหญิง', age: 78, status: 'watch', baseline: [60, 58, 55, 62, 65, 60], current: [55, 50, 40, 58, 60, 52], moca: 20 },
+  { name: 'คุณประเสริฐ', age: 74, status: 'watch', baseline: [58, 60, 52, 60, 62, 58], current: [50, 52, 45, 55, 58, 50], moca: 20 },
+  { name: 'คุณวิไล', age: 69, status: 'improving', baseline: [55, 52, 50, 58, 60, 55], current: [68, 70, 65, 72, 75, 70], moca: 24 },
+  { name: 'คุณสมชาย', age: 71, status: 'improving', baseline: [55, 60, 50, 65, 58, 62], current: [68, 72, 45, 70, 80, 66], moca: 24 },
+  { name: 'คุณมาลี', age: 80, status: 'stable', baseline: [58, 56, 55, 60, 60, 58], current: [60, 58, 56, 62, 62, 60], moca: 24 },
+  { name: 'คุณสมพงษ์', age: 76, status: 'stable', baseline: [60, 58, 58, 62, 60, 60], current: [62, 60, 59, 63, 62, 61], moca: 24 },
+  { name: 'คุณบุญมี', age: 83, status: 'watch', baseline: [56, 54, 52, 58, 55, 54], current: [45, 42, 38, 48, 44, 40], moca: 20 },
+  { name: 'คุณละออง', age: 72, status: 'improving', baseline: [50, 48, 46, 54, 52, 50], current: [64, 66, 60, 68, 70, 65], moca: 24 },
 ];
 
 const now = new Date();
@@ -116,7 +116,7 @@ async function main() {
           create: {
             dateOfBirth: dob,
             mciDiagnosisDate: dateOnly(400),
-            baselineMocaScore: p.severity === 'ระยะเริ่มต้น' ? 24 : 20,
+            baselineMocaScore: p.moca,
             accessibilitySettings: { notif: true, sound: true, largeText: false },
             assignedDoctorId: doctor.id,
             hnEncrypted: encryptHn(`DEMO000${i + 1}`),
