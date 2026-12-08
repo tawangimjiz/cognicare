@@ -191,6 +191,7 @@ model MetricDefinition {
   kind        String  @default("domain_score")   // domain_score | indicator
   unit        String?
   maxRawScore Float?  @map("max_raw_score")
+  higherIsBetter Boolean @default(true) @map("higher_is_better")
   description String?
   scores      SessionScore[]
   @@unique([gameId, key, domainId])

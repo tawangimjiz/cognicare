@@ -5,3 +5,4 @@ export * from './patient-auth';
 export * from './outbox';
 export * from './attention-metrics';
 export * from './spot-difficulty';
+export * from './baseline';
