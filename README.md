@@ -65,6 +65,13 @@ npm run spots:import -w apps/api -- prisma/data/level_spots.json
 
 It also updates `game_levels.entropy_score` and `avg_difficulty_score` for spot tiers 1-3. Definitions: `docs/METRICS.md`.
 
+`npm run db:seed` runs this import itself. On an environment that is **not** seeded (e.g. production after `prisma migrate deploy`),
+`level_spots` stays empty and the difficulty threshold has no points until you run the import once (and again whenever the JSON changes):
+
+```bash
+npm run spots:import -w apps/api -- prisma/data/level_spots.json
+```
+
 ## Run
 
 Development:
@@ -180,6 +187,7 @@ secret, not an arg: `GAME_FETCH_TOKEN=... docker compose -f docker-compose.prod.
 ## Deploy
 
 Docker (postgres, redis, api, web; db/redis not exposed to the host). The API runs `prisma migrate deploy` on start.
+Migrations do not load spot difficulty data: run the spots import once after the first deploy (see [Spot difficulty data](#spot-difficulty-data-phase-3)).
 
 | Env var | Required | Default | Notes |
 |---|---|---|---|
