@@ -1,12 +1,15 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DOMAINS, isValidMetrics, resolveDomainKey, type GameSlug, type SessionDto, type StartSessionResponse } from '@cognicare/shared';
+import {
+  DOMAINS, isValidMetrics, oneBackIndicators, parseOneBackTrial, resolveDomainKey, spotIndicators,
+  type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
+}  from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { addDays, mean, startOfDay } from '../scoring/dates';
 import { normalize, round2 } from '../scoring/scoring';
 import { computeTrend } from '../scoring/trend';
-import type { EndSessionDto, StartSessionDto } from './dto/session.dto';
+import type { EndSessionDto, SessionEventsDto, StartSessionDto } from './dto/session.dto';
 
 const domainKey = (id: number) => DOMAINS[id - 1].key;
 const domainId = (key: string) => DOMAINS.findIndex((d) => d.key === resolveDomainKey(key)) + 1;
@@ -46,13 +49,33 @@ export class SessionsService {
     const level = await this.prisma.gameLevel.findUnique({ where: { gameId_tier: { gameId: game.id, tier: body.tier } } });
     if (!level) throw new BadRequestException('unknown tier');
     const s = await this.prisma.gameSession.create({
-      data: { patientId, gameId: game.id, levelId: level.id, difficultyTier: body.tier },
+      data: {
+        patientId, gameId: game.id, levelId: level.id, difficultyTier: body.tier,
+        ...(body.clientVersion ? { clientVersion: body.clientVersion } : {}),
+      },
     });
     return { sessionId: s.id, startedAt: s.startedAt.toISOString() };
   }
 
-  async end(patientId: string, sessionId: string, body: EndSessionDto): Promise<SessionDto> {
+  async addEvents(patientId: string, sessionId: string, body: SessionEventsDto): Promise<SessionEventsResponse> {
     const session = await this.prisma.gameSession.findUnique({ where: { id: sessionId } });
+    if (!session) throw new NotFoundException('session not found');
+    if (session.patientId !== patientId) throw new ForbiddenException();
+    if (session.status !== 'in_progress') throw new ConflictException('session already ended');
+    const res = await this.prisma.sessionEvent.createMany({
+      data: body.events.map((e) => ({
+        sessionId, clientEventId: e.clientEventId, type: e.type, tMs: e.tMs,
+        occurredAt: new Date(session.startedAt.getTime() + e.tMs),
+        x: e.x ?? null, y: e.y ?? null, spotId: e.spotId ?? null, reactionTimeMs: e.reactionTimeMs ?? null,
+        payload: (e.data ?? {}) as any,
+      })),
+      skipDuplicates: true,
+    });
+    return { accepted: res.count };
+  }
+
+  async end(patientId: string, sessionId: string, body: EndSessionDto): Promise<SessionDto> {
+    const session = await this.prisma.gameSession.findUnique({ where: { id: sessionId }, include: { game: { select: { slug: true } } } });
     if (!session) throw new NotFoundException('session not found');
     if (session.patientId !== patientId) throw new ForbiddenException();
     if (session.status !== 'in_progress') throw new ConflictException('session already ended');
@@ -68,6 +91,11 @@ export class SessionsService {
     const metricByDomain = new Map(metrics.map((m) => [m.domainId, m]));
     if (ids.some((i) => !metricByDomain.has(i))) throw new BadRequestException('no metric definition for game/domain');
 
+    const slug = (session as any).game?.slug as string | undefined;
+    const indicatorDefs = slug === 'spot' || slug === 'oneback'
+      ? await this.prisma.metricDefinition.findMany({ where: { gameId: session.gameId, kind: 'indicator' } })
+      : [];
+
     const endedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
       await tx.gameSession.update({
@@ -79,6 +107,10 @@ export class SessionsService {
           data: body.events.map((e) => ({
             sessionId, type: e.type, occurredAt: new Date(e.at), reactionTimeMs: e.reactionTimeMs ?? null,
             payload: (e.data ?? {}) as any,
+            ...(e.tMs !== undefined ? { tMs: e.tMs } : {}),
+            ...(e.x !== undefined ? { x: e.x } : {}),
+            ...(e.y !== undefined ? { y: e.y } : {}),
+            ...(e.spotId !== undefined ? { spotId: e.spotId } : {}),
           })),
         });
       }
@@ -89,6 +121,22 @@ export class SessionsService {
           errorRate: s.errorRate ?? null, meanReactionTimeMs: s.meanReactionTimeMs ?? null,
         })),
       });
+      if (indicatorDefs.length) {
+        const stored = await tx.sessionEvent.findMany({
+          where: { sessionId }, select: { type: true, tMs: true, spotId: true, reactionTimeMs: true, payload: true },
+        });
+        const events = stored.map((e) => ({ ...e, payload: e.payload as Record<string, unknown> | null }));
+        const values: Record<string, number | undefined> = slug === 'spot'
+          ? spotIndicators(events, body.totalDurationMs)
+          : oneBackIndicators(events.map(parseOneBackTrial).filter((t): t is NonNullable<typeof t> => t !== null));
+        const rows = indicatorDefs.flatMap((def) => {
+          const v = values[def.key];
+          return v === undefined ? [] : [{
+            sessionId, gameId: session.gameId, domainId: def.domainId, metricId: def.id, rawScore: v, normalizedScore: null,
+          }];
+        });
+        if (rows.length) await tx.sessionScore.createMany({ data: rows });
+      }
     });
 
     if (body.status === 'completed') await this.updateSnapshots(patientId, ids);

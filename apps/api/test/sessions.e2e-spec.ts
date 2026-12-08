@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { AppModule } from '../src/app.module';
 
 describe('Sessions / progress / patients (e2e, seeded DB)', () => {
@@ -26,7 +27,25 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       tokens[k] = r.body.accessToken;
     }
   });
-  afterAll(async () => { await prisma.$disconnect(); await app.close(); });
+  const phase2Sessions: string[] = [];
+  afterAll(async () => {
+    try {
+      await prisma.gameSession.deleteMany({ where: { id: { in: phase2Sessions } } });
+    } finally {
+      await prisma.$disconnect();
+      await app.close();
+    }
+  });
+  const startSession = async (gameId: string, extra: object = {}) => {
+    const r = await http().post('/api/sessions').set(auth('patient')).send({ gameId, tier: 1, ...extra }).expect(201);
+    phase2Sessions.push(r.body.sessionId);
+    return r.body.sessionId as string;
+  };
+  const ev = (type: string, tMs: number, extra: object = {}) => ({ clientEventId: randomUUID(), type, tMs, ...extra });
+  const indicators = async (sid: string) => Object.fromEntries(
+    (await prisma.sessionScore.findMany({ where: { sessionId: sid, metric: { kind: 'indicator' } }, include: { metric: true } }))
+      .map((r) => [r.metric.key, r]),
+  );
 
   it('patient start -> end -> results -> progress +1; leaderboard updated', async () => {
     const before = await http().get('/api/progress/me').set(auth('patient')).expect(200);
@@ -114,5 +133,73 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     expect(Array.isArray(al.body.alerts)).toBe(true);
     await http().get('/api/alerts').set(auth('patient')).expect(403);
     await http().get('/api/leaderboard/nope').set(auth('patient')).expect(400);
+  });
+
+  describe('phase 2 event stream', () => {
+    it('stores clientVersion on start', async () => {
+      const sid = await startSession('spot', { clientVersion: 'abc123' });
+      const row: any[] = await prisma.$queryRaw`SELECT client_version FROM game_sessions WHERE session_id = ${sid}::uuid`;
+      expect(row[0].client_version).toBe('abc123');
+    });
+
+    it('dedupes a re-posted batch; rejects events and a second end after end', async () => {
+      const sid = await startSession('spot');
+      const events = [ev('session_start', 0), ev('tap_hit', 1000, { x: 1, y: 2, spotId: 0 }), ev('tap_miss', 2000, { x: -5, y: 7 })];
+      const first = await http().post(`/api/sessions/${sid}/events`).set(auth('patient')).send({ events }).expect(200);
+      expect(first.body).toEqual({ accepted: 3 });
+      const again = await http().post(`/api/sessions/${sid}/events`).set(auth('patient')).send({ events }).expect(200);
+      expect(again.body).toEqual({ accepted: 0 });
+      expect(await prisma.sessionEvent.count({ where: { sessionId: sid } })).toBe(3);
+      await http().post(`/api/sessions/${sid}/events`).set(auth('other')).send({ events }).expect(403);
+      await http().post(`/api/sessions/${sid}/events`).set(auth('patient')).send({ events: [] }).expect(400);
+
+      const endBody = { status: 'abandoned', totalDurationMs: 3000, scores: [{ domain: 'focus', rawScore: 10 }] };
+      await http().put(`/api/sessions/${sid}`).set(auth('patient')).send(endBody).expect(200);
+      await http().post(`/api/sessions/${sid}/events`).set(auth('patient')).send({ events: [ev('tap_hit', 4000)] }).expect(409);
+      await http().put(`/api/sessions/${sid}`).set(auth('patient')).send(endBody).expect(409);
+    });
+
+    it('full spot flow writes indicators; results show domain scores only', async () => {
+      const sid = await startSession('spot');
+      const events = [
+        ev('session_start', 0),
+        ...[1000, 2000, 3000, 4000].map((t, i) => ev('tap_hit', t, { spotId: i })),
+        ev('tap_miss', 5000, { x: 3, y: 4 }), ev('tap_miss', 6000, { x: 5, y: 6 }),
+        ev('idle', 7000, { data: { durationMs: 12000 } }),
+        ev('session_end', 20000),
+      ];
+      await http().post(`/api/sessions/${sid}/events`).set(auth('patient')).send({ events }).expect(200);
+      const end = await http().put(`/api/sessions/${sid}`).set(auth('patient')).send({
+        status: 'completed', totalDurationMs: 20000, scores: [{ domain: 'focus', rawScore: 80 }],
+      }).expect(200);
+      const ind = await indicators(sid);
+      expect(ind.idle_count.rawScore).toBe(1);
+      expect(ind.idle_total_ms.rawScore).toBe(12000);
+      expect(ind.idle_count.normalizedScore).toBeNull();
+      expect(end.body.scores.map((x: any) => x.domain)).toEqual(['complex_attention']);
+      expect(end.body.score).toBe(80);
+      const results = await http().get('/api/results/me?limit=1').set(auth('patient')).expect(200);
+      expect(results.body.items[0].id).toBe(sid);
+      expect(results.body.items[0].score).toBe(80);
+      expect(results.body.items[0].scores).toHaveLength(1);
+    });
+
+    it('old One Back shape: domain score on domain 1, One Back indicators, no spot indicators', async () => {
+      const sid = await startSession('oneback');
+      const at = new Date().toISOString();
+      const trial = (index: number, isTarget: boolean, correct: boolean, reactionTimeMs?: number) => ({
+        type: 'trial', at, ...(reactionTimeMs === undefined ? {} : { reactionTimeMs }), data: { index, isTarget, correct },
+      });
+      const end = await http().put(`/api/sessions/${sid}`).set(auth('patient')).send({
+        status: 'completed', totalDurationMs: 30000, scores: [{ domain: 'focus', rawScore: 70 }],
+        events: [trial(0, true, true, 450), trial(1, false, true), trial(2, true, false), trial(3, false, false, 600)],
+      }).expect(200);
+      expect(end.body.scores).toHaveLength(1);
+      const scores = await prisma.sessionScore.findMany({ where: { sessionId: sid }, include: { metric: true } });
+      expect(scores.find((r) => r.metric.kind === 'domain_score')!.domainId).toBe(1);
+      const ind = await indicators(sid);
+      expect(ind.oneback_accuracy.rawScore).toBe(0.5);
+      expect(Object.keys(ind).every((k) => k.startsWith('oneback_'))).toBe(true);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { AccessService } from '../users/access.service';
 import { CurrentUser } from '../auth/current-user.decorator';
@@ -6,7 +6,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import type { AuthUser } from '../auth/auth.types';
-import { EndSessionDto, StartSessionDto } from './dto/session.dto';
+import { EndSessionDto, SessionEventsDto, StartSessionDto } from './dto/session.dto';
 import { SessionsService } from './sessions.service';
 
 @Controller()
@@ -21,6 +21,11 @@ export class SessionsController {
   @Post('sessions') @Roles('patient')
   start(@CurrentUser() user: AuthUser, @Body() body: StartSessionDto) {
     return this.sessions.start(user.id, body);
+  }
+
+  @Post('sessions/:id/events') @Roles('patient') @HttpCode(200)
+  addEvents(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: SessionEventsDto) {
+    return this.sessions.addEvents(user.id, id, body);
   }
 
   @Put('sessions/:id') @Roles('patient')

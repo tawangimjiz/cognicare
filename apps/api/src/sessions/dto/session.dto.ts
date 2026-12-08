@@ -1,12 +1,13 @@
 import { Type } from 'class-transformer';
-import { ACCEPTED_DOMAIN_KEYS } from '@cognicare/shared';
+import { ACCEPTED_DOMAIN_KEYS, MAX_STREAM_BATCH, STREAM_EVENT_TYPES } from '@cognicare/shared';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 
 export class StartSessionDto {
   @IsString() gameId!: string;
   @IsInt() @Min(1) @Max(5) tier!: number;
+  @IsOptional() @IsString() @MaxLength(64) clientVersion?: string;
 }
 
 export class ScoreInputDto {
@@ -19,8 +20,28 @@ export class ScoreInputDto {
 export class SessionEventInputDto {
   @IsString() type!: string;
   @IsISO8601() at!: string;
+  @IsOptional() @IsInt() @Min(0) @Max(86_400_000) tMs?: number;
+  @IsOptional() @IsNumber({ allowNaN: false, allowInfinity: false }) x?: number;
+  @IsOptional() @IsNumber({ allowNaN: false, allowInfinity: false }) y?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(255) spotId?: number;
   @IsOptional() @IsInt() @Min(0) reactionTimeMs?: number;
   @IsOptional() @IsObject() data?: Record<string, unknown>;
+}
+
+export class StreamEventDto {
+  @IsUUID() clientEventId!: string;
+  @IsIn(STREAM_EVENT_TYPES as readonly string[]) type!: string;
+  @IsInt() @Min(0) @Max(86_400_000) tMs!: number;
+  @IsOptional() @IsNumber({ allowNaN: false, allowInfinity: false }) x?: number;
+  @IsOptional() @IsNumber({ allowNaN: false, allowInfinity: false }) y?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(255) spotId?: number;
+  @IsOptional() @IsInt() @Min(0) reactionTimeMs?: number;
+  @IsOptional() @IsObject() data?: Record<string, unknown>;
+}
+
+export class SessionEventsDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(MAX_STREAM_BATCH) @ValidateNested({ each: true }) @Type(() => StreamEventDto)
+  events!: StreamEventDto[];
 }
 
 export class EndSessionDto {

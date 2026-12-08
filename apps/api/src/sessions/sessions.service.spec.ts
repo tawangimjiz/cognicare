@@ -5,10 +5,11 @@ const P = 'p1';
 function setup(over: any = {}) {
   const tx: any = {
     gameSession: { update: jest.fn() },
-    sessionEvent: { createMany: jest.fn() },
+    sessionEvent: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     sessionScore: { createMany: jest.fn() },
   };
   const prisma: any = {
+    sessionEvent: { createMany: jest.fn().mockResolvedValue({ count: 2 }) },
     game: { findUnique: jest.fn().mockResolvedValue({ id: 'g1', slug: 'spot' }) },
     gameLevel: { findUnique: jest.fn().mockResolvedValue({ id: 'l1' }) },
     gameSession: {
@@ -150,5 +151,75 @@ describe('toSessionDto', () => {
   it('score is 0 with no scores and nulls pass through', () => {
     const d = toSessionDto({ id: 'a', game: { slug: 'maze' }, difficultyTier: 1, status: 'completed', startedAt: new Date(0), endedAt: null, scores: [] });
     expect(d).toMatchObject({ score: 0, endedAt: null, totalDurationMs: null });
+  });
+});
+
+describe('SessionsService.start clientVersion', () => {
+  it('stores clientVersion when given', async () => {
+    const { svc, prisma } = setup();
+    await svc.start(P, { gameId: 'spot', tier: 1, clientVersion: 'abc123' });
+    expect(prisma.gameSession.create).toHaveBeenCalledWith({ data: expect.objectContaining({ clientVersion: 'abc123' }) });
+  });
+});
+
+describe('SessionsService.addEvents', () => {
+  const started = new Date('2026-01-01T00:00:00Z');
+  const ev = (tMs: number) => ({ clientEventId: '11111111-1111-4111-8111-111111111111', type: 'tap_hit', tMs, x: 1, y: 2, spotId: 3 });
+  const withSession = (v: any) => setup({ gameSession: { findUnique: jest.fn().mockResolvedValue(v) } });
+  it('404 / 403 / 409', async () => {
+    await expect(withSession(null).svc.addEvents(P, 's1', { events: [ev(1)] })).rejects.toBeInstanceOf(NotFoundException);
+    await expect(withSession({ patientId: 'other', status: 'in_progress' }).svc.addEvents(P, 's1', { events: [ev(1)] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(withSession({ patientId: P, status: 'completed' }).svc.addEvents(P, 's1', { events: [ev(1)] })).rejects.toBeInstanceOf(ConflictException);
+  });
+  it('createMany skipDuplicates, occurredAt = startedAt + tMs, returns accepted count', async () => {
+    const { svc, prisma } = withSession({ patientId: P, status: 'in_progress', startedAt: started });
+    expect(await svc.addEvents(P, 's1', { events: [ev(1500), ev(2000)] })).toEqual({ accepted: 2 });
+    const arg = prisma.sessionEvent.createMany.mock.calls[0][0];
+    expect(arg.skipDuplicates).toBe(true);
+    expect(arg.data[0]).toMatchObject({ sessionId: 's1', tMs: 1500, x: 1, y: 2, spotId: 3, occurredAt: new Date('2026-01-01T00:00:01.500Z') });
+  });
+});
+
+describe('SessionsService.end indicators', () => {
+  const defs = [
+    { id: 101, domainId: 1, key: 'idle_count' }, { id: 102, domainId: 1, key: 'idle_total_ms' },
+    { id: 201, domainId: 2, key: 'oneback_accuracy' },
+  ];
+  const withGame = (slug: string, stored: any[]) => {
+    const r = setup({
+      gameSession: {
+        findUnique: jest.fn().mockResolvedValue({ id: 's1', patientId: P, gameId: 'g1', status: 'in_progress', game: { slug } }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ id: 's1', game: { slug }, difficultyTier: 1, status: 'completed', startedAt: new Date(), endedAt: new Date(), totalDurationMs: 1, scores: [] }),
+      },
+      metricDefinition: {
+        findMany: jest.fn().mockImplementation(({ where }: any) => Promise.resolve(where.kind === 'indicator' ? defs : [{ id: 11, domainId: 1, maxRawScore: 100 }])),
+      },
+    });
+    r.tx.sessionEvent.findMany.mockResolvedValue(stored);
+    return r;
+  };
+  const indicatorRows = (tx: any) => (tx.sessionScore.createMany.mock.calls[1]?.[0].data ?? []);
+  it('spot: writes indicator rows with null normalizedScore', async () => {
+    const { svc, tx } = withGame('spot', [
+      { type: 'tap_hit', tMs: 1000, spotId: 0, reactionTimeMs: null, payload: {} },
+      { type: 'idle', tMs: 2000, spotId: null, reactionTimeMs: null, payload: { durationMs: 12000 } },
+    ]);
+    await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
+    const rows = indicatorRows(tx);
+    expect(rows.map((r: any) => [r.metricId, r.rawScore, r.normalizedScore])).toEqual([[101, 1, null], [102, 12000, null]]);
+    expect(rows[0]).toMatchObject({ sessionId: 's1', gameId: 'g1', domainId: 1 });
+  });
+  it('spot without tMs events: no indicator rows', async () => {
+    const { svc, tx } = withGame('spot', [{ type: 'hit', tMs: null, spotId: null, reactionTimeMs: null, payload: {} }]);
+    await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
+    expect(tx.sessionScore.createMany).toHaveBeenCalledTimes(1);
+  });
+  it('oneback: indicators from trial events', async () => {
+    const { svc, tx } = withGame('oneback', [
+      { type: 'trial', tMs: null, spotId: null, reactionTimeMs: 400, payload: { isTarget: true, correct: true } },
+      { type: 'trial', tMs: null, spotId: null, reactionTimeMs: null, payload: { isTarget: false, correct: false } },
+    ]);
+    await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
+    expect(indicatorRows(tx).map((r: any) => [r.metricId, r.rawScore, r.domainId])).toEqual([[201, 0.5, 2]]);
   });
 });
