@@ -57,6 +57,8 @@ export interface ProgressResponse {
   streakDays: number; totalSessions: number;
   best: DomainKey | null; weakest: DomainKey | null; lastSessionAt: string | null;
 }
+export interface CalendarDay { date: string /*YYYY-MM-DD, Asia/Bangkok*/; games: number }
+export interface CalendarResponse { month: string /*YYYY-MM*/; days: CalendarDay[] /*only days with >=1 completed session, ascending*/ }
 export interface PatientSummary {
   id: string; fullName: string; age: number | null; severity: string | null; status: PatientStatus;
   lastSessionAt: string | null; sessionsToday: number; avgScore: number | null;

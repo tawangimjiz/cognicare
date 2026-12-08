@@ -103,3 +103,29 @@ describe('ProgressService.get (cache)', () => {
     expect(redis.client.set).toHaveBeenCalledWith('cache:progress:p', expect.any(String), 'EX', 300);
   });
 });
+
+describe('ProgressService.calendar', () => {
+  const row = (iso: string, status = 'completed') => ({ startedAt: new Date(iso), status });
+  // fake table: honours the where clause so status/month filtering is really exercised
+  const run = (rows: { startedAt: Date; status: string }[], month: string) => {
+    const findMany = jest.fn(async ({ where }: any) =>
+      rows.filter((r) => r.status === where.status && r.startedAt >= where.startedAt.gte && r.startedAt < where.startedAt.lt)
+        .map((r) => ({ startedAt: r.startedAt })));
+    const svc = new ProgressService({ gameSession: { findMany } } as any, {} as any);
+    return svc.calendar('p', month);
+  };
+
+  it('groups by Asia/Bangkok day', async () => {
+    const r = await run([row('2026-12-04T17:30:00Z'), row('2026-12-05T10:00:00Z')], '2026-12');
+    expect(r).toEqual({ month: '2026-12', days: [{ date: '2026-12-05', games: 2 }] });
+  });
+
+  it('ignores abandoned sessions and other months, ascending order', async () => {
+    const r = await run([
+      row('2026-12-09T03:00:00Z'), row('2026-12-02T03:00:00Z'), row('2026-12-03T03:00:00Z', 'abandoned'),
+      row('2026-11-30T16:59:00Z'), // 30 Nov 23:59 local
+      row('2026-12-31T17:00:00Z'), // 1 Jan 00:00 local
+    ], '2026-12');
+    expect(r.days).toEqual([{ date: '2026-12-02', games: 1 }, { date: '2026-12-09', games: 1 }]);
+  });
+});

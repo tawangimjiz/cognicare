@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { DOMAINS, type DomainKey, type DomainProgress, type ProgressResponse } from '@cognicare/shared';
+import { DOMAINS, type DomainKey, type CalendarResponse, type DomainProgress, type ProgressResponse } from '@cognicare/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { dayIndex, mean } from '../scoring/dates';
+import { DAY, dayIndex, mean, startOfDay } from '../scoring/dates';
 import { round2 } from '../scoring/scoring';
 import { computeTrend } from '../scoring/trend';
 import { patientStatus } from '../scoring/status';
@@ -20,6 +20,23 @@ export class ProgressService {
     const res = await this.compute(patientId);
     await this.redis.client.set(cacheKey(patientId), JSON.stringify(res), 'EX', TTL);
     return res;
+  }
+
+  /** Completed games per local (Asia/Bangkok) day for `month` (YYYY-MM, already validated). */
+  async calendar(patientId: string, month: string): Promise<CalendarResponse> {
+    const [y, m] = month.split('-').map(Number);
+    const rows = await this.prisma.gameSession.findMany({
+      where: {
+        patientId, status: 'completed',
+        startedAt: { gte: startOfDay(new Date(Date.UTC(y, m - 1, 1))), lt: startOfDay(new Date(Date.UTC(y, m, 1))) },
+      },
+      select: { startedAt: true },
+    });
+    const counts = new Map<number, number>();
+    for (const r of rows) counts.set(dayIndex(r.startedAt), (counts.get(dayIndex(r.startedAt)) ?? 0) + 1);
+    const days = [...counts].sort((a, b) => a[0] - b[0])
+      .map(([d, games]) => ({ date: new Date(d * DAY).toISOString().slice(0, 10), games }));
+    return { month, days };
   }
 
   async compute(patientId: string, now = new Date()): Promise<ProgressResponse> {

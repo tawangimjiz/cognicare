@@ -1,6 +1,6 @@
 import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
 import type {
-  ActivityDto, AlertsResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
+  ActivityDto, AlertsResponse, CalendarResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
   AuditEntry, ConsentRecord, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
@@ -72,6 +72,7 @@ export const api = {
   sendEvents: (id: string, b: SessionEventsBody, opts?: ReqOpts) => req<SessionEventsResponse>('POST', `/sessions/${id}/events`, b, opts),
   results: (userId: string, limit = 20) => req<ResultsResponse>('GET', `/results/${userId}${qs({ limit })}`),
   progress: (userId: string) => req<ProgressResponse>('GET', `/progress/${userId}`),
+  calendar: (userId: string, month: string) => req<CalendarResponse>('GET', `/progress/${userId}/calendar?month=${month}`),
   patients: (f: { status?: PatientStatus; q?: string } = {}) => req<PatientSummary[]>('GET', `/patients${qs(f)}`),
   alerts: () => req<AlertsResponse>('GET', '/alerts'),
   report: (userId: string, f: { from?: string; to?: string } = {}) => req<ReportResponse>('GET', `/report/${userId}${qs(f)}`),
