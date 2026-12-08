@@ -19,13 +19,14 @@ export default function GamePage({ params }: { params: Promise<{ id: string }> }
   if (!isMock && !GAMES.some((g) => g.id === id)) notFound();
   const gameId = id as GameSlug | 'mock' | 'mock-oneback';
   const slug: GameSlug = bridgeId(gameId);
+  if (!user) return null; // AppShell renders pages only for a signed-in patient
 
   return (
     <GameEmbed
       gameId={gameId}
-      settings={user?.settings ?? DEFAULTS}
-      onStart={(tier) => api.startSession({ gameId: slug, tier })}
-      onEnd={(sid, body) => api.endSession(sid, body)}
+      settings={user.settings ?? DEFAULTS}
+      patientId={user.id}
+      onStart={(tier, clientVersion) => api.startSession({ gameId: slug, tier, clientVersion: clientVersion ?? undefined })}
       onExit={() => router.push('/patient/games')}
       fallback={id === 'spot' ? <SpotDemo /> : undefined}
     />

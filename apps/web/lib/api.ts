@@ -2,7 +2,7 @@ import { CURRENT_CONSENT_VERSION } from '@cognicare/shared';
 import type {
   ActivityDto, AlertsResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
-  StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings,
+  StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
   AuditEntry, ConsentRecord, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
 import { cardStore } from './card-store';
@@ -28,7 +28,9 @@ export const tokenStore = {
   clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } cardStore.clearAll(); },
 };
 
-async function req<T>(method: string, path: string, body?: unknown, opts: { noRedirect?: boolean } = {}): Promise<T> {
+type ReqOpts = { noRedirect?: boolean };
+
+async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpts = {}): Promise<T> {
   const token = tokenStore.get();
   const res = await fetch(BASE + path, {
     method,
@@ -65,7 +67,8 @@ export const api = {
   updateSettings: (s: Partial<AccessibilitySettings>) => req<UserDto>('PATCH', '/users/me/settings', s),
   games: () => req<GameDto[]>('GET', '/games'),
   startSession: (b: StartSessionBody) => req<StartSessionResponse>('POST', '/sessions', b),
-  endSession: (id: string, b: EndSessionBody) => req<SessionDto>('PUT', `/sessions/${id}`, b),
+  endSession: (id: string, b: EndSessionBody, opts?: ReqOpts) => req<SessionDto>('PUT', `/sessions/${id}`, b, opts),
+  sendEvents: (id: string, b: SessionEventsBody, opts?: ReqOpts) => req<SessionEventsResponse>('POST', `/sessions/${id}/events`, b, opts),
   results: (userId: string, limit = 20) => req<ResultsResponse>('GET', `/results/${userId}${qs({ limit })}`),
   progress: (userId: string) => req<ProgressResponse>('GET', `/progress/${userId}`),
   patients: (f: { status?: PatientStatus; q?: string } = {}) => req<PatientSummary[]>('GET', `/patients${qs(f)}`),

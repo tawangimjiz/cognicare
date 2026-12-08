@@ -1,0 +1,96 @@
+import { backoffMs, classifyResult, isExpired, nextSendable } from '@cognicare/shared';
+import type { EndSessionBody, OutboxItem, SessionEventsBody } from '@cognicare/shared';
+import { api, ApiError } from './api';
+
+// Thin IndexedDB wrapper + flush loop; the decisions (order, outcome, backoff, expiry) live in @cognicare/shared.
+const DB_NAME = 'cognicare';
+const STORE = 'outbox';
+
+let dbp: Promise<IDBDatabase> | null = null;
+function openDb(): Promise<IDBDatabase> {
+  dbp ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'seq', autoIncrement: true });
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  }).catch((e) => { dbp = null; throw e; });
+  return dbp;
+}
+
+async function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await openDb();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(STORE, mode);
+    const r = op(tx.objectStore(STORE));
+    tx.oncomplete = () => resolve(r.result);
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
+}
+
+const getAll = () => run<OutboxItem[]>('readonly', (s) => s.getAll());
+const put = (i: OutboxItem) => run('readwrite', (s) => s.put(i));
+const remove = (seq: number) => run('readwrite', (s) => s.delete(seq));
+
+export async function enqueue(item: Omit<OutboxItem, 'seq' | 'attempts' | 'nextAt' | 'createdAt'>): Promise<number> {
+  const now = Date.now();
+  return (await run('readwrite', (s) => s.add({ ...item, attempts: 0, nextAt: now, createdAt: now }))) as number;
+}
+
+function send(i: OutboxItem): Promise<unknown> {
+  return i.kind === 'events'
+    ? api.sendEvents(i.sessionId, i.body as SessionEventsBody, { noRedirect: true })
+    : api.endSession(i.sessionId, i.body as EndSessionBody, { noRedirect: true });
+}
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+async function flushOnce(patientId: string): Promise<Map<number, unknown>> {
+  const done = new Map<number, unknown>();
+  for (;;) {
+    const now = Date.now();
+    const items = await getAll();
+    for (const i of items) if (isExpired(i, now)) await remove(i.seq);
+    const item = nextSendable(items, patientId, now);
+    if (!item) break;
+    let status: number | 'network' = 200;
+    let body: unknown;
+    try {
+      body = await send(item);
+    } catch (e) {
+      status = e instanceof ApiError ? e.status : 'network';
+    }
+    const outcome = classifyResult(status);
+    if (outcome === 'wait_login') return done; // resumes on the next flush after login
+    if (outcome === 'retry') {
+      await put({ ...item, attempts: item.attempts + 1, nextAt: now + backoffMs(item.attempts) });
+      break;
+    }
+    if (outcome === 'drop') console.warn('outbox: dropped', item.kind, item.sessionId, status);
+    await remove(item.seq);
+    if (outcome === 'done') done.set(item.seq, body);
+  }
+  // One timer for the earliest pending item of this patient (covers the item just put back for retry).
+  const now = Date.now();
+  const pending = (await getAll()).filter((i) => i.patientId === patientId && !isExpired(i, now));
+  if (pending.length) {
+    clearTimeout(timer);
+    const at = Math.min(...pending.map((i) => i.nextAt));
+    timer = setTimeout(() => { void flushOutbox(patientId).catch(() => undefined); }, Math.max(0, at - now));
+  }
+  return done;
+}
+
+let running: Promise<Map<number, unknown>> | null = null;
+
+/** Sends due items of this patient in order. Calls are serialized; each result also includes items completed by the run it waited for. */
+export function flushOutbox(patientId: string): Promise<Map<number, unknown>> {
+  const prev = running;
+  const p = (async () => {
+    const before = prev ? await prev.catch(() => new Map<number, unknown>()) : new Map<number, unknown>();
+    return new Map([...before, ...(await flushOnce(patientId))]);
+  })();
+  running = p;
+  void p.finally(() => { if (running === p) running = null; }).catch(() => undefined);
+  return p;
+}

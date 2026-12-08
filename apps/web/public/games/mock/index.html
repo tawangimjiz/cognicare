@@ -15,10 +15,16 @@ window.addEventListener('message',function(e){
   if(e.source!==window.parent||e.origin!==window.location.origin)return;
   log.textContent+=JSON.stringify(e.data)+'\n';
 });
-document.getElementById('start').onclick=function(){t0=Date.now();trials=[];send({type:'session:start',tier:oneback?4:1});};
+// Spot mode streams the new event set like the real Spot build: session_start right after session:start (before session:started).
+var kinds=['tap_hit','tap_miss','hint_used','pause','resume','idle'], k=0;
+function xy(){return Math.round(Math.random()*850-425);}
+function ev(type,extra){send({type:'session:event',event:Object.assign({type:type,at:new Date().toISOString(),tMs:Date.now()-t0},extra||{})});}
+document.getElementById('start').onclick=function(){t0=Date.now();trials=[];k=0;send({type:'session:start',tier:oneback?4:1});
+  if(!oneback)ev('session_start',{tMs:0});};
 document.getElementById('event').onclick=function(){
   if(oneback){var tr=mkTrial(trials.length);trials.push(tr);send({type:'session:event',event:tr});return;}
-  send({type:'session:event',event:{type:'tap',at:new Date().toISOString(),reactionTimeMs:rnd()*10}});};
+  var type=kinds[k++%kinds.length], spot=Math.floor(Math.random()*5);
+  ev(type,type==='tap_hit'?{x:xy(),y:xy(),spotId:spot}:type==='tap_miss'?{x:xy(),y:xy()}:type==='hint_used'?{spotId:spot}:type==='idle'?{data:{durationMs:12000}}:{});};
 function mkTrial(i){var target=Math.random()<0.3,answered=Math.random()<0.7,yes=answered&&Math.random()<(target?0.8:0.1),rt=300+Math.round(Math.random()*500);
   var outcome=!answered?'omission':target?(yes?'hit':'miss'):(yes?'false_alarm':'correct_rejection');
   return {type:'trial',at:new Date().toISOString(),reactionTimeMs:answered?rt:undefined,data:{sequence_no:i+1,is_practice:false,is_target:target,is_lure:false,
@@ -38,8 +44,10 @@ document.getElementById('end').onclick=function(){
         clinical:{hits:hits,misses:misses,false_alarms:fa,correct_rejections:cr,omissions:om,anticipations:0,invalidated:0,valid_trials:valid,accuracy_percent:acc,d_prime:0,criterion_c:0,mean_rt_ms:mrt,median_rt_ms:mrt,normalized_score:acc,data_quality:'mock'},
         game_score:{total_points:50*(hits+cr),max_possible:trials.length*50,best_streak:0},
         client:{platform:'mock',rt_resolution_ms:1,app_version:'mock'}}}});return;}
+  ev('session_end');
   send({type:'session:end',result:{status:'completed',totalDurationMs:Date.now()-t0,
-    scores:[{domain:'memory',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10}]}});};
+    scores:[{domain:'learning_memory',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10},
+      {domain:'complex_attention',rawScore:rnd(),errorRate:Math.random()*0.3,meanReactionTimeMs:rnd()*10}]}});};
 document.getElementById('exit').onclick=function(){send({type:'exit'});};
 send({type:'ready'});
 </script></body></html>

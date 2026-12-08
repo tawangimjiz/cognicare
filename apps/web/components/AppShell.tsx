@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
 import { api, ApiError } from '../lib/api';
 import { homeFor, useAuth } from '../lib/auth';
+import { flushOutbox } from '../lib/outbox';
 import { Icon } from './Icon';
 
 interface Nav { icon: string; label: string; href: string; match: (p: string) => boolean }
@@ -53,6 +54,12 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
   useEffect(() => {
     if (!isDoctor && allowed) { setConsent('loading'); void refreshConsent(); }
   }, [isDoctor, allowed, refreshConsent]);
+
+  // Send game data left in the offline outbox by this patient (fire-and-forget).
+  const userId = user?.id;
+  useEffect(() => {
+    if (!isDoctor && allowed && userId) void flushOutbox(userId).catch(() => undefined);
+  }, [isDoctor, allowed, userId]);
 
   useEffect(() => {
     if (!isDoctor && allowed && consent === 'no' && !onConsentPage) router.replace(CONSENT_PATH);

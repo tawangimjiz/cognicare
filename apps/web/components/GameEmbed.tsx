@@ -3,16 +3,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { GAMES, IDLE_THRESHOLD_MS, parseGameMessage } from '@cognicare/shared';
-import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, HostToGame, SessionDto, StartSessionResponse } from '@cognicare/shared';
+import { GAMES, IDLE_THRESHOLD_MS, STREAM_EVENT_TYPES, parseGameMessage } from '@cognicare/shared';
+import type {
+  Tier, AccessibilitySettings, GameSlug, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
+} from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
 import { ApiError } from '../lib/api';
+import { enqueue, flushOutbox } from '../lib/outbox';
 
 export interface GameEmbedProps {
   gameId: GameSlug | 'mock' | 'mock-oneback';
   settings: AccessibilitySettings;
-  onStart(tier: Tier): Promise<StartSessionResponse>;
-  onEnd(sessionId: string, body: EndSessionBody): Promise<SessionDto>;
+  patientId: string;
+  onStart(tier: Tier, clientVersion: string | null): Promise<StartSessionResponse>;
   onExit(): void;
   fallback?: ReactNode;
 }
@@ -20,16 +23,31 @@ export interface GameEmbedProps {
 // The mock page speaks as 'spot' (mock) or 'oneback' (mock-oneback); parseGameMessage only accepts real slugs.
 export const bridgeId = (id: GameEmbedProps['gameId']): GameSlug => (id === 'mock' ? 'spot' : id === 'mock-oneback' ? 'oneback' : id);
 
-export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fallback }: GameEmbedProps) {
+const BATCH_MS = 2000;
+const BATCH_SIZE = 50;
+
+/** Streamed (new-format) events only; picks the API's fields because it rejects unknown ones (e.g. `at`). */
+function toStreamEvent(e: SessionEventInput): StreamEventInput | null {
+  if (e.tMs === undefined || !(STREAM_EVENT_TYPES as readonly string[]).includes(e.type)) return null;
+  const { tMs, x, y, spotId, reactionTimeMs, data } = e;
+  return { clientEventId: crypto.randomUUID(), type: e.type as StreamEventType, tMs, x, y, spotId, reactionTimeMs, data };
+}
+
+export default function GameEmbed({ gameId, settings, patientId, onStart, onExit, fallback }: GameEmbedProps) {
   const router = useRouter();
   const [state, setState] = useState<'checking' | 'ready' | 'missing'>('checking');
+  const [queued, setQueued] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
-  const sessionId = useRef<string | null>(null);
-  // Keep latest props without re-subscribing the message listener.
-  const latest = useRef({ settings, onStart, onEnd, onExit });
-  latest.current = { settings, onStart, onEnd, onExit };
+  // sessionId of the current start attempt (null if it failed). Games send events right after session:start,
+  // before the API answers; awaiting this holds them (in arrival order) until the id is known.
+  const started = useRef<Promise<string | null> | null>(null);
+  const buffer = useRef<{ sessionId: string; events: StreamEventInput[] } | null>(null);
+  const batchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const [version, setVersion] = useState<string | null>(null);
+  // Keep latest props without re-subscribing the message listener.
+  const latest = useRef({ settings, patientId, onStart, onExit, version });
+  latest.current = { settings, patientId, onStart, onExit, version };
 
   const src = gameId === 'mock-oneback' ? '/games/mock/index.html?mode=oneback' : `/games/${gameId}/index.html`;
 
@@ -59,6 +77,27 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
     frame.current?.contentWindow?.postMessage(msg, window.location.origin);
   }, []);
 
+  // Moves buffered events into the outbox as one `events` item.
+  const enqueueBuffer = useCallback(async () => {
+    clearTimeout(batchTimer.current);
+    batchTimer.current = undefined;
+    const b = buffer.current;
+    buffer.current = null;
+    if (!b?.events.length) return;
+    const pid = latest.current.patientId;
+    await enqueue({ patientId: pid, sessionId: b.sessionId, kind: 'events', body: { events: b.events } });
+    void flushOutbox(pid).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => void flushOutbox(patientId).catch(() => undefined);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [patientId]);
+
+  // Leaving the page (exit button, navigation) must not lose buffered events.
+  useEffect(() => () => void enqueueBuffer().catch(() => undefined), [enqueueBuffer]);
+
   useEffect(() => {
     if (state !== 'ready') return;
     const onMessage = async (e: MessageEvent) => {
@@ -73,18 +112,40 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
             post({ v: 1, source: 'cognicare-host', type: 'init', settings: h.settings, locale: 'th', idleMs: IDLE_THRESHOLD_MS });
             break;
           case 'session:start': {
-            const r = await h.onStart(m.tier);
-            sessionId.current = r.sessionId;
+            setQueued(false);
+            const p = h.onStart(m.tier, h.version ?? (gameId.startsWith('mock') ? 'mock' : null));
+            started.current = p.then((r) => r.sessionId, () => null); // failed start: held events are discarded
+            const r = await p;
             post({ v: 1, source: 'cognicare-host', type: 'session:started', sessionId: r.sessionId });
             break;
           }
-          case 'session:event':
-            break; // ponytail: events are not streamed; games send them again in session:end.result.events
+          case 'session:event': {
+            const ev = toStreamEvent(m.event);
+            if (!ev || !started.current) break; // legacy events: games send them again in session:end.result.events
+            const sid = await started.current;
+            if (!sid) break;
+            if (buffer.current && buffer.current.sessionId !== sid) await enqueueBuffer();
+            buffer.current ??= { sessionId: sid, events: [] };
+            buffer.current.events.push(ev);
+            if (buffer.current.events.length >= BATCH_SIZE) await enqueueBuffer();
+            else batchTimer.current ??= setTimeout(() => void enqueueBuffer().catch(() => undefined), BATCH_MS);
+            break;
+          }
           case 'session:end': {
-            if (!sessionId.current) throw new Error('no active session');
-            const session = await h.onEnd(sessionId.current, m.result);
-            sessionId.current = null;
-            post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
+            const sid = started.current ? await started.current : null;
+            if (!sid) throw new Error('no active session');
+            started.current = null;
+            await enqueueBuffer();
+            // Legacy games (One Back) put their events in result; the body goes to the API unchanged.
+            const seq = await enqueue({ patientId: h.patientId, sessionId: sid, kind: 'end', body: m.result });
+            const done = await flushOutbox(h.patientId);
+            if (done.has(seq)) {
+              const session = done.get(seq) as SessionDto | undefined; // undefined: 409, ended earlier
+              if (session) post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
+            } else {
+              post({ v: 1, source: 'cognicare-host', type: 'session:queued' });
+              setQueued(true);
+            }
             break;
           }
           case 'exit':
@@ -98,7 +159,7 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [state, gameId, post, router]);
+  }, [state, gameId, post, router, enqueueBuffer]);
 
   if (state === 'checking') return <div className="muted" role="status">กำลังโหลดเกม...</div>;
   if (state === 'missing') {
@@ -106,13 +167,21 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
     return <>{fallback ?? <ComingSoon name={name} onBack={onExit} />}</>;
   }
   return (
-    <iframe
-      ref={frame}
-      src={version ? `${src}?v=${version}` : src}
-      title={`เกม ${gameId}`}
-      style={{ width: '100%', height: '75vh', border: 0 }}
-      sandbox="allow-scripts allow-same-origin"
-      allow="fullscreen; autoplay"
-    />
+    <>
+      {queued && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', marginBottom: 12 }}>
+          <p role="status" style={{ fontSize: 18, margin: 0 }}>บันทึกผลไว้ในเครื่องแล้ว จะส่งให้อัตโนมัติเมื่อมีอินเทอร์เน็ต</p>
+          <button type="button" className="btn btn-navy" style={{ minHeight: 48, fontSize: 18 }} onClick={onExit}>กลับหน้าหลัก</button>
+        </div>
+      )}
+      <iframe
+        ref={frame}
+        src={version ? `${src}?v=${version}` : src}
+        title={`เกม ${gameId}`}
+        style={{ width: '100%', height: '75vh', border: 0 }}
+        sandbox="allow-scripts allow-same-origin"
+        allow="fullscreen; autoplay"
+      />
+    </>
   );
 }
