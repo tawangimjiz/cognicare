@@ -195,6 +195,10 @@ Migrations do not load spot difficulty data: run the spots import once after the
 | `JWT_SECRET` | yes | | 32+ random chars |
 | `HN_ENC_KEY` | yes | | base64 of 32 bytes; encrypts patient HNs (AES-256-GCM). The API refuses to start without it |
 | `HN_LOOKUP_KEY` | yes | | base64 of 32 bytes; HMAC key for HN lookup hashes. The API refuses to start without it |
+| `RESEARCH_PSEUDONYM_KEY` | yes | | base64 of 32 bytes; HMAC key for research-export pseudonyms. The API refuses to start without it. Keep it stable (see below) |
+| `BASELINE_SESSIONS` | no | 3 | first N scored sessions per metric form the patient's own baseline |
+| `ALERT_Z` | no | 1.5 | SD below/above baseline that counts as an alert session |
+| `ALERT_CONSECUTIVE` | no | 2 | consecutive such sessions needed for an alert |
 | `PIN_MAX_ATTEMPTS` | no | 5 | wrong PINs per HN before lockout |
 | `PIN_LOCK_MINUTES` | no | 15 | lockout length |
 | `PATIENT_LOGIN_THROTTLE_LIMIT` | no | 10 | `/auth/patient/*` requests per minute per IP |
@@ -204,7 +208,7 @@ Migrations do not load spot difficulty data: run the spots import once after the
 
 ```bash
 export POSTGRES_PASSWORD=... JWT_SECRET=$(openssl rand -hex 24)
-export HN_ENC_KEY=$(openssl rand -base64 32) HN_LOOKUP_KEY=$(openssl rand -base64 32)
+export HN_ENC_KEY=$(openssl rand -base64 32) HN_LOOKUP_KEY=$(openssl rand -base64 32) RESEARCH_PSEUDONYM_KEY=$(openssl rand -base64 32)
 docker compose -f docker-compose.prod.yml up -d --build --wait
 curl localhost:4000/api/health
 ```
@@ -221,6 +225,22 @@ git-ignored `apps/api/.env`.
 **Back both keys up.** If `HN_ENC_KEY` is lost, stored HNs can no longer be read (HN last 4 in the doctor UI), but login by HN
 still works as long as `HN_LOOKUP_KEY` exists. If `HN_LOOKUP_KEY` is lost, login by HN is impossible until each patient's HN is
 set again (`PUT /patients/:id/hn`, which writes a new hash). Changing a key does not re-encrypt or re-hash existing rows.
+
+`BASELINE_SESSIONS`, `ALERT_Z` and `ALERT_CONSECUTIVE` are read by the API (defaults above; see `docs/METRICS.md`). `docker-compose.prod.yml` does not pass them through yet, so in Docker the defaults apply unless you add them under the `api` service's `environment`.
+
+### Research export key and permission (Phase 4)
+
+`RESEARCH_PSEUDONYM_KEY` (generate with `openssl rand -base64 32`, keep in a secret store, never in git) keys the HMAC that turns a patient id into the pseudonym in the research CSV. **Keep it stable and back it up:** if it changes or is lost, every pseudonym changes and exports from different times can no longer be linked. It is required in every environment (local `apps/api/.env`, tests, CI generates a throwaway one).
+
+Only doctors flagged with the research permission can export (`/doctor/research`, `GET /api/research/export.csv`), and only patients with an active `research` consent are included. Grant or revoke the flag with the CLI (the change is not written to `audit_logs`; exports are):
+
+```bash
+npm run user:research -w apps/api -- --email dr@clinic.example --grant
+npm run user:research -w apps/api -- --email dr@clinic.example --revoke
+# in the prod container: $C npm run -s user:research -- --email dr@clinic.example --grant
+```
+
+The export is pseudonymised, not anonymous: read the data-use note in `docs/METRICS.md` before sharing files.
 
 The prod stack starts with no accounts (doctors cannot self-register). Domains, games, levels and metric definitions
 are created by the migrations, so sessions work without the seed. For a demo/staging stack only, load the demo data with

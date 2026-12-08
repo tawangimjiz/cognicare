@@ -1,8 +1,8 @@
-# ERD (หลังเฟส 2: บันทึกเหตุการณ์ระหว่างเล่น ตัวชี้วัดดิบ และด้านสมอง 6 ด้านตาม DSM-5)
+# ERD (หลังเฟส 4: แนวโน้มเทียบค่าฐาน แบบประเมินทางคลินิก และส่งออกข้อมูลวิจัย)
 
-ที่มา: `apps/api/prisma/schema.prisma` · migration เฟส 1: `apps/api/prisma/migrations/20261205090000_phase1_patient_login_pdpa` · migration เฟส 2: `20261208090000_dsm5_domains` (เปลี่ยน key/ชื่อด้าน) และ `20261208100000_phase2_event_log` (คอลัมน์ใหม่ + ตัวชี้วัด)
+ที่มา: `apps/api/prisma/schema.prisma` · migration เฟส 1: `apps/api/prisma/migrations/20261205090000_phase1_patient_login_pdpa` · migration เฟส 2: `20261208090000_dsm5_domains` (เปลี่ยน key/ชื่อด้าน) และ `20261208100000_phase2_event_log` (คอลัมน์ใหม่ + ตัวชี้วัด) · migration เฟส 4: `20261209120000_phase4_dsm5_game_map` (จัดเกมเข้าด้านใหม่ ข้อมูลอย่างเดียว), `20261209130000_phase4_metric_direction` (`higher_is_better`), `20261209140000_phase4_clinical_assessments`, `20261209150000_phase4_research` (consent `research` + `can_export_research`)
 
-มี 13 ตาราง (เฟส 2 ไม่เพิ่มตาราง แก้เฉพาะคอลัมน์/unique ของ `game_sessions`, `session_events`, `metric_definitions`, `session_scores`; รายการที่เพิ่มในเฟส 2 ระบุว่า "เฟส 2"). PK = primary key, FK = foreign key, UK = unique.
+มี 14 ตาราง (เฟส 2 ไม่เพิ่มตาราง แก้เฉพาะคอลัมน์/unique ของ `game_sessions`, `session_events`, `metric_definitions`, `session_scores`; เฟส 4 เพิ่ม `clinical_assessments` 1 ตาราง และคอลัมน์ `metric_definitions.higher_is_better`, `users.can_export_research`; รายการที่เพิ่มในเฟส 2/4 ระบุว่า "เฟส 2"/"เฟส 4"). PK = primary key, FK = foreign key, UK = unique.
 
 ```mermaid
 erDiagram
@@ -13,6 +13,8 @@ erDiagram
     patient_profiles ||--o{ game_sessions : "patient_id"
     patient_profiles ||--o{ cognitive_trend_snapshots : "patient_id"
     patient_profiles ||--o{ consents : "patient_id (cascade)"
+    patient_profiles ||--o{ clinical_assessments : "patient_id (cascade)"
+    users ||--o{ clinical_assessments : "assessor_id (RESTRICT)"
     users ||--o{ consents : "consented_by (RESTRICT)"
     users |o--o{ consents : "revoked_by (SET NULL)"
     cognitive_domains ||--o{ games : "primary_domain_id"
@@ -36,6 +38,7 @@ erDiagram
         text email UK "nullable: ผู้ป่วยไม่มีอีเมล"
         text password_hash "nullable: ผู้ป่วยไม่มีรหัสผ่าน"
         text language_pref "default th"
+        boolean can_export_research "เฟส 4: default false ตั้งด้วย CLI user:research เท่านั้น"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -131,6 +134,7 @@ erDiagram
         text unit "เฟส 2: ratio|ms|count|z|ms_per_find หรือ NULL"
         float max_raw_score "เฟส 2: NULL ได้ (indicator ไม่มีค่าเต็ม)"
         text description
+        boolean higher_is_better "เฟส 4: default true; false = ค่ายิ่งต่ำยิ่งดี (ใช้กลับเครื่องหมาย z)"
     }
     session_scores {
         uuid score_id PK
@@ -159,12 +163,23 @@ erDiagram
     consents {
         uuid consent_id PK "ใหม่"
         uuid patient_id FK "patient_profiles.patient_id (cascade)"
-        enum consent_type "gameplay_data"
-        text version "เช่น gameplay-v1"
+        enum consent_type "gameplay_data|research (เฟส 4)"
+        text version "เช่น gameplay-v1, research-v1"
         timestamptz consented_at
         uuid consented_by FK "users.user_id (RESTRICT) ผู้ให้/ผู้บันทึกแทน"
         timestamptz revoked_at "null = ยังมีผล"
         uuid revoked_by FK "users.user_id (SET NULL)"
+    }
+    clinical_assessments {
+        uuid assessment_id PK "เฟส 4"
+        uuid patient_id FK "patient_profiles.patient_id (cascade) INDEX (patient_id, assessed_at)"
+        text tool "MoCA-Thai|TMSE|MMSE-Thai|other (ตรวจที่ API ไม่มี CHECK ในฐานข้อมูล)"
+        real score "ไม่ติดลบ และไม่เกิน max_score (ตรวจที่ API)"
+        real max_score "MoCA/TMSE/MMSE = 30, other ต้องระบุเอง"
+        date assessed_at "ห้ามเป็นวันในอนาคต (ตรวจที่ API)"
+        uuid assessor_id FK "users.user_id (RESTRICT) แพทย์ผู้บันทึก"
+        text note "nullable ไม่เกิน 500 ตัวอักษร"
+        timestamptz created_at
     }
     audit_logs {
         bigint audit_id PK "ใหม่ bigserial"
@@ -201,3 +216,18 @@ erDiagram
 - **`level_spots`** เก็บค่าวิเคราะห์ความยากของแต่ละจุดต่างต่อระดับ (`game_levels` tier 1..3 ของ spot ตรงกับ `level_1..3` ในงานวิเคราะห์ภาพ) แถว v1 และ v2 อยู่คู่กันได้เพราะ unique รวม `formula_version`; `delta_e` และ `mutual_info` เป็น NULL ใน v1
 - นำเข้าด้วย `npm run spots:import -w apps/api -- prisma/data/level_spots.json` และอัปเดต `game_levels.entropy_score` (entropy รวม/8) กับ `avg_difficulty_score` (ค่าเฉลี่ย D v2) ของ tier 1..3 ด้วย
 - **ไม่มีตาราง `session_spot_results`** ผลต่อจุดคำนวณจาก `session_events` ดู `docs/METRICS.md` และ `docs/GAME_BRIDGE.md`
+
+## หมายเหตุเฟส 4
+
+- **จัดเกมเข้าด้านตาม DSM-5** (ผู้ใช้เลือกให้ย้ายคะแนนเดิมตามด้านใหม่โดยไม่ทำข้อมูลหาย): ตารางสรุปและเหตุผลอยู่ใน `docs/METRICS.md` หัวข้อ "การจัดเกมเข้าด้านตาม DSM-5" ผลต่อฐานข้อมูลคือ
+  - `games.primary_domain_id`: spot -> 1 (`complex_attention`), oneback -> 2 (`executive_function`)
+  - `metric_definitions` ของ spot (`domain_score`) ย้ายจาก `learning_memory` (id 5) ไป `perceptual_motor` (id 3) และ `session_scores.domain_id` ของ spot ตามไปด้วย (`metric_id` ไม่เปลี่ยน)
+  - คะแนนด้านของ One Back ที่เดิมอยู่ `complex_attention` (id 1) ย้ายไป definition `(oneback, domain_score, 2)` เฉพาะ session ที่ยังไม่มีคะแนน id 2; **25 session ใน seed ที่มีทั้งสองแถวคงไว้ทั้งสองแถว** (definition `(oneback, domain_score, 1)` ยังใช้ได้) และย้ายจริง 15 แถว
+  - migration เป็นคำสั่งเดียว (DO block): นับแถว `session_scores`/`metric_definitions` ก่อนและหลัง ถ้าจำนวนเปลี่ยน หรือ `session_scores.domain_id` ไม่ตรงกับ definition จะ raise exception และ rollback ทั้งหมด; ถ้าชน unique `(game_id, key, domain_id)` ก็ fail เช่นกัน (ไม่ทิ้งข้อมูล). จำนวน `session_scores` เท่าเดิม (896 แถวในฐานข้อมูล dev)
+  - `cognitive_trend_snapshots` ไม่ถูกแตะ (เป็นแคชที่คำนวณใหม่เมื่อเรียก) แถวเก่าของ domain เดิมของ spot/oneback จึงค้างได้ แต่สถานะและแจ้งเตือนไม่อ่านจากตารางนี้แล้ว (ใช้ค่าฐาน ดู `docs/METRICS.md`)
+- **`metric_definitions.higher_is_better`** (boolean, default `true`): `false` สำหรับ `vigilance_decrement`, `inter_find_interval_slope`, `idle_count`, `idle_total_ms`, `late_miss_ratio`, `oneback_mean_rt_ms`, `oneback_false_alarm_rate` ที่เหลือ (คะแนนด้านทั้งหมด, `oneback_accuracy`, `oneback_hit_rate`, `oneback_d_prime`) เป็น `true` ใช้กลับเครื่องหมายของ z เพื่อให้ค่าลบแปลว่าแย่กว่าค่าฐานของตัวเองเสมอ
+- **`clinical_assessments`**: ผลแบบประเมินที่แพทย์กรอกเอง (เช่น MoCA-Thai) ใช้แสดงซ้อนกับคะแนนเกมและอ้างอิงในรายงาน ไม่ถูกใช้ตัดสินสถานะหรือแจ้งเตือน; ผูกผู้ป่วยแบบ cascade (ลบผู้ป่วยแล้วหาย) แต่ผูกผู้บันทึกแบบ RESTRICT (ลบแพทย์ที่เคยบันทึกไม่ได้). ค่าที่ API ตรวจ: tool ต้องเป็น 1 ใน 4, คะแนนต้องไม่เกินคะแนนเต็ม, คะแนนเต็มของ MoCA/TMSE/MMSE ล็อกที่ 30 (ส่งค่าอื่น = 400), `other` ต้องระบุคะแนนเต็ม. `patient_profiles.baseline_moca_score` ยังอยู่ในตารางแต่ไม่ถูกใช้เป็นป้ายหรือสถานะใด ๆ แล้ว
+- **consent `research`** (ฉบับ `research-v1`): `ALTER TYPE "ConsentType" ADD VALUE 'research'` เป็นความยินยอมแยกจาก `gameplay_data` และไม่บังคับ (ไม่กระทบการเล่นเกม) ใช้กติกาแถวเดิม: ให้ใหม่ = เพิ่มแถว, ถอน = ตั้ง `revoked_at`; ผู้ป่วยเป็นผู้ให้/ถอนเอง (`POST /consents/me` และ `DELETE /consents/me/research`) แพทย์บันทึกแทนได้เฉพาะ `gameplay_data` (ใบกระดาษ) ไม่รวมงานวิจัย consent ที่ไม่ใช่ฉบับ `research-v1` ไม่ถูกนับในการส่งออก
+- **`users.can_export_research`** (boolean, default `false`): สิทธิ์ส่งออกข้อมูลวิจัย ตั้ง/ถอนด้วย CLI เท่านั้น (ไม่มี API/หน้าจอ) ดู README การเปลี่ยนค่าด้วย CLI ไม่ถูกบันทึกลง `audit_logs`; มีผลเฉพาะ role doctor
+- **ส่งออกวิจัยไม่มีตารางของตัวเอง:** อ่านจาก `game_sessions`/`session_scores`/`clinical_assessments` ของผู้ป่วยที่มี consent `research` ที่ยังมีผล แล้วแทน ID ด้วยรหัสแฝง (HMAC ด้วย `RESEARCH_PSEUDONYM_KEY` ไม่เก็บในฐานข้อมูล) รายละเอียดคอลัมน์และข้อจำกัดดู `docs/METRICS.md` หัวข้อ "ส่งออกข้อมูลวิจัย"; การส่งออกบันทึก audit `research.export`
+- **action ใหม่ใน `audit_logs`:** `patient.assessment.create|view|delete`, `consent.research.granted|revoked`, `research.export` (metadata `{dataset, patients, rows}` ไม่มีรหัสแฝงรายคน)
