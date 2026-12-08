@@ -26,7 +26,7 @@ function bangkokMonth(now = new Date()) {
 }
 
 export default function Rewards() {
-  const [month] = useState(bangkokMonth);
+  const month = bangkokMonth(); // every render, so a tablet left open past midnight moves to the new day/month
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [lb, setLb] = useState<LeaderboardResponse | null>(null);
   const [cal, setCal] = useState<CalendarResponse | null>(null);
@@ -48,7 +48,7 @@ export default function Rewards() {
       </div>
     );
   }
-  if (!progress || !cal) return <div className="cc-card cc-home-msg" role="status">กำลังโหลด...</div>;
+  if (!progress || !cal || cal.month !== month.key) return <div className="cc-card cc-home-msg" role="status">กำลังโหลด...</div>;
 
   const badges = badgesFor(progress);
   const earned = badges.filter((b) => !b.locked).length;

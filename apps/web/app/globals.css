@@ -401,7 +401,9 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
   min-height:100vh; background:var(--cc-bg); color:var(--cc-ink);
   font-family:var(--font-body),'Noto Sans Thai',sans-serif; font-size:18px; line-height:1.55;
 }
-.cc-patient{font-size:19px; line-height:1.6;}
+/* large-text setting (lib/auth.tsx sets --font-scale): zoom the whole patient root, since .cc-* sizes are fixed px.
+   zoom also scales vh, so viewport-height rules inside divide by the scale to stay one screen tall. */
+.cc-patient{font-size:19px; line-height:1.6; zoom:var(--font-scale,1); min-height:calc(100vh / var(--font-scale,1));}
 .cc h1,.cc h2,.cc h3{font-family:var(--font-display),serif;}
 .cc a:not(.cc-btn){color:var(--cc-ink);}
 .cc a:not(.cc-btn):hover{color:var(--cc-red);}
@@ -620,7 +622,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-set-consent > .cc-btn{align-self:flex-start; padding:0 28px;}
 
 /* ---- login page (scoped under .cc-login) ---- */
-.cc-login{min-height:100vh; display:flex; flex-direction:column;}
+.cc-login{min-height:calc(100vh / var(--font-scale,1)); display:flex; flex-direction:column;}
 .cc-login-main{flex:1; display:flex; justify-content:center; padding:8px 24px 64px;}
 .cc-login .cc-sheet{align-self:flex-start;}
 .cc-login-brand{display:inline-flex; align-items:center; gap:10px; text-decoration:none; min-height:48px; font-family:var(--font-display),serif; font-weight:700; font-size:22px; padding:20px 24px;}
