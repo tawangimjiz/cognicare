@@ -92,7 +92,7 @@ erDiagram
         float rms_contrast
         float delta_e "NULL for v1"
         float mutual_info "NULL for v1; ค่า corrected (mutual_info_corrected) = MI หัก baseline สลับพิกเซล"
-        float difficulty_score "0..1, higher = harder"
+        float difficulty_score "v2: 0..1; v1: unbounded (H_local not /8) - compare only within one formula_version; higher = harder"
         text formula_version "v1|v2"
         timestamptz created_at
     }
