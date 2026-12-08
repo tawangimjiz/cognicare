@@ -1,5 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
 import { api, ApiError } from '../lib/api';
@@ -9,11 +10,11 @@ import { Icon } from './Icon';
 
 interface Nav { icon: string; label: string; href: string; match: (p: string) => boolean }
 
-const PATIENT_NAV: Nav[] = [
-  { icon: 'home', label: 'หน้าหลัก', href: '/patient', match: (p) => p === '/patient' },
-  { icon: 'gamepad', label: 'เล่นเกม', href: '/patient/games', match: (p) => p.startsWith('/patient/games') },
-  { icon: 'trophy', label: 'รางวัล', href: '/patient/rewards', match: (p) => p.startsWith('/patient/rewards') },
-  { icon: 'settings', label: 'ตั้งค่า', href: '/patient/settings', match: (p) => p.startsWith('/patient/settings') },
+const PATIENT_NAV: Omit<Nav, 'icon'>[] = [
+  { label: 'หน้าหลัก', href: '/patient', match: (p) => p === '/patient' },
+  { label: 'เล่นเกม', href: '/patient/games', match: (p) => p.startsWith('/patient/games') },
+  { label: 'ปฏิทินและรางวัล', href: '/patient/rewards', match: (p) => p.startsWith('/patient/rewards') },
+  { label: 'ตั้งค่า', href: '/patient/settings', match: (p) => p.startsWith('/patient/settings') },
 ];
 const DOCTOR_NAV: Nav[] = [
   { icon: 'home', label: 'ภาพรวม', href: '/doctor', match: (p) => p === '/doctor' },
@@ -34,7 +35,7 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
   const router = useRouter();
   const pathname = usePathname();
   const isDoctor = group === 'doctor';
-  const [alertCount, setAlertCount] = useState(isDoctor ? 0 : 1);
+  const [alertCount, setAlertCount] = useState(0);
   const leaving = useRef(false); // logout goes to the landing page, not /login
 
   const allowed = !!user && (isDoctor ? user.role !== 'patient' : user.role === 'patient');
@@ -109,7 +110,34 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
     );
   }
 
-  const nav = isDoctor ? DOCTOR_NAV : PATIENT_NAV;
+  if (!isDoctor) {
+    return (
+      <ConsentGate.Provider value={{ refresh: refreshConsent }}>
+        <div className="cc cc-patient">
+          <header className="cc-shell">
+            <div className="cc-shell-inner">
+              <Link href="/patient" className="cc-shell-brand">
+                <span className="cc-shell-mark" aria-hidden="true">ค</span>
+                <span className="cc-shell-name">CogniCare</span>
+              </Link>
+              <nav className="cc-nav" aria-label="เมนูหลัก">
+                {PATIENT_NAV.map((n) => (
+                  <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{n.label}</Link>
+                ))}
+              </nav>
+              <div className="cc-shell-user">
+                <span className="cc-shell-username">{user.fullName}</span>
+                <button className="cc-shell-logout" onClick={doLogout}>ออกจากระบบ</button>
+              </div>
+            </div>
+          </header>
+          <main className="cc-page">{children}</main>
+        </div>
+      </ConsentGate.Provider>
+    );
+  }
+
+  const nav = DOCTOR_NAV;
   const go = (href: string) => router.push(href);
   const initial = user.fullName.replace(/^(คุณ|นพ\.|พญ\.)\s*/, '').charAt(0) || (isDoctor ? 'พ' : 'ส');
 
