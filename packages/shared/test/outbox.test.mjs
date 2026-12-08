@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextSendable, classifyResult, backoffMs, isExpired, OUTBOX_MAX_AGE_MS } from '../dist/index.js';
+import { nextSendable, nextWakeAt, classifyResult, backoffMs, isExpired, OUTBOX_MAX_AGE_MS } from '../dist/index.js';
 
 const it = (seq, o = {}) => ({ seq, patientId: 'A', sessionId: 's1', kind: 'events', body: {}, createdAt: 0, attempts: 0, nextAt: 0, ...o });
 
@@ -22,4 +22,13 @@ test('backoff and expiry', () => {
   assert.equal(backoffMs(0), 1000); assert.equal(backoffMs(10), 60000);
   assert.equal(isExpired(it(1), OUTBOX_MAX_AGE_MS), false);
   assert.equal(isExpired(it(1), OUTBOX_MAX_AGE_MS + 1), true);
+});
+
+test('nextWakeAt uses session heads only', () => {
+  // head in backoff + later past-due item of the same session -> head's nextAt (no 0 ms spin)
+  assert.equal(nextWakeAt([it(1, { nextAt: 5000 }), it(2, { nextAt: 0 })], 'A', 10), 5000);
+  assert.equal(nextWakeAt([it(1, { sessionId: 's1', nextAt: 5000 }), it(2, { sessionId: 's2', nextAt: 3000 })], 'A', 10), 3000);
+  assert.equal(nextWakeAt([it(1, { patientId: 'B', nextAt: 20 }), it(2, { nextAt: 5000 })], 'A', 10), 5000);
+  assert.equal(nextWakeAt([it(1, { createdAt: 0, nextAt: 99 })], 'A', OUTBOX_MAX_AGE_MS + 1), null);
+  assert.equal(nextWakeAt([], 'A', 10), null);
 });

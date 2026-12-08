@@ -19,15 +19,26 @@ export function isExpired(item: OutboxItem, now: number): boolean {
   return now - item.createdAt > OUTBOX_MAX_AGE_MS;
 }
 
-/** Lowest-seq item of each session is a candidate (events precede end); returns lowest-seq candidate that is due. */
-export function nextSendable(items: OutboxItem[], patientId: string, now: number): OutboxItem | null {
+/** Lowest-seq non-expired item of each of this patient's sessions (events precede end). */
+function sessionHeads(items: OutboxItem[], patientId: string, now: number): OutboxItem[] {
   const heads = new Map<string, OutboxItem>();
   for (const i of items) {
     if (i.patientId !== patientId || isExpired(i, now)) continue;
     const h = heads.get(i.sessionId);
     if (!h || i.seq < h.seq) heads.set(i.sessionId, i);
   }
+  return [...heads.values()];
+}
+
+/** Lowest-seq item of each session is a candidate (events precede end); returns lowest-seq candidate that is due. */
+export function nextSendable(items: OutboxItem[], patientId: string, now: number): OutboxItem | null {
   let best: OutboxItem | null = null;
-  for (const h of heads.values()) if (h.nextAt <= now && (!best || h.seq < best.seq)) best = h;
+  for (const h of sessionHeads(items, patientId, now)) if (h.nextAt <= now && (!best || h.seq < best.seq)) best = h;
   return best;
+}
+
+/** When the next retry is due: earliest nextAt among session heads (later items wait for their head), or null if nothing is queued. */
+export function nextWakeAt(items: OutboxItem[], patientId: string, now: number): number | null {
+  const heads = sessionHeads(items, patientId, now);
+  return heads.length ? Math.min(...heads.map((h) => h.nextAt)) : null;
 }

@@ -8,7 +8,7 @@ import type {
   Tier, AccessibilitySettings, GameSlug, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
 } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
-import { ApiError } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { enqueue, flushOutbox } from '../lib/outbox';
 
 export interface GameEmbedProps {
@@ -26,11 +26,21 @@ export const bridgeId = (id: GameEmbedProps['gameId']): GameSlug => (id === 'moc
 const BATCH_MS = 2000;
 const BATCH_SIZE = 50;
 
+// crypto.randomUUID exists only in secure contexts (https/localhost); a tablet on http://<lan-ip> needs the fallback.
+function uuid(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 /** Streamed (new-format) events only; picks the API's fields because it rejects unknown ones (e.g. `at`). */
 function toStreamEvent(e: SessionEventInput): StreamEventInput | null {
   if (e.tMs === undefined || !(STREAM_EVENT_TYPES as readonly string[]).includes(e.type)) return null;
   const { tMs, x, y, spotId, reactionTimeMs, data } = e;
-  return { clientEventId: crypto.randomUUID(), type: e.type as StreamEventType, tMs, x, y, spotId, reactionTimeMs, data };
+  return { clientEventId: uuid(), type: e.type as StreamEventType, tMs, x, y, spotId, reactionTimeMs, data };
 }
 
 export default function GameEmbed({ gameId, settings, patientId, onStart, onExit, fallback }: GameEmbedProps) {
@@ -77,7 +87,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     frame.current?.contentWindow?.postMessage(msg, window.location.origin);
   }, []);
 
-  // Moves buffered events into the outbox as one `events` item.
+  // Moves buffered events into the outbox as one `events` item. Never throws: without IndexedDB the events are dropped.
   const enqueueBuffer = useCallback(async () => {
     clearTimeout(batchTimer.current);
     batchTimer.current = undefined;
@@ -85,18 +95,23 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     buffer.current = null;
     if (!b?.events.length) return;
     const pid = latest.current.patientId;
-    await enqueue({ patientId: pid, sessionId: b.sessionId, kind: 'events', body: { events: b.events } });
+    try {
+      await enqueue({ patientId: pid, sessionId: b.sessionId, kind: 'events', body: { events: b.events } });
+    } catch (err) {
+      console.warn('outbox unavailable; dropped streamed events', err);
+      return;
+    }
     void flushOutbox(pid).catch(() => undefined);
   }, []);
 
   useEffect(() => {
-    const onOnline = () => void flushOutbox(patientId).catch(() => undefined);
+    const onOnline = () => void flushOutbox(patientId, { force: true }).catch(() => undefined);
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, [patientId]);
 
   // Leaving the page (exit button, navigation) must not lose buffered events.
-  useEffect(() => () => void enqueueBuffer().catch(() => undefined), [enqueueBuffer]);
+  useEffect(() => () => void enqueueBuffer(), [enqueueBuffer]);
 
   useEffect(() => {
     if (state !== 'ready') return;
@@ -128,7 +143,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             buffer.current ??= { sessionId: sid, events: [] };
             buffer.current.events.push(ev);
             if (buffer.current.events.length >= BATCH_SIZE) await enqueueBuffer();
-            else batchTimer.current ??= setTimeout(() => void enqueueBuffer().catch(() => undefined), BATCH_MS);
+            else batchTimer.current ??= setTimeout(() => void enqueueBuffer(), BATCH_MS);
             break;
           }
           case 'session:end': {
@@ -137,7 +152,16 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             started.current = null;
             await enqueueBuffer();
             // Legacy games (One Back) put their events in result; the body goes to the API unchanged.
-            const seq = await enqueue({ patientId: h.patientId, sessionId: sid, kind: 'end', body: m.result });
+            let seq: number;
+            try {
+              seq = await enqueue({ patientId: h.patientId, sessionId: sid, kind: 'end', body: m.result });
+            } catch (err) {
+              // No IndexedDB (private mode, storage full): end directly as before the outbox; API errors go to the catch below.
+              console.warn('outbox unavailable; ending session directly', err);
+              const session = await api.endSession(sid, m.result);
+              post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
+              break;
+            }
             const done = await flushOutbox(h.patientId);
             if (done.has(seq)) {
               const session = done.get(seq) as SessionDto | undefined; // undefined: 409, ended earlier
