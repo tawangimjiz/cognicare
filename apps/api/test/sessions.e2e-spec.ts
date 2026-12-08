@@ -40,6 +40,7 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       events: [{ type: 'click', at: new Date().toISOString(), reactionTimeMs: 350 }],
     }).expect(200);
     expect(end.body).toMatchObject({ id: sid, gameId: 'spot', status: 'completed', score: 85 });
+    expect(end.body.scores.map((x: any) => x.domain).sort()).toEqual(['complex_attention', 'learning_memory']);
 
     const results = await http().get('/api/results/me?limit=5').set(auth('patient')).expect(200);
     expect(results.body.items[0].id).toBe(sid);

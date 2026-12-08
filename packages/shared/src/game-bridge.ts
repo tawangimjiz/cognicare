@@ -1,3 +1,4 @@
+import { ACCEPTED_DOMAIN_KEYS } from './domain';
 import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, SessionDto, SessionEventInput } from './api-types';
 
 export const BRIDGE_VERSION = 1;
@@ -25,7 +26,6 @@ const MAX_EVENTS = 500;
 export const MAX_METRICS_BYTES = 32 * 1024;
 export const MAX_METRICS_DEPTH = 4;
 const END_STATUSES = ['completed', 'timed_out', 'out_of_mistakes', 'abandoned'];
-const DOMAIN_KEYS = ['focus', 'speed', 'direction', 'language', 'memory', 'mood'];
 
 type Rec = Record<string, unknown>;
 const isRec = (x: unknown): x is Rec => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -60,7 +60,7 @@ function validEnd(r: unknown): boolean {
   if (!isRec(r) || !END_STATUSES.includes(r.status as string) || !isNum(r.totalDurationMs)) return false;
   if (!Array.isArray(r.scores) || r.scores.length < 1 || r.scores.length > 6) return false;
   const scoresOk = r.scores.every(
-    (s) => isRec(s) && DOMAIN_KEYS.includes(s.domain as string) && isNum(s.rawScore) && optNum(s.errorRate) && optNum(s.meanReactionTimeMs),
+    (s) => isRec(s) && ACCEPTED_DOMAIN_KEYS.includes(s.domain as string) && isNum(s.rawScore) && optNum(s.errorRate) && optNum(s.meanReactionTimeMs),
   );
   if (!scoresOk) return false;
   if (r.metrics !== undefined && !isValidMetrics(r.metrics)) return false;

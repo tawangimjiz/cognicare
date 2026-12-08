@@ -1,4 +1,4 @@
-import type { DomainKey, GameSlug, PatientStatus } from './api-types';
+import type { DomainKey, LegacyDomainKey, GameSlug, PatientStatus } from './api-types';
 
 export interface DomainDef { key: DomainKey; th: string; color: string; icon: string }
 export interface GameDef { id: GameSlug; name: string; domainIdx: number; icon: string; ready: boolean; ai: boolean }
@@ -6,13 +6,29 @@ export interface StatusMeta { color: string; bg: string; icon: string; label: st
 
 /** Order matters: DB domain_id = index + 1. */
 export const DOMAINS: DomainDef[] = [
-  { key: 'focus', th: 'สมาธิ', color: '#1A56DB', icon: 'target' },
-  { key: 'speed', th: 'ความเร็วคิด', color: '#0E7490', icon: 'bolt' },
-  { key: 'direction', th: 'ทิศทาง', color: '#B45309', icon: 'compass' },
+  { key: 'complex_attention', th: 'สมาธิและความใส่ใจ', color: '#1A56DB', icon: 'target' },
+  { key: 'executive_function', th: 'การคิดวางแผนและความจำขณะทำงาน', color: '#0E7490', icon: 'bolt' },
+  { key: 'perceptual_motor', th: 'การรับรู้มิติและการเคลื่อนไหว', color: '#B45309', icon: 'compass' },
   { key: 'language', th: 'ภาษา', color: '#7C3AED', icon: 'message' },
-  { key: 'memory', th: 'ความจำ', color: '#0F766E', icon: 'brain' },
-  { key: 'mood', th: 'อารมณ์', color: '#BE185D', icon: 'smile' },
+  { key: 'learning_memory', th: 'การเรียนรู้และความจำ', color: '#0F766E', icon: 'brain' },
+  { key: 'social_cognition', th: 'การรับรู้ทางสังคม', color: '#BE185D', icon: 'smile' },
 ];
+
+export const LEGACY_DOMAIN_ALIASES: Record<LegacyDomainKey, DomainKey> = {
+  focus: 'complex_attention',
+  speed: 'executive_function',
+  direction: 'perceptual_motor',
+  memory: 'learning_memory',
+  mood: 'social_cognition',
+};
+
+export const ACCEPTED_DOMAIN_KEYS: readonly string[] = [...DOMAINS.map((d) => d.key), ...Object.keys(LEGACY_DOMAIN_ALIASES)];
+
+/** Resolve a current or legacy domain key to the current key; null if unknown. */
+export function resolveDomainKey(k: string): DomainKey | null {
+  if (DOMAINS.some((d) => d.key === k)) return k as DomainKey;
+  return Object.prototype.hasOwnProperty.call(LEGACY_DOMAIN_ALIASES, k) ? LEGACY_DOMAIN_ALIASES[k as LegacyDomainKey] : null;
+}
 
 export const GAMES: GameDef[] = [
   { id: 'spot', name: 'จับผิดภาพ', domainIdx: 4, icon: 'brain', ready: true, ai: true },

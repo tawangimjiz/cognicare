@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { DOMAINS, isValidMetrics, type GameSlug, type SessionDto, type StartSessionResponse } from '@cognicare/shared';
+import { DOMAINS, isValidMetrics, resolveDomainKey, type GameSlug, type SessionDto, type StartSessionResponse } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
@@ -9,7 +9,7 @@ import { computeTrend } from '../scoring/trend';
 import type { EndSessionDto, StartSessionDto } from './dto/session.dto';
 
 const domainKey = (id: number) => DOMAINS[id - 1].key;
-const domainId = (key: string) => DOMAINS.findIndex((d) => d.key === key) + 1;
+const domainId = (key: string) => DOMAINS.findIndex((d) => d.key === resolveDomainKey(key)) + 1;
 
 export const sessionInclude = { game: { select: { slug: true } }, scores: true } as const;
 

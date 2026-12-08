@@ -83,6 +83,15 @@ describe('SessionsService.end', () => {
     await expect(find({ patientId: 'other', status: 'in_progress' }).end(P, 's1', body() as any)).rejects.toBeInstanceOf(ForbiddenException);
     await expect(find({ patientId: P, status: 'completed' }).end(P, 's1', body() as any)).rejects.toBeInstanceOf(ConflictException);
   });
+  it('resolves a legacy domain key to its domain id', async () => {
+    const { svc, tx } = setup();
+    await svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 60 }] }) as any);
+    expect(tx.sessionScore.createMany.mock.calls[0][0].data[0]).toMatchObject({ domainId: 1 });
+  });
+  it('400 on legacy + new key for the same domain', async () => {
+    const { svc } = setup();
+    await expect(svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 1 }, { domain: 'complex_attention', rawScore: 2 }] }))).rejects.toBeInstanceOf(BadRequestException);
+  });
   it('400 on unknown/duplicate domain or missing metric', async () => {
     const { svc } = setup();
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'nope', rawScore: 1 }] }))).rejects.toBeInstanceOf(BadRequestException);

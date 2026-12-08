@@ -1,6 +1,7 @@
 import type { StreamEventType } from './game-bridge';
 export type Role = 'patient' | 'caregiver' | 'doctor';
-export type DomainKey = 'focus' | 'speed' | 'direction' | 'language' | 'memory' | 'mood';
+export type DomainKey = 'complex_attention' | 'executive_function' | 'perceptual_motor' | 'language' | 'learning_memory' | 'social_cognition';
+export type LegacyDomainKey = 'focus' | 'speed' | 'direction' | 'memory' | 'mood';
 export type GameSlug = 'spot' | 'oneback' | 'maze';
 export type SessionStatus = 'in_progress' | 'completed' | 'timed_out' | 'out_of_mistakes' | 'abandoned';
 export type TrendDirection = 'improving' | 'stable' | 'declining';
@@ -37,7 +38,7 @@ export interface GameDto { id: GameSlug; name: string; domain: DomainKey; ready:
 export type Tier = 1 | 2 | 3 | 4 | 5;
 export interface StartSessionBody { gameId: GameSlug; tier: Tier; clientVersion?: string }
 export interface StartSessionResponse { sessionId: string; startedAt: string }
-export interface ScoreInput { domain: DomainKey; rawScore: number; errorRate?: number /*0..1*/; meanReactionTimeMs?: number }
+export interface ScoreInput { domain: DomainKey | LegacyDomainKey; rawScore: number; errorRate?: number /*0..1*/; meanReactionTimeMs?: number }
 export interface SessionEventInput { type: string; at: string /*ISO*/; tMs?: number; x?: number; y?: number; spotId?: number; reactionTimeMs?: number; data?: Record<string, unknown> }
 export interface StreamEventInput { clientEventId: string; type: StreamEventType; tMs: number; x?: number; y?: number; spotId?: number; reactionTimeMs?: number; data?: Record<string, unknown> }
 export interface SessionEventsBody { events: StreamEventInput[] }

@@ -5,14 +5,14 @@ describe('GamesService', () => {
     const prisma: any = {
       game: {
         findMany: jest.fn().mockResolvedValue([
-          { slug: 'maze', name: 'M', isReady: false, primaryDomain: { key: 'direction' } },
-          { slug: 'spot', name: 'S', isReady: true, primaryDomain: { key: 'memory' } },
+          { slug: 'maze', name: 'M', isReady: false, primaryDomain: { key: 'perceptual_motor' } },
+          { slug: 'spot', name: 'S', isReady: true, primaryDomain: { key: 'learning_memory' } },
         ]),
       },
     };
     expect(await new GamesService(prisma).list()).toEqual([
-      { id: 'spot', name: 'S', domain: 'memory', ready: true },
-      { id: 'maze', name: 'M', domain: 'direction', ready: false },
+      { id: 'spot', name: 'S', domain: 'learning_memory', ready: true },
+      { id: 'maze', name: 'M', domain: 'perceptual_motor', ready: false },
     ]);
   });
 });

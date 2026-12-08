@@ -74,9 +74,9 @@ describe('PatientsService.alerts', () => {
     const { svc } = setup(profiles, progs, snaps, recent);
     const r = await svc.alerts(doctor, NOW);
     const byId = Object.fromEntries(r.alerts.map((a) => [a.id, a]));
-    expect(byId['a:declining']).toMatchObject({ kind: 'declining', critical: true, text: 'คะแนนความจำลดลง 15%' });
+    expect(byId['a:declining']).toMatchObject({ kind: 'declining', critical: true, text: 'คะแนนการเรียนรู้และความจำลดลง 15%' });
     expect(byId['b:improving']).toMatchObject({ kind: 'improving', critical: false, text: 'คะแนนดีขึ้น 15% สัปดาห์นี้' });
-    expect(byId['c:declining']).toMatchObject({ critical: false, text: 'คะแนนความเร็วคิดต่ำกว่าเกณฑ์' });
+    expect(byId['c:declining']).toMatchObject({ critical: false, text: 'คะแนนการคิดวางแผนและความจำขณะทำงานต่ำกว่าเกณฑ์' });
     expect(byId['c:inactive']).toMatchObject({ kind: 'inactive', text: 'ไม่ได้เล่นเกม 5 วัน' });
     expect(Object.keys(byId).some((k) => k.startsWith('d:'))).toBe(false);
     expect(r.alerts[0].id).toBe('a:declining');

@@ -1,9 +1,8 @@
 import { Type } from 'class-transformer';
+import { ACCEPTED_DOMAIN_KEYS } from '@cognicare/shared';
 import {
   ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, Min, ValidateNested,
 } from 'class-validator';
-
-const DOMAIN_KEYS = ['focus', 'speed', 'direction', 'language', 'memory', 'mood'];
 
 export class StartSessionDto {
   @IsString() gameId!: string;
@@ -11,7 +10,7 @@ export class StartSessionDto {
 }
 
 export class ScoreInputDto {
-  @IsIn(DOMAIN_KEYS) domain!: string;
+  @IsIn(ACCEPTED_DOMAIN_KEYS as string[]) domain!: string;
   @IsNumber() @Min(0) rawScore!: number;
   @IsOptional() @IsNumber() @Min(0) @Max(1) errorRate?: number;
   @IsOptional() @IsInt() @Min(0) meanReactionTimeMs?: number;

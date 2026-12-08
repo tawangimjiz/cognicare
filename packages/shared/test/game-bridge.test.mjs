@@ -69,3 +69,10 @@ test('session:event optional tMs/x/y/spotId validation', () => {
   assert.deepEqual(parseGameMessage(ok, 'spot'), ok);
   for (const bad of [{ tMs: -1 }, { spotId: 1.5 }, { x: 'a' }, { tMs: 1.5 }, { spotId: -1 }]) assert.equal(parseGameMessage(ev(bad), 'spot'), null);
 });
+
+test('session:end accepts legacy and new domain keys', () => {
+  for (const domain of ['focus', 'complex_attention']) {
+    const m = { ...base, type: 'session:end', result: { ...end, scores: [{ domain, rawScore: 50 }] } };
+    assert.deepEqual(parseGameMessage(m, 'spot'), m);
+  }
+});

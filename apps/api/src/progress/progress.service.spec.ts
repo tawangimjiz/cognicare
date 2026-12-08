@@ -43,11 +43,11 @@ describe('ProgressService.compute', () => {
     );
     const r = await svc.compute('p', NOW);
     const memory = r.domains[4];
-    expect(memory).toMatchObject({ domain: 'memory', baseline: 50, current: 80, changePct: 60, trend: 'improving' });
+    expect(memory).toMatchObject({ domain: 'learning_memory', baseline: 50, current: 80, changePct: 60, trend: 'improving' });
     expect(memory.series[29]).toBe(80);
     expect(memory.series[28]).toBe(80);
     expect(memory.series[0]).toBe(50); // carried from earlier history
-    expect(r.domains[0]).toMatchObject({ domain: 'focus', baseline: 40, current: 65, trend: 'stable' });
+    expect(r.domains[0]).toMatchObject({ domain: 'complex_attention', baseline: 40, current: 65, trend: 'stable' });
     expect(r.domains[1]).toMatchObject({ current: 0, baseline: 0, changePct: 0, trend: null });
     expect(r.status).toBe('improving');
     expect(r.totalSessions).toBe(5);
@@ -55,8 +55,8 @@ describe('ProgressService.compute', () => {
     expect(r.today).toMatchObject({ games: 2, minutes: 5 });
     expect(r.today.score).toBe(76.67);
     expect(r.today.scoreChangePct).toBe(10);
-    expect(r.best).toBe('memory');
-    expect(r.weakest).toBe('focus');
+    expect(r.best).toBe('learning_memory');
+    expect(r.weakest).toBe('complex_attention');
     expect(r.sparkline).toHaveLength(7);
     expect(r.sparkline[6]).toBe(74);
     expect(r.lastSessionAt).toBe(at(0).toISOString());
@@ -72,7 +72,7 @@ describe('ProgressService.compute', () => {
     const w = await setup([sess(0, [[1, 30]])], [{ domainId: 1, trendDirection: 'stable', flaggedForReview: true }]).svc.compute('p', NOW);
     expect(w.status).toBe('watch');
     expect(w.weakest).toBeNull();
-    expect(w.best).toBe('focus');
+    expect(w.best).toBe('complex_attention');
     const s = await setup([sess(0, [[1, 50]])], [{ domainId: 1, trendDirection: 'stable', flaggedForReview: false }]).svc.compute('p', NOW);
     expect(s.status).toBe('stable');
   });

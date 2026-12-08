@@ -108,15 +108,15 @@ async function main() {
       const start = ago === 0 ? new Date(now.getTime() - 40 * 60_000) : new Date(Y, M, D - ago, 10, 0);
       addSession(user.id, 'spot', start, Object.fromEntries(DOMAINS.map((d, di) => [d.key, vals[di]])));
     }
-    // a few oneback sessions (focus + speed)
+    // a few oneback sessions (complex_attention + executive_function)
     for (const ago of [1, 3, 6]) {
       addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), {
-        focus: clamp(daily[ago][0] + 3), speed: clamp(daily[ago][1] - 2),
+        complex_attention: clamp(daily[ago][0] + 3), executive_function: clamp(daily[ago][1] - 2),
       });
     }
     // patient4: second session today -> goal 2/4
     if (i === 3) {
-      addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { focus: 78, speed: 70 });
+      addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { complex_attention: 78, executive_function: 70 });
     }
 
     // weekly snapshots, w = 0 is the most recent window (today-6 .. today)

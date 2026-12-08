@@ -55,8 +55,8 @@ export default function SpotDemo() {
       status,
       totalDurationMs: Date.now() - s.startedAt,
       scores: [
-        { domain: 'memory', rawScore: s.found * 20, errorRate },
-        { domain: 'focus', rawScore: Math.round(100 * (1 - errorRate)) },
+        { domain: 'learning_memory', rawScore: s.found * 20, errorRate },
+        { domain: 'complex_attention', rawScore: Math.round(100 * (1 - errorRate)) },
       ],
     };
     if (!s.sessionId) return;
