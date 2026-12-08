@@ -16,6 +16,36 @@ export function Sparkline({ points, width = 56, height = 24, color = 'var(--c-pr
   );
 }
 
+/** Weekly 0-1 line chart. A null value is a gap (the line breaks), never a zero. */
+export function ThresholdLine({ points, color = 'var(--c-primary)' }: { points: { label: string; value: number | null }[]; color?: string }) {
+  const W = 600, H = 200, L = 34, R = 590, T = 10, B = 170;
+  const n = points.length;
+  const x = (i: number) => (n === 1 ? (L + R) / 2 : L + (i / (n - 1)) * (R - L));
+  const y = (v: number) => B - v * (B - T);
+  const runs: { i: number; v: number }[][] = [];
+  points.forEach((p, i) => {
+    if (p.value === null) { runs.push([]); return; }
+    if (!runs.length) runs.push([]);
+    runs[runs.length - 1].push({ i, v: p.value });
+  });
+  const step = Math.max(1, Math.ceil(n / 6));
+  return (
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="แนวโน้มระดับความยากที่หาเจอได้สม่ำเสมอรายสัปดาห์">
+      {[0, 0.25, 0.5, 0.75, 1].map((g) => (
+        <g key={g}>
+          <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke="#F0F4F5" />
+          <text x={L - 6} y={y(g) + 4} fontSize="11" textAnchor="end" fill="var(--c-muted)">{g}</text>
+        </g>
+      ))}
+      {runs.filter((r) => r.length > 1).map((r, k) => (
+        <polyline key={k} fill="none" stroke={color} strokeWidth="2.5" points={r.map((p) => `${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />
+      ))}
+      {runs.flat().map((p) => <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r="3.5" fill={color} />)}
+      {points.map((p, i) => i % step === 0 && <text key={i} x={x(i)} y="192" fontSize="11" textAnchor="middle" fill="var(--c-muted)">{p.label}</text>)}
+    </svg>
+  );
+}
+
 function polar(index: number, total: number, radius: number, cx: number, cy: number) {
   const angle = -Math.PI / 2 + index * ((2 * Math.PI) / total);
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };

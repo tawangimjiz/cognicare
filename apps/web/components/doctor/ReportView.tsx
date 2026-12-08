@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { DOMAINS, GAMES, type ReportResponse } from '@cognicare/shared';
+import { DOMAINS, GAMES, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { Icon } from '../Icon';
-import { Sparkline } from '../charts';
+import { Sparkline, ThresholdLine } from '../charts';
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
@@ -15,10 +15,14 @@ export function ReportView({ patientId }: { patientId: string }) {
   const [err, setErr] = useState('');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [page, setPage] = useState(0);
+  const [dt, setDt] = useState<DifficultyThresholdResponse | null>(null);
+  const [dtErr, setDtErr] = useState('');
 
   useEffect(() => {
     setR(null); setErr(''); setPage(0);
     api.report(patientId).then(setR).catch((e) => setErr(e.message));
+    setDt(null); setDtErr('');
+    api.difficultyThreshold(patientId).then(setDt).catch((e) => setDtErr(e.message));
   }, [patientId]);
 
   if (err) return <div className="muted">{err}</div>;
@@ -76,6 +80,14 @@ export function ReportView({ patientId }: { patientId: string }) {
             </button>
           ))}
         </div>
+      </div>
+      <div className="card">
+        <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> ระดับความยากที่หาเจอได้สม่ำเสมอ</div>
+        <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด — ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย</div>
+        {dtErr ? <div className="muted">{dtErr}</div>
+          : !dt ? <div className="muted">กำลังโหลด...</div>
+          : dt.points.every((p) => p.threshold === null) ? <div className="muted">ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ</div>
+          : <ThresholdLine color="var(--c-primary)" points={dt.points.map((p) => { const [, m, d] = p.weekStart.split('-').map(Number); return { label: `${d} ${MONTHS[m - 1]}`, value: p.threshold }; })} />}
       </div>
       <div className="card" style={{ overflowX: 'auto' }}>
         <table className="data-table" style={{ minWidth: 560 }}>
