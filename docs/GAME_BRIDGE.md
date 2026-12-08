@@ -74,3 +74,7 @@ The Spot game (Unity) is verified end to end: on 2026-12-08 a real Spot play pro
 
 ## Testing without Unity
 `/patient/games/mock` loads `public/games/mock/index.html` (speaks as `spot`, tier 1; sends all 8 stream event types). `/patient/games/mock-oneback` loads the same page with `?mode=oneback` (speaks as `oneback`, tier 4, trial events and a realistic `metrics` payload) with Start / Send event / End / Exit buttons and a log of host messages.
+
+## Spot results are derived from events (phase 3)
+
+There is no `SESSION_SPOT_RESULTS` table. Per-spot results (`found`, `hint_used`, `found_at_ms`) are derived from the streamed `tap_hit` / `hint_used` events, keyed by `spotId` (= `level_spots.spot_index`), with `found_at_ms` in active time (pauses removed). Decision: Phase 2 events already carry `spotId`, `tMs` and pause spans, so a second table would duplicate them and could drift; the volume is tiny (5 spots per session); a Phase 4 export can emit the same columns as a CSV view. Cost: each `difficulty_threshold` query reads events, which is fine at this scale. Definitions: `docs/METRICS.md`.

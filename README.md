@@ -55,6 +55,16 @@ npm run db:seed        # optional, demo data only: run after deploy (the seed ta
 `docker-compose.prod.yml` runs `prisma migrate deploy` when the API container starts, so the API exits with this error until
 the steps above are run against its database (e.g. `docker compose -f docker-compose.prod.yml run --rm api sh`).
 
+### Spot difficulty data (phase 3)
+
+Per-spot difficulty (`level_spots`) is imported from the JSON exported by the Unity repo's `entropy_analysis.py` (see its `README_entropy.md`):
+
+```bash
+npm run spots:import -w apps/api -- prisma/data/level_spots.json
+```
+
+It also updates `game_levels.entropy_score` and `avg_difficulty_score` for spot tiers 1-3. Definitions: `docs/METRICS.md`.
+
 ## Run
 
 Development:

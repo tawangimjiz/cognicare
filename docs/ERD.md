@@ -21,6 +21,7 @@ erDiagram
     cognitive_domains ||--o{ session_scores : "domain_id"
     cognitive_domains ||--o{ cognitive_trend_snapshots : "domain_id"
     games ||--o{ game_levels : "game_id"
+    game_levels ||--o{ level_spots : "level_id"
     games ||--o{ game_sessions : "game_id"
     games ||--o{ metric_definitions : "game_id"
     games ||--o{ session_scores : "game_id"
@@ -79,6 +80,21 @@ erDiagram
         float entropy_score
         float avg_difficulty_score
         text image_path
+    }
+    level_spots {
+        uuid level_spot_id PK
+        uuid level_id FK "cascade"
+        smallint spot_index "0-based = LevelData.differencePositions; UK (level_id, spot_index, formula_version)"
+        float x "reference space 850x850, centre origin, Y up"
+        float y
+        float radius "analysis patch radius (reference units)"
+        float h_local
+        float rms_contrast
+        float delta_e "NULL for v1"
+        float mutual_info "NULL for v1"
+        float difficulty_score "0..1, higher = harder"
+        text formula_version "v1|v2"
+        timestamptz created_at
     }
     game_sessions {
         uuid session_id PK
@@ -179,3 +195,9 @@ erDiagram
 - **unique ใหม่:** `metric_definitions (game_id, key, domain_id)` แทน `(game_id, domain_id)`; `session_scores (session_id, metric_id)` แทน `(session_id, domain_id)`; `session_events (session_id, client_event_id)` ใช้ทำให้ส่ง batch ซ้ำได้โดยไม่เกิดแถวซ้ำ (`client_event_id` เป็น NULL ในแถวเดิมและเหตุการณ์แบบเก่า จึงไม่ชนกัน)
 - **migration ไม่ทำข้อมูลหาย:** `session_scores.metric_id` backfill จาก `(game_id, domain_id, key='domain_score')` แล้วตั้ง NOT NULL; ถ้ามีแถวที่จับคู่ไม่ได้ migration จะ fail แทนที่จะทิ้งข้อมูล
 - `session_events.occurred_at` ของเหตุการณ์สตรีม = `game_sessions.started_at + t_ms` (เซิร์ฟเวอร์คำนวณ ไม่ใช้นาฬิกาเครื่องผู้เล่น จึงไม่เพี้ยนเมื่อส่งช้าจากคิวออฟไลน์); เหตุการณ์แบบเก่าใน `session:end` ยังใช้ `at` ของเกม
+
+## หมายเหตุเฟส 3
+
+- **`level_spots`** เก็บค่าวิเคราะห์ความยากของแต่ละจุดต่างต่อระดับ (`game_levels` tier 1..3 ของ spot ตรงกับ `level_1..3` ในงานวิเคราะห์ภาพ) แถว v1 และ v2 อยู่คู่กันได้เพราะ unique รวม `formula_version`; `delta_e` และ `mutual_info` เป็น NULL ใน v1
+- นำเข้าด้วย `npm run spots:import -w apps/api -- prisma/data/level_spots.json` และอัปเดต `game_levels.entropy_score` (entropy รวม/8) กับ `avg_difficulty_score` (ค่าเฉลี่ย D v2) ของ tier 1..3 ด้วย
+- **ไม่มีตาราง `session_spot_results`** ผลต่อจุดคำนวณจาก `session_events` ดู `docs/METRICS.md` และ `docs/GAME_BRIDGE.md`
