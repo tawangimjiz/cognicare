@@ -1,4 +1,4 @@
-import { ageBand, bkkDate, csvField, pseudonym, toCsv } from './research-csv';
+import { ageBand, bkkDate, csvField, pseudonym, safeClientVersion, toCsv } from './research-csv';
 
 const K1 = Buffer.alloc(32, 7).toString('base64');
 const K2 = Buffer.alloc(32, 8).toString('base64');
@@ -63,6 +63,11 @@ describe('ageBand', () => {
     expect(ageBand(new Date('1951-12-10'), now)).toBe('70-74'); // 74 until tomorrow
     expect(ageBand(new Date('1961-06-30'), now)).toBe('65-69');
   });
+  it('top-codes at 90 ("90+") so the oldest patients are not singled out', () => {
+    expect(ageBand(new Date('1937-01-01'), now)).toBe('85-89');
+    expect(ageBand(new Date('1936-12-09'), now)).toBe('90+');
+    expect(ageBand(new Date('1920-01-01'), now)).toBe('90+');
+  });
   it('empty for a missing or future date of birth', () => {
     expect(ageBand(null, now)).toBe('');
     expect(ageBand(new Date('2027-01-01'), now)).toBe('');
@@ -73,5 +78,17 @@ describe('bkkDate', () => {
   it('is the Asia/Bangkok calendar date', () => {
     expect(bkkDate(new Date('2026-12-08T16:59:59Z'))).toBe('2026-12-08');
     expect(bkkDate(new Date('2026-12-08T17:00:00Z'))).toBe('2026-12-09');
+  });
+});
+
+describe('safeClientVersion', () => {
+  it('keeps build ids and version strings', () => {
+    for (const v of ['0ba6b1f0660d', 'mock', 'replay', 'spot-9.9.9', '1.2.0+build_3']) expect(safeClientVersion(v)).toBe(v);
+  });
+  it('blanks free text, which could carry a name, phone or HN', () => {
+    expect(safeClientVersion('สมชาย 081-234-5678')).toBe('');
+    expect(safeClientVersion('a b')).toBe('');
+    expect(safeClientVersion('x'.repeat(65))).toBe('');
+    expect(safeClientVersion(null)).toBe('');
   });
 });

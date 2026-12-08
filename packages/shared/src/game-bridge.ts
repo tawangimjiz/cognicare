@@ -2,6 +2,8 @@ import { ACCEPTED_DOMAIN_KEYS } from './domain';
 import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, SessionDto, SessionEventInput } from './api-types';
 
 export const BRIDGE_VERSION = 1;
+/** Session clientVersion: a build id or version tag (e.g. 0ba6b1f0660d, mock). No spaces or free text: it is exported for research. */
+export const CLIENT_VERSION_PATTERN = /^[A-Za-z0-9._+-]{1,64}$/;
 export const STREAM_EVENT_TYPES = ['session_start', 'tap_hit', 'tap_miss', 'hint_used', 'idle', 'pause', 'resume', 'session_end'] as const;
 export type StreamEventType = (typeof STREAM_EVENT_TYPES)[number];
 export const LEGACY_EVENT_TYPES = ['hit', 'miss', 'hint', 'trial', 'tap'] as const;

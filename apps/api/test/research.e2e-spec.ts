@@ -113,6 +113,10 @@ describe('Research consent + pseudonymous export (e2e)', () => {
     // B has only gameplay consent and can still start a session
     const s = await http().post('/api/sessions').set(auth(B.tok)).send({ gameId: 'spot', tier: 1 }).expect(201);
     await prisma.gameSession.delete({ where: { id: s.body.sessionId } });
+    // clientVersion is exported, so free text is refused at the door (build hashes / 'mock' still pass)
+    await http().post('/api/sessions').set(auth(B.tok)).send({ gameId: 'spot', tier: 1, clientVersion: 'สมชาย 081-234-5678' }).expect(400);
+    const ok = await http().post('/api/sessions').set(auth(B.tok)).send({ gameId: 'spot', tier: 1, clientVersion: '0ba6b1f0660d' }).expect(201);
+    await prisma.gameSession.delete({ where: { id: ok.body.sessionId } });
 
     await http().post('/api/consents/me').set(auth(A.tok)).send({ type: 'research', version: 'gameplay-v1' }).expect(400);
     await http().post('/api/consents/me').set(auth(A.tok)).send({ type: 'research', version: 'research-v1' }).expect(201);
@@ -172,7 +176,7 @@ describe('Research consent + pseudonymous export (e2e)', () => {
 
     const logs = await prisma.auditLog.findMany({ where: { action: 'research.export', createdAt: { gte: since } } });
     expect(logs).toHaveLength(1);
-    expect(logs[0]).toMatchObject({ actorId: flaggedId, actorRole: 'doctor', patientId: null });
+    expect(logs[0]).toMatchObject({ actorId: flaggedId, actorRole: 'doctor', patientId: null, ip: expect.any(String) });
     expect(logs[0].metadata).toEqual({ dataset: 'sessions', patients: new Set(rows.map((x) => x[0])).size, rows: rows.length });
 
     const again = lines((await get(flaggedTok, 'sessions').expect(200)).body);

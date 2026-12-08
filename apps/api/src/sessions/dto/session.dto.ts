@@ -1,13 +1,13 @@
 import { Type } from 'class-transformer';
-import { ACCEPTED_DOMAIN_KEYS, MAX_STREAM_BATCH, STREAM_EVENT_TYPES } from '@cognicare/shared';
+import { ACCEPTED_DOMAIN_KEYS, CLIENT_VERSION_PATTERN, MAX_STREAM_BATCH, STREAM_EVENT_TYPES } from '@cognicare/shared';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
 } from 'class-validator';
 
 export class StartSessionDto {
   @IsString() gameId!: string;
   @IsInt() @Min(1) @Max(5) tier!: number;
-  @IsOptional() @IsString() @MaxLength(64) clientVersion?: string;
+  @IsOptional() @IsString() @MaxLength(64) @Matches(CLIENT_VERSION_PATTERN) clientVersion?: string;
 }
 
 export class ScoreInputDto {

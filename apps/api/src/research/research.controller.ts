@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -15,10 +15,10 @@ export class ResearchController {
   /** Doctors with users.can_export_research only (checked in the service against the DB, not the token). */
   @Get('export.csv') @Roles('doctor')
   async export(
-    @CurrentUser() u: AuthUser, @Query() q: ResearchExportQuery,
+    @CurrentUser() u: AuthUser, @Query() q: ResearchExportQuery, @Req() req: { ip?: string },
     @Res({ passthrough: true }) res: { setHeader(name: string, value: string): void },
   ): Promise<string> {
-    const { filename, csv } = await this.research.exportCsv(u, q.dataset);
+    const { filename, csv } = await this.research.exportCsv(u, q.dataset, req.ip ?? null);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('Cache-Control', 'no-store');

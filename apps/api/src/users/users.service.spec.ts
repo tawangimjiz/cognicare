@@ -25,6 +25,14 @@ describe('UsersService', () => {
       .toEqual({ notif: true, sound: true, largeText: true });
   });
 
+  it('toDto: canExportResearch only for a flagged doctor', () => {
+    expect(svc.toDto({ ...row(ID), canExportResearch: true }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'caregiver', canExportResearch: true }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor', canExportResearch: false }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor' }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor', canExportResearch: true }).canExportResearch).toBe(true);
+  });
+
   it('getById: 404 for bad uuid and missing row', async () => {
     await expect(svc.getById('nope')).rejects.toBeInstanceOf(NotFoundException);
     prisma.user.findUnique.mockResolvedValue(null);

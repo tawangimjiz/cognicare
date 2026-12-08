@@ -21,6 +21,7 @@ export function Settings() {
   const [consent, setConsent] = useState<ConsentStatus | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [consentErr, setConsentErr] = useState('');
+  const [savingResearch, setSavingResearch] = useState(false);
 
   useEffect(() => {
     if (isPatient) api.consentMe().then(setConsent).catch(() => setConsentErr('ตรวจสอบสถานะความยินยอมไม่สำเร็จ'));
@@ -28,13 +29,15 @@ export function Settings() {
 
   // Research consent is optional and independent of play: no confirmation, no redirect.
   async function toggleResearch() {
-    if (!consent) return;
-    setConsentErr('');
+    if (!consent || savingResearch) return;
+    setConsentErr(''); setSavingResearch(true);
     try {
       await (consent.research?.active ? api.revokeResearchConsentMe() : api.grantResearchConsent());
       setConsent(await api.consentMe());
     } catch {
       setConsentErr('บันทึกความยินยอมด้านงานวิจัยไม่สำเร็จ กรุณาลองอีกครั้ง');
+    } finally {
+      setSavingResearch(false);
     }
   }
 
@@ -91,7 +94,7 @@ export function Settings() {
             </div>
           )}
           {consent && (
-            <button type="button" className="cc-set-row" role="switch" aria-checked={consent.research?.active === true} onClick={toggleResearch}>
+            <button type="button" className="cc-set-row" role="switch" aria-checked={consent.research?.active === true} aria-busy={savingResearch} disabled={savingResearch} onClick={toggleResearch}>
               <span className="cc-set-label">{RESEARCH_CONSENT_TEXT}</span>
               <span className="cc-set-state" aria-hidden="true">
                 <span className="cc-set-track"><span className="cc-set-knob" /></span>

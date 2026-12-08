@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { ConsentsService } from '../consents/consents.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { ageBand, bkkDate, pseudonym, toCsv, type Cell } from './research-csv';
+import { ageBand, bkkDate, pseudonym, safeClientVersion, toCsv, type Cell } from './research-csv';
 
 const SESSION_COLS = ['pseudonym', 'age_band', 'game', 'tier', 'status', 'session_date', 'total_duration_ms', 'client_version'];
 const ASSESSMENT_COLS = ['pseudonym', 'tool', 'score', 'max_score', 'assessed_date'];
@@ -22,7 +22,7 @@ export class ResearchService {
    * flagged via `user:research` only. No names, HN, emails, ids or free-text notes leave the API.
    * Rows are ordered by pseudonym, then date.
    */
-  async exportCsv(actor: AuthUser, dataset: ResearchDataset, now = new Date()): Promise<{ filename: string; csv: string }> {
+  async exportCsv(actor: AuthUser, dataset: ResearchDataset, ip: string | null, now = new Date()): Promise<{ filename: string; csv: string }> {
     const me = await this.prisma.user.findUnique({ where: { id: actor.id }, select: { role: true, canExportResearch: true } });
     if (me?.role !== 'doctor' || !me.canExportResearch) throw new ForbiddenException('ไม่มีสิทธิ์ส่งออกข้อมูลวิจัย');
 
@@ -30,7 +30,7 @@ export class ResearchService {
     const [header, ...rows] = dataset === 'sessions' ? await this.sessions(pseudo, now) : await this.assessments(pseudo);
 
     await this.audit.log({
-      actor, action: 'research.export',
+      actor, action: 'research.export', ip,
       metadata: { dataset, patients: new Set(rows.map((r) => r[0])).size, rows: rows.length },
     });
     return { filename: `cognicare-research-${dataset}-${bkkDate(now).replace(/-/g, '')}.csv`, csv: toCsv([header, ...rows]) };
@@ -59,7 +59,7 @@ export class ResearchService {
       }
       return [
         pseudo.get(s.patientId)!, ageBand(s.patient.dateOfBirth, now), s.game.slug, s.difficultyTier, s.status,
-        bkkDate(s.startedAt), s.totalDurationMs, s.clientVersion,
+        bkkDate(s.startedAt), s.totalDurationMs, safeClientVersion(s.clientVersion),
         ...domainCols.map((k) => vals.get(k)), ...indicatorCols.map((k) => vals.get(k)),
       ];
     });
