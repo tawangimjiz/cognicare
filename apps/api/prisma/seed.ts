@@ -70,12 +70,39 @@ async function main() {
   const addSession = (patientId: string, slug: string, start: Date, vals: Record<string, number>) => {
     const id = randomUUID();
     const dur = 5 * 60_000;
-    sessions.push({ id, patientId, gameId: gameId[slug], difficultyTier: 1, startedAt: start, endedAt: new Date(start.getTime() + dur), totalDurationMs: dur, status: 'completed' });
+    const session = { id, patientId, gameId: gameId[slug], difficultyTier: 1, startedAt: start, endedAt: new Date(start.getTime() + dur), totalDurationMs: dur, status: 'completed' };
+    sessions.push(session);
     for (const [key, v] of Object.entries(vals)) {
       const mid = metricId.get(`${gameId[slug]}:${domId(key)}`);
       if (!mid) throw new Error(`no domain_score metric for ${slug}/${key}`);
       scores.push({ id: randomUUID(), sessionId: id, domainId: domId(key), gameId: gameId[slug], metricId: mid, rawScore: v, normalizedScore: v, errorRate: +((100 - v) / 200).toFixed(2), meanReactionTimeMs: 900 + (100 - v) * 10 });
     }
+    return session;
+  };
+
+  // Phase 3 demo (DEMO0001 only): spot sessions with a level and Phase 2 stream events, so the doctor report
+  // shows the difficulty threshold line. Fictional play: the patient finds spots up to `cap` (v2 difficulty) unaided.
+  const spotsJson = readSpotsJson(join(__dirname, 'data', 'level_spots.json'));
+  const spotDiffs = (tier: number) => Object.values(spotsJson.levels).find((l) => l.tier === tier)!.spots.map((s) => s.difficulty_score_v2);
+  const spotLevelId = new Map((await prisma.gameLevel.findMany({ where: { gameId: gameId.spot, tier: { in: [1, 2, 3] } } })).map((l) => [l.tier, l.id]));
+  const events: any[] = [];
+  const addSpotPlay = (s: any, tier: number, cap: number, timedOut: boolean) => {
+    s.levelId = spotLevelId.get(tier);
+    s.difficultyTier = tier;
+    const ev = (tMs: number, type: string, spotId: number | null = null) =>
+      events.push({ sessionId: s.id, type, tMs, spotId, occurredAt: new Date(s.startedAt.getTime() + tMs) });
+    ev(0, 'session_start');
+    let t = 5000;
+    spotDiffs(tier).forEach((d, i) => {
+      if (d > cap) {
+        if (timedOut) { ev(t, 'tap_miss'); t += 9000; return; } // never found
+        ev(t, 'hint_used', i); t += 3000; // completed games find every spot, the hard ones with a hint
+      }
+      ev(t, 'tap_hit', i);
+      t += 8000 + i * 1500;
+      if (i === 1) { ev(t, 'tap_miss'); t += 2000; }
+    });
+    ev(s.totalDurationMs, 'session_end');
   };
 
   for (let i = 0; i < PATIENTS.length; i++) {
@@ -113,7 +140,19 @@ async function main() {
       daily[ago] = vals;
       const start = ago === 0 ? new Date(now.getTime() - 40 * 60_000) : new Date(Y, M, D - ago, 10, 0);
       // spot is scored only on the domains it has metric definitions for (reference_data migration)
-      addSession(user.id, 'spot', start, { complex_attention: vals[0], learning_memory: vals[4] });
+      const s = addSession(user.id, 'spot', start, { complex_attention: vals[0], learning_memory: vals[4] });
+      // DEMO0001: every 4th day carries a level and events; the cap (hardest spot found unaided) rises over time
+      if (i === 0 && ago % 4 === 2) addSpotPlay(s, ((ago / 2) % 3) + 1, 0.68 - (0.09 * ago) / 46, false);
+    }
+    // DEMO0001: two timed_out spot sessions (tier 3, no scores) with hard spots left unfound
+    if (i === 0) {
+      for (const ago of [30, 14]) {
+        const dur = 3 * 60_000;
+        const start = new Date(Y, M, D - ago, 14, 0);
+        const s = { id: randomUUID(), patientId: user.id, gameId: gameId.spot, difficultyTier: 3, startedAt: start, endedAt: new Date(start.getTime() + dur), totalDurationMs: dur, status: 'timed_out' };
+        sessions.push(s);
+        addSpotPlay(s, 3, 0.63 - (0.09 * ago) / 46, true);
+      }
     }
     // a few oneback sessions (complex_attention + executive_function)
     for (const ago of [1, 3, 6]) {
@@ -145,10 +184,11 @@ async function main() {
 
   await prisma.gameSession.createMany({ data: sessions });
   await prisma.sessionScore.createMany({ data: scores });
+  await prisma.sessionEvent.createMany({ data: events });
   await prisma.cognitiveTrendSnapshot.createMany({ data: snapshots });
-  const spots = await importLevelSpots(prisma, readSpotsJson(join(__dirname, 'data', 'level_spots.json')), { versions: ['v1', 'v2'] });
+  const spots = await importLevelSpots(prisma, spotsJson, { versions: ['v1', 'v2'] });
   console.log(`level_spots: ${spots.upserted} rows`);
-  console.log(`seeded: ${PATIENTS.length} patients, ${sessions.length} sessions, ${scores.length} scores, ${snapshots.length} snapshots`);
+  console.log(`seeded: ${PATIENTS.length} patients, ${sessions.length} sessions, ${scores.length} scores, ${snapshots.length} snapshots, ${events.length} events`);
 }
 
 main().finally(() => prisma.$disconnect());
