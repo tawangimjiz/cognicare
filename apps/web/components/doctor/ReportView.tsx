@@ -86,7 +86,7 @@ export function ReportView({ patientId }: { patientId: string }) {
         <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด — ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย</div>
         {dtErr ? <div className="muted">{dtErr}</div>
           : !dt ? <div className="muted">กำลังโหลด...</div>
-          : dt.points.every((p) => p.threshold === null) ? <div className="muted">ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ</div>
+          : dt.points.every((p) => p.threshold === null) ? <div className="muted">{dt.points.some((p) => p.sessions >= 3) ? 'ยังไม่มีช่วงความยากที่หาเจอได้อย่างน้อย 80% จาก 10 รอบล่าสุด' : 'ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ'}</div>
           : <ThresholdLine color="var(--c-primary)" points={dt.points.map((p) => { const [, m, d] = p.weekStart.split('-').map(Number); return { label: `${d} ${MONTHS[m - 1]}`, value: p.threshold }; })} />}
       </div>
       <div className="card" style={{ overflowX: 'auto' }}>

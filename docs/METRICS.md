@@ -83,6 +83,6 @@
 
 `D_v2 = 0.30*(H_local/8) + 0.15*(1 - min(rms/0.5, 1)) + 0.05*(H_global/8) + 0.25*(1 - min(dE/50, 1)) + 0.25*NMI`
 
-dE = CIEDE2000 เฉลี่ยใน patch (Lab), NMI = MI / min(H(A), H(B)) จาก 2-D histogram 256 bin (เป็น 1 เมื่อ entropy ฝั่งใดเป็น 0) v1 คงสูตรเดิมไว้เทียบ รายละเอียดและวิธีรันดู `README_entropy.md` ใน repo Unity
+dE = CIEDE2000 เฉลี่ยใน patch (Lab), NMI = MI_corrected / min(H(A), H(B)) จาก 2-D histogram 256 bin (เป็น 1 เมื่อ entropy เป็น 0 ทั้งสองฝั่ง, 0 เมื่อเป็น 0 ฝั่งเดียว) คอลัมน์ `level_spots.mutual_info` เก็บค่า **corrected** (`mutual_info_corrected` ใน `level_spots.json`) = max(MI ดิบ - baseline, 0) โดย baseline = ค่าเฉลี่ย MI(A, shuffle(B)) จากการสลับพิกเซล 10 ครั้ง (seed คงที่, 256 bin) เพื่อหัก bias ของ histogram v1 คงสูตรเดิมไว้เทียบ รายละเอียดและวิธีรันดู `README_entropy.md` ใน repo Unity
 
 **ข้อจำกัดที่ต้องบอกตรง ๆ:** ลำดับ L1 < L2 < L3 เป็นจริงใน v2 เท่านั้น และห่างกันน้อย; ที่ 256 bin มีชุดน้ำหนักเพียง 59.6% ที่ยังได้ L1 < L2 < L3 และถ้าใช้เฉพาะพจน์สองภาพ (dE, MI) L1 จะถูกจัดว่ายากสุด ค่านี้จึงเป็นดัชนีเชิงสัมพัทธ์ ไม่ใช่การวัดความยากสัมบูรณ์
