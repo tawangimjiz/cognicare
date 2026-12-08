@@ -482,12 +482,48 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 }
 .cc-stamp-fresh{animation:cc-press .45s cubic-bezier(.3,1.4,.6,1);}
 @media (prefers-reduced-motion:reduce){ .cc-stamp-fresh{animation:none;} }
-.cc-statstrip{background:#fff; border-radius:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr));}
-.cc-statstrip > *{padding:20px 24px; border-right:1px solid var(--cc-bg);}
-.cc-statstrip > :last-child{border-right:0;}
+.cc-statstrip{background:#fff; border-radius:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); overflow:hidden;}
+/* dividers on each cell's left/top edge; the ones at the card edge are clipped, so wrapped rows stay correct */
+.cc-statstrip > *{padding:20px 24px; min-width:0; box-shadow:-1px 0 0 var(--cc-bg), 0 -1px 0 var(--cc-bg);}
 .cc-list{list-style:none; margin:0; padding:0; background:#fff; border-radius:14px;}
 .cc-list li{display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 24px; border-bottom:1px solid var(--cc-bg);}
 .cc-list li:last-child{border-bottom:0;}
+
+/* ---- patient home: today's sheet + games ---- */
+.cc-home-top{display:flex; flex-wrap:wrap; gap:32px; align-items:stretch;}
+.cc-home-sheet{flex:5 1 380px; min-width:0;}
+.cc-home-sheet-body{padding:20px 32px 32px;}
+.cc-home-date{display:flex; align-items:flex-end; gap:16px;}
+.cc-home-day{font-size:112px; line-height:.95; color:var(--cc-red);}
+.cc-home-month{padding-bottom:12px;}
+.cc-home-weekday{display:block; font-weight:600;}
+.cc-home-greet{font-weight:600; font-size:32px; line-height:1.25; margin:18px 0 0; overflow-wrap:anywhere;}
+.cc-home-rule{border-top:2px dashed var(--cc-soft); margin:20px 0;}
+.cc-home-goal{margin:0 0 14px; font-weight:600;}
+.cc-home-stamps{list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:14px;}
+.cc-home-games{flex:7 1 480px; min-width:0; display:flex; flex-direction:column; gap:12px;}
+.cc-home-h2{font-size:30px; line-height:1.2; margin:0 0 4px;}
+.cc-home-h2-sm{font-size:26px; margin:0 0 12px;}
+.cc-home-msg{margin:0; padding:20px 24px; display:flex; flex-direction:column; align-items:flex-start; gap:14px;}
+.cc-home-msg p{margin:0;}
+.cc-games{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px;}
+.cc-game{padding:18px 20px 18px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
+.cc-game-text{flex:1 1 220px; min-width:0;}
+.cc-game-name{font-family:var(--font-display),serif; font-weight:600; font-size:26px; line-height:1.25;}
+.cc-game-domain{color:var(--cc-muted); font-size:18px;}
+.cc-patient .cc-btn.cc-game-play{min-height:56px; padding:0 32px; font-size:20px; text-decoration:none;}
+.cc-game-soon{color:var(--cc-muted); font-size:18px; padding:0 8px;}
+.cc-stat-label{color:var(--cc-muted); font-size:18px;}
+.cc-stat-num{font-size:40px; line-height:1.2;}
+.cc-stat-text{font-size:26px; line-height:1.5;}
+.cc-stat-up{color:var(--cc-green); font-size:18px; font-weight:600;}
+.cc-recent-name{font-weight:600;}
+.cc-recent-when{display:block; color:var(--cc-muted); font-size:18px;}
+.cc-recent-score{font-size:28px;}
+@media (max-width:639px){
+  .cc-home-sheet-body{padding:20px 20px 28px;}
+  .cc-home-day{font-size:88px;}
+}
 
 /* ---- login page (scoped under .cc-login) ---- */
 .cc-login{min-height:100vh; display:flex; flex-direction:column;}
