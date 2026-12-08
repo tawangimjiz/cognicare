@@ -104,6 +104,7 @@ export class ProgressService {
         points: baseline
           ? pts.map((p, i) => ({ ...p, z: zScore(p.value, baseline, def.higherIsBetter), inBaseline: i < config.baselineSessions }))
           : [],
+        values: pts,
       };
     });
     return { config, metrics };

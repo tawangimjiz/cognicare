@@ -27,7 +27,7 @@ type Row = {
   id: string; tool: string; score: number; maxScore: number; assessedAt: Date; assessorId: string;
   assessor: { fullName: string } | null; note: string | null; createdAt: Date;
 };
-const canDelete = (actor: AuthUser, r: Row, now: Date) =>
+const canDelete = (actor: AuthUser, r: Pick<Row, 'assessorId' | 'createdAt'>, now: Date) =>
   actor.role === 'doctor' && r.assessorId === actor.id && now.getTime() - r.createdAt.getTime() < DELETE_WINDOW_MS;
 const toDto = (actor: AuthUser, r: Row, now: Date): AssessmentDto => ({
   id: r.id, tool: r.tool as AssessmentTool, score: r.score, maxScore: r.maxScore, assessedAt: isoDate(r.assessedAt),
@@ -63,7 +63,7 @@ export class AssessmentsService {
 
   async remove(actor: AuthUser, patientId: string, assessmentId: string, ip: string | null, now = new Date()): Promise<void> {
     await this.access.assertCanAccessPatient(actor, patientId);
-    const row = await this.prisma.clinicalAssessment.findFirst({ where: { id: assessmentId, patientId }, include });
+    const row = await this.prisma.clinicalAssessment.findFirst({ where: { id: assessmentId, patientId } });
     if (!row) throw new NotFoundException();
     if (!canDelete(actor, row, now)) throw new ForbiddenException('ลบได้เฉพาะผู้บันทึก ภายใน 24 ชั่วโมงหลังบันทึก');
     await this.prisma.clinicalAssessment.delete({ where: { id: row.id } });

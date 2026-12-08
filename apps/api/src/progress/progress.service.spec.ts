@@ -132,6 +132,13 @@ describe('ProgressService.baselineTrend', () => {
     expect(r.metrics.map((m) => [m.key, m.baseline === null, m.points.length])).toEqual([['domain_score', true, 0], ['idle_count', false, 3]]);
   });
 
+  it('values: every scored session per metric, with or without a baseline', async () => {
+    const r = await setup([], [...series(DOM, [60, 70]), ...series(IND, [1, 2, 3])]).svc.baselineTrend('p');
+    expect(r.metrics[0].values.map((v) => v.value)).toEqual([60, 70]);
+    expect(r.metrics[0].values[0]).toEqual({ sessionId: expect.any(String), at: expect.any(String), value: 60 });
+    expect(r.metrics[1].values.map((v) => v.value)).toEqual([1, 2, 3]);
+  });
+
   it('queries scored statuses in chronological order', async () => {
     const { svc, prisma } = setup([]);
     await svc.baselineTrend('p');

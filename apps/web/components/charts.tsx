@@ -86,11 +86,12 @@ export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; ale
   );
 }
 
-export interface MocaPoint { t: number; score: number; maxScore: number; label: string }
+export interface MocaPoint { t: number; tool: string; score: number; maxScore: number; label: string }
 
 /**
  * Daily mean of domain scores (0-100, left axis) with clinical assessment points (score/max x100, right axis).
- * Right axis shows raw scores when every assessment shares one full score, else percent. Tooltips via <title>.
+ * Right axis shows raw scores when every assessment shares one full score, else percent. Dashed lines join only
+ * entries of the same tool (points sorted by t). Tooltips via <title>.
  */
 export function ScoreMocaChart({ games, assessments, xLabel }: { games: { t: number; v: number; label: string }[]; assessments: MocaPoint[]; xLabel: (t: number) => string }) {
   const W = 600, H = 220, L = 40, R = 548, T = 10, B = 190;
@@ -113,7 +114,10 @@ export function ScoreMocaChart({ games, assessments, xLabel }: { games: { t: num
       ))}
       {games.length > 1 && <polyline fill="none" stroke="var(--c-primary)" strokeWidth="2.5" points={games.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />}
       {games.map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.v)} r="3.5" fill="var(--c-primary)"><title>{p.label}</title></circle>)}
-      {assessments.length > 1 && <polyline fill="none" stroke={MOCA} strokeWidth="2" strokeDasharray="6,4" points={assessments.map((a) => `${x(a.t).toFixed(1)},${y((a.score / a.maxScore) * 100).toFixed(1)}`).join(' ')} />}
+      {[...new Set(assessments.map((a) => a.tool))].map((tool) => {
+        const same = assessments.filter((a) => a.tool === tool);
+        return same.length > 1 && <polyline key={tool} fill="none" stroke={MOCA} strokeWidth="2" strokeDasharray="6,4" points={same.map((a) => `${x(a.t).toFixed(1)},${y((a.score / a.maxScore) * 100).toFixed(1)}`).join(' ')} />;
+      })}
       {assessments.map((a, i) => {
         const cx = x(a.t), cy = y((a.score / a.maxScore) * 100);
         return <rect key={i} x={cx - 6} y={cy - 6} width="12" height="12" transform={`rotate(45 ${cx} ${cy})`} fill={MOCA} stroke="#fff" strokeWidth="1.5"><title>{a.label}</title></rect>;

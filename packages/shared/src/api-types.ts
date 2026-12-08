@@ -65,6 +65,7 @@ export interface DifficultyThresholdResponse { formulaVersion: 'v2'; points: Dif
 export interface BaselineTrendMetric {
   game: GameSlug; key: string; domain: DomainKey; kind: 'domain_score' | 'indicator'; higherIsBetter: boolean;
   baseline: Baseline | null; points: ZPoint[] /*chronological; empty while baseline is null*/;
+  values: { sessionId: string; at: string; value: number }[] /*chronological; every scored session, baseline or not*/;
 }
 export interface BaselineTrendResponse {
   config: { baselineSessions: number; alertZ: number; alertConsecutive: number };

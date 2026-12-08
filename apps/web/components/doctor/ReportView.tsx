@@ -3,12 +3,11 @@ import { useEffect, useState } from 'react';
 import { DOMAINS, GAMES, INDICATOR_TH, type AssessmentDto, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatDate } from '../../lib/format';
+import { MONTHS, TOOL_TH, formatDate, thaiDate } from '../../lib/format';
 import { Icon } from '../Icon';
 import { ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, type MocaPoint, type ZSeries } from '../charts';
-import { AssessmentsPanel, TOOL_TH, thaiDate } from './AssessmentsPanel';
+import { AssessmentsPanel } from './AssessmentsPanel';
 
-const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
 const PAGE_SIZE = 10;
 const EXTRA_COLORS = ['#7C3AED', '#BE185D', '#0F766E', '#52697A'];
@@ -32,12 +31,12 @@ const bkkDay = (iso: string) => Math.floor((Date.parse(iso) + 7 * 3_600_000) / D
 const utcIso = (t: number) => new Date(t).toISOString().slice(0, 10);
 const fmt1 = (n: number) => String(Math.round(n * 10) / 10);
 
-/** Daily mean of every domain score (0-100) from the baseline-trend points (all sessions once a baseline exists). */
+/** Daily mean of every domain score (0-100) over all scored sessions, baseline or not. */
 function dailyGameMeans(bt: BaselineTrendResponse) {
   const days = new Map<number, number[]>();
   for (const m of bt.metrics) {
     if (m.kind !== 'domain_score') continue;
-    for (const p of m.points) {
+    for (const p of m.values) {
       const t = bkkDay(p.at);
       days.set(t, [...(days.get(t) ?? []), p.value]);
     }
@@ -181,11 +180,11 @@ export function ReportView({ patientId }: { patientId: string }) {
         {(() => {
           const games = bt ? dailyGameMeans(bt) : [];
           const points: MocaPoint[] = (asmts ?? []).map((a) => ({
-            t: Date.parse(`${a.assessedAt}T00:00:00Z`), score: a.score, maxScore: a.maxScore,
+            t: Date.parse(`${a.assessedAt}T00:00:00Z`), tool: a.tool, score: a.score, maxScore: a.maxScore,
             label: `${thaiDate(a.assessedAt)} · ${TOOL_TH[a.tool]} ${fmt1(a.score)}/${fmt1(a.maxScore)}`,
           })).sort((a, b) => a.t - b.t);
           if (!games.length && !points.length) {
-            return <div className="muted">{(!bt && !btErr) || (!asmts && !asErr) ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูลคะแนนเกม (หลังมีค่าฐาน) หรือผลแบบประเมิน'}</div>;
+            return <div className="muted">{(!bt && !btErr) || (!asmts && !asErr) ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูลคะแนนเกมหรือผลแบบประเมิน'}</div>;
           }
           return (
             <>

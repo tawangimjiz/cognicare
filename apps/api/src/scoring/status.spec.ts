@@ -5,7 +5,7 @@ let seq = 0;
 const pt = (z: number, inBaseline = false) => ({ sessionId: `s${seq++}`, at: '2026-12-01T00:00:00.000Z', value: 0, z, inBaseline });
 const metric = (zs: number[], over: Partial<BaselineTrendMetric> = {}): BaselineTrendMetric => ({
   game: 'spot', key: 'domain_score', domain: 'complex_attention', kind: 'domain_score', higherIsBetter: true,
-  baseline: { mean: 70, sd: 10, n: 3 }, points: [pt(0, true), pt(0, true), pt(0, true), ...zs.map((z) => pt(z))], ...over,
+  baseline: { mean: 70, sd: 10, n: 3 }, points: [pt(0, true), pt(0, true), pt(0, true), ...zs.map((z) => pt(z))], values: [], ...over,
 });
 const trend = (...metrics: BaselineTrendMetric[]): BaselineTrendResponse => ({
   config: { baselineSessions: 3, alertZ: 1.5, alertConsecutive: 2 }, metrics,

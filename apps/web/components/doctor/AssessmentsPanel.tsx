@@ -2,11 +2,8 @@
 import { useState, type FormEvent } from 'react';
 import { ASSESSMENT_MAX_SCORE, ASSESSMENT_NOTE_MAX, ASSESSMENT_TOOLS, type AssessmentDto, type AssessmentTool } from '@cognicare/shared';
 import { api, ApiError } from '../../lib/api';
+import { TOOL_TH, thaiDate } from '../../lib/format';
 
-const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-export const TOOL_TH: Record<AssessmentTool, string> = { 'MoCA-Thai': 'MoCA-Thai', TMSE: 'TMSE', 'MMSE-Thai': 'MMSE-Thai', other: 'อื่น ๆ' };
-/** 'YYYY-MM-DD' → Buddhist-era date, independent of the browser timezone */
-export const thaiDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d} ${MONTHS[m - 1]} ${y + 543}`; };
 /** Today's Asia/Bangkok date as YYYY-MM-DD (the API rejects later dates). */
 const bangkokToday = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 const fmt = (n: number) => String(Math.round(n * 10) / 10);

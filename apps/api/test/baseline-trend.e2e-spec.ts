@@ -35,7 +35,8 @@ describe('Baseline trend + baseline alerts (e2e)', () => {
     expect(own.body.config).toEqual({ baselineSessions: 3, alertZ: 1.5, alertConsecutive: 2 });
     expect(own.body.metrics.length).toBeGreaterThan(0);
     for (const m of own.body.metrics) {
-      expect(Object.keys(m).sort()).toEqual(['baseline', 'domain', 'game', 'higherIsBetter', 'key', 'kind', 'points']);
+      expect(Object.keys(m).sort()).toEqual(['baseline', 'domain', 'game', 'higherIsBetter', 'key', 'kind', 'points', 'values']);
+      expect(m.values.length).toBeGreaterThanOrEqual(m.points.length);
       expect(['domain_score', 'indicator']).toContain(m.kind);
       const ats = m.points.map((p: { at: string }) => p.at);
       expect(ats).toEqual([...ats].sort());
