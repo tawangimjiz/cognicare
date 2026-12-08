@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, GAMES, type ActivityDto, type AlertDto, type AlertsResponse, type GameSlug, type PatientStatus,
+  DOMAINS, GAMES, type ActivityDto, type AssessmentTool, type AlertDto, type AlertsResponse, type GameSlug, type PatientStatus,
   type PatientSummary, type ReportResponse,
 } from '@cognicare/shared';
+import type { Prisma } from '@prisma/client';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgressService } from '../progress/progress.service';
@@ -11,7 +12,13 @@ import { round2 } from '../scoring/scoring';
 import { baselineSignals } from '../scoring/status';
 import { sessionInclude, toSessionDto } from '../sessions/sessions.service';
 
-const profileInclude = { user: { select: { fullName: true } } } as const;
+const profileInclude = {
+  user: { select: { fullName: true } },
+  assessments: {
+    orderBy: [{ assessedAt: 'desc' as const }, { createdAt: 'desc' as const }], take: 1,
+    select: { tool: true, score: true, maxScore: true, assessedAt: true },
+  },
+} satisfies Prisma.PatientProfileInclude;
 
 @Injectable()
 export class PatientsService {
@@ -28,12 +35,16 @@ export class PatientsService {
     const pr = await this.progress.get(p.patientId);
     const hasData = pr.totalSessions > 0;
     const avg = mean(pr.domains.filter((d) => d.current > 0).map((d) => d.current));
+    const a = p.assessments?.[0];
     const age = p.dateOfBirth ? Math.floor((now.getTime() - new Date(p.dateOfBirth).getTime()) / (365.25 * DAY)) : null;
     return {
       id: p.patientId, fullName: p.user.fullName, age,
       status: pr.status, lastSessionAt: pr.lastSessionAt, sessionsToday: pr.today.games,
       avgScore: hasData && avg !== null ? round2(avg) : null, sparkline: pr.sparkline,
       baseline: pr.domains.map((d) => d.baseline), current: pr.domains.map((d) => d.current),
+      latestAssessment: a
+        ? { tool: a.tool as AssessmentTool, score: a.score, maxScore: a.maxScore, assessedAt: new Date(a.assessedAt).toISOString().slice(0, 10) }
+        : null,
     };
   }
 

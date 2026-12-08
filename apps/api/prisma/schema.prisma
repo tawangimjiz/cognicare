@@ -45,6 +45,7 @@ model User {
   caregiverLinks CaregiverLink[]
   consentsGiven   Consent[] @relation("ConsentGiven")
   consentsRevoked Consent[] @relation("ConsentRevoked")
+  assessmentsBy   ClinicalAssessment[]
   @@map("users")
 }
 
@@ -68,6 +69,7 @@ model PatientProfile {
   caregivers CaregiverLink[]
   sessions   GameSession[]
   snapshots  CognitiveTrendSnapshot[]
+  assessments ClinicalAssessment[]
   @@index([assignedDoctorId])
   @@map("patient_profiles")
 }
@@ -250,6 +252,22 @@ model Consent {
   revokedBy     User?       @relation("ConsentRevoked", fields: [revokedById], references: [id])
   @@index([patientId, type])
   @@map("consents")
+}
+
+model ClinicalAssessment {
+  id         String   @id @default(uuid()) @map("assessment_id") @db.Uuid
+  patientId  String   @map("patient_id") @db.Uuid
+  patient    PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  tool       String   // MoCA-Thai | TMSE | MMSE-Thai | other (validated in the API)
+  score      Float    @db.Real
+  maxScore   Float    @map("max_score") @db.Real
+  assessedAt DateTime @map("assessed_at") @db.Date
+  assessorId String   @map("assessor_id") @db.Uuid
+  assessor   User     @relation(fields: [assessorId], references: [id])
+  note       String?  // <= 500 chars (validated in the API)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, assessedAt])
+  @@map("clinical_assessments")
 }
 
 model AuditLog {

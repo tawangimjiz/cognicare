@@ -74,7 +74,17 @@ export interface PatientSummary {
   id: string; fullName: string; age: number | null; status: PatientStatus;
   lastSessionAt: string | null; sessionsToday: number; avgScore: number | null;
   sparkline: number[]; baseline: number[] /*6*/; current: number[] /*6*/;
+  latestAssessment: LatestAssessment | null;
 }
+export const ASSESSMENT_TOOLS = ['MoCA-Thai', 'TMSE', 'MMSE-Thai', 'other'] as const;
+export type AssessmentTool = (typeof ASSESSMENT_TOOLS)[number];
+/** Fixed full score of the known tools; `other` must send maxScore. */
+export const ASSESSMENT_MAX_SCORE: Record<Exclude<AssessmentTool, 'other'>, number> = { 'MoCA-Thai': 30, TMSE: 30, 'MMSE-Thai': 30 };
+export const ASSESSMENT_NOTE_MAX = 500;
+export interface LatestAssessment { tool: AssessmentTool; score: number; maxScore: number; assessedAt: string /*YYYY-MM-DD*/ }
+export interface CreateAssessmentBody { tool: AssessmentTool; score: number; maxScore?: number; assessedAt: string /*YYYY-MM-DD, not after today (Bangkok)*/; note?: string }
+/** canDelete: the viewer created it less than 24 h ago */
+export interface AssessmentDto extends LatestAssessment { id: string; note: string | null; assessorName: string | null; createdAt: string; canDelete: boolean }
 export interface AlertDto { id: string; patientId: string; patientName: string; kind: 'declining' | 'inactive' | 'improving'; critical: boolean; text: string; at: string }
 export interface ActivityDto { patientName: string; gameId: GameSlug; score: number; at: string }
 export interface AlertsResponse { alerts: AlertDto[]; activity: ActivityDto[] /*latest 10 completed sessions*/ }

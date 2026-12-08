@@ -3,7 +3,7 @@ import type {
   ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
-  AuditEntry, ConsentRecord, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
+  AssessmentDto, AuditEntry, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
 import { cardStore } from './card-store';
 
@@ -87,6 +87,9 @@ export const api = {
   revokeCard: (id: string) => req<void>('DELETE', `/patients/${id}/card`),
   setHn: (id: string, hn: string) => req<void>('PUT', `/patients/${id}/hn`, { hn }),
   patientAudit: (id: string, limit?: number) => req<AuditEntry[]>('GET', `/patients/${id}/audit${qs({ limit })}`),
+  assessments: (id: string) => req<AssessmentDto[]>('GET', `/patients/${id}/assessments`),
+  createAssessment: (id: string, b: CreateAssessmentBody) => req<AssessmentDto>('POST', `/patients/${id}/assessments`, b),
+  deleteAssessment: (id: string, aid: string) => req<void>('DELETE', `/patients/${id}/assessments/${aid}`),
   createPatient: (b: CreatePatientBody) => req<{ patientId: string }>('POST', '/patients', b),
   consentMe: () => req<ConsentStatus>('GET', '/consents/me'),
   grantConsent: (version: string) => req<void>('POST', '/consents/me', { type: 'gameplay_data', version }),

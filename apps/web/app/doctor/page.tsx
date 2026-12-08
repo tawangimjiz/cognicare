@@ -9,6 +9,7 @@ import { formatDate } from '../../lib/format';
 import { Icon } from '../../components/Icon';
 import { Radar } from '../../components/charts';
 import { PatientList, type Filter } from '../../components/doctor/PatientList';
+import { TOOL_TH, thaiDate } from '../../components/doctor/AssessmentsPanel';
 import { AlertCards, activityText } from '../../components/doctor/AlertCards';
 
 function Home() {
@@ -73,7 +74,7 @@ function Home() {
             <>
               <div>
                 <div className="h2">{sel.fullName}</div>
-                <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี</div>
+                <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี{sel.latestAssessment && <> · <span className="badge-pill" style={{ background: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}>{TOOL_TH[sel.latestAssessment.tool]} {sel.latestAssessment.score}/{sel.latestAssessment.maxScore} ({thaiDate(sel.latestAssessment.assessedAt)})</span></>}</div>
               </div>
               <Link href={`/doctor/patients/${sel.id}/access`} style={{ color: 'var(--c-primary)', fontWeight: 600 }}>การเข้าระบบและความยินยอม</Link>
               {hasHistory ? (

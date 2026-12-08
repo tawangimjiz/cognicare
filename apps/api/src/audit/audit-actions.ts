@@ -16,6 +16,9 @@ export const ALL_AUDIT_ACTIONS = [
   'consent.granted',
   'consent.revoked',
   'patient.created',
+  'patient.assessment.create',
+  'patient.assessment.view',
+  'patient.assessment.delete',
 ] as const;
 
 export type AuditAction = (typeof ALL_AUDIT_ACTIONS)[number];
@@ -38,4 +41,7 @@ export const AUDIT_LABEL_TH: Record<AuditAction, string> = {
   'consent.granted': 'ให้ความยินยอม',
   'consent.revoked': 'ยกเลิกความยินยอม',
   'patient.created': 'เพิ่มผู้ป่วย',
+  'patient.assessment.create': 'บันทึกผลแบบประเมิน',
+  'patient.assessment.view': 'ดูผลแบบประเมิน',
+  'patient.assessment.delete': 'ลบผลแบบประเมิน',
 };

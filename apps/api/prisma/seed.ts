@@ -48,6 +48,7 @@ async function main() {
   await prisma.gameSession.deleteMany();
   await prisma.cognitiveTrendSnapshot.deleteMany();
   await prisma.caregiverLink.deleteMany();
+  await prisma.clinicalAssessment.deleteMany();
   await prisma.patientProfile.deleteMany();
   await prisma.user.deleteMany();
 
@@ -143,6 +144,14 @@ async function main() {
       const s = addSession(user.id, 'spot', start, { complex_attention: vals[0], perceptual_motor: vals[2] });
       // DEMO0001: every 4th day carries a level and events; the cap (hardest spot found unaided) rises over time
       if (i === 0 && ago % 4 === 2) addSpotPlay(s, ((ago / 2) % 3) + 1, 0.68 - (0.09 * ago) / 46, false);
+    }
+    // DEMO0001: three fictional MoCA-Thai entries so the doctor report's game/assessment overlay has points
+    if (i === 0) {
+      await prisma.clinicalAssessment.createMany({
+        data: [[46, 19], [25, 20], [4, 21]].map(([ago, score]) => ({
+          patientId: user.id, tool: 'MoCA-Thai', score, maxScore: 30, assessedAt: dateOnly(ago), assessorId: doctor.id, note: 'ข้อมูลตัวอย่าง',
+        })),
+      });
     }
     // DEMO0001: two timed_out spot sessions (tier 3, no scores) with hard spots left unfound
     if (i === 0) {

@@ -46,7 +46,8 @@ describe('PatientsService.list', () => {
     expect(prisma.patientProfile.findMany.mock.calls[0][0].where).toEqual({ assignedDoctorId: 'd1' });
     expect(r).toHaveLength(3);
     expect(r[0]).toMatchObject({ id: 'a', fullName: 'สมชาย', status: 'watch', sessionsToday: 2, avgScore: 20, sparkline: [1, 2, 3, 4, 5, 6, 7] });
-    expect(Object.keys(r[0]).sort()).toEqual(['age', 'avgScore', 'baseline', 'current', 'fullName', 'id', 'lastSessionAt', 'sessionsToday', 'sparkline', 'status']);
+    expect(Object.keys(r[0]).sort()).toEqual(['age', 'avgScore', 'baseline', 'current', 'fullName', 'id', 'lastSessionAt', 'latestAssessment', 'sessionsToday', 'sparkline', 'status']);
+    expect(r[0].latestAssessment).toBeNull();
     expect(r[0].age).toBeGreaterThanOrEqual(69);
     expect(r[0].current).toEqual([10, 20, 0, 0, 30, 0]);
     expect(r[0].baseline).toEqual([5, 15, -5, -5, 25, -5]);
@@ -58,6 +59,16 @@ describe('PatientsService.list', () => {
     expect((await svc.list(caregiver, 'watch')).map((s) => s.id)).toEqual(['a']);
     expect(prisma.patientProfile.findMany.mock.calls[0][0].where).toEqual({ caregivers: { some: { caregiverId: 'c1' } } });
     expect((await svc.list(caregiver, undefined, ' SOM ')).map((s) => s.id)).toEqual(['b']);
+  });
+  it('latestAssessment = newest assessment (tool, score, maxScore, date only); query takes 1 newest', async () => {
+    const a = { tool: 'MoCA-Thai', score: 24, maxScore: 30, assessedAt: new Date('2026-03-01T00:00:00Z'), note: 'x', assessorId: 'd1' };
+    const { svc, prisma } = setup([prof('a', 'A', { assessments: [a] })], { a: progs.a });
+    const [r] = await svc.list(doctor);
+    expect(r.latestAssessment).toEqual({ tool: 'MoCA-Thai', score: 24, maxScore: 30, assessedAt: '2026-03-01' });
+    expect(prisma.patientProfile.findMany.mock.calls[0][0].include.assessments).toEqual({
+      orderBy: [{ assessedAt: 'desc' }, { createdAt: 'desc' }], take: 1,
+      select: { tool: true, score: true, maxScore: true, assessedAt: true },
+    });
   });
 });
 

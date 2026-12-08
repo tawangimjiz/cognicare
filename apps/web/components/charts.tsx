@@ -86,6 +86,43 @@ export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; ale
   );
 }
 
+export interface MocaPoint { t: number; score: number; maxScore: number; label: string }
+
+/**
+ * Daily mean of domain scores (0-100, left axis) with clinical assessment points (score/max x100, right axis).
+ * Right axis shows raw scores when every assessment shares one full score, else percent. Tooltips via <title>.
+ */
+export function ScoreMocaChart({ games, assessments, xLabel }: { games: { t: number; v: number; label: string }[]; assessments: MocaPoint[]; xLabel: (t: number) => string }) {
+  const W = 600, H = 220, L = 40, R = 548, T = 10, B = 190;
+  const ts = [...games.map((p) => p.t), ...assessments.map((p) => p.t)];
+  const t0 = Math.min(...ts), t1 = Math.max(...ts);
+  const x = (t: number) => (t1 === t0 ? (L + R) / 2 : L + ((t - t0) / (t1 - t0)) * (R - L));
+  const y = (pct: number) => B - (Math.max(0, Math.min(100, pct)) / 100) * (B - T);
+  const maxes = [...new Set(assessments.map((a) => a.maxScore))];
+  const right = (g: number) => (maxes.length === 1 ? String(Math.round((g / 100) * maxes[0] * 10) / 10) : `${g}%`);
+  const xTicks = t1 === t0 ? [t0] : [t0, t0 + (t1 - t0) / 2, t1];
+  const MOCA = 'var(--c-warning)';
+  return (
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="คะแนนเกมเฉลี่ยรายวันเทียบกับคะแนนแบบประเมินทางคลินิก">
+      {[0, 25, 50, 75, 100].map((g) => (
+        <g key={g}>
+          <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke="#F0F4F5" />
+          <text x={L - 6} y={y(g) + 4} fontSize="11" textAnchor="end" fill="var(--c-muted)">{g}</text>
+          {assessments.length > 0 && <text x={R + 6} y={y(g) + 4} fontSize="11" fill={MOCA}>{right(g)}</text>}
+        </g>
+      ))}
+      {games.length > 1 && <polyline fill="none" stroke="var(--c-primary)" strokeWidth="2.5" points={games.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} />}
+      {games.map((p) => <circle key={p.t} cx={x(p.t)} cy={y(p.v)} r="3.5" fill="var(--c-primary)"><title>{p.label}</title></circle>)}
+      {assessments.length > 1 && <polyline fill="none" stroke={MOCA} strokeWidth="2" strokeDasharray="6,4" points={assessments.map((a) => `${x(a.t).toFixed(1)},${y((a.score / a.maxScore) * 100).toFixed(1)}`).join(' ')} />}
+      {assessments.map((a, i) => {
+        const cx = x(a.t), cy = y((a.score / a.maxScore) * 100);
+        return <rect key={i} x={cx - 6} y={cy - 6} width="12" height="12" transform={`rotate(45 ${cx} ${cy})`} fill={MOCA} stroke="#fff" strokeWidth="1.5"><title>{a.label}</title></rect>;
+      })}
+      {xTicks.map((t, i) => <text key={i} x={x(t)} y="212" fontSize="11" textAnchor="middle" fill="var(--c-muted)">{xLabel(t)}</text>)}
+    </svg>
+  );
+}
+
 function polar(index: number, total: number, radius: number, cx: number, cy: number) {
   const angle = -Math.PI / 2 + index * ((2 * Math.PI) / total);
   return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
