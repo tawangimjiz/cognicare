@@ -50,6 +50,8 @@ async function main() {
   await prisma.user.deleteMany();
 
   const domId = (key: string) => DOMAINS.findIndex((d) => d.key === key) + 1;
+  const metricId = new Map<string, number>(); // `${gameId}:${domainId}` -> domain_score metric_id
+  for (const m of await prisma.metricDefinition.findMany({ where: { key: 'domain_score' } })) metricId.set(`${m.gameId}:${m.domainId}`, m.id);
 
   const hash = await bcrypt.hash('password123', 10);
   const pinHash = await bcrypt.hash('2468', 10);
@@ -68,7 +70,9 @@ async function main() {
     const dur = 5 * 60_000;
     sessions.push({ id, patientId, gameId: gameId[slug], difficultyTier: 1, startedAt: start, endedAt: new Date(start.getTime() + dur), totalDurationMs: dur, status: 'completed' });
     for (const [key, v] of Object.entries(vals)) {
-      scores.push({ id: randomUUID(), sessionId: id, domainId: domId(key), gameId: gameId[slug], rawScore: v, normalizedScore: v, errorRate: +((100 - v) / 200).toFixed(2), meanReactionTimeMs: 900 + (100 - v) * 10 });
+      const mid = metricId.get(`${gameId[slug]}:${domId(key)}`);
+      if (!mid) throw new Error(`no domain_score metric for ${slug}/${key}`);
+      scores.push({ id: randomUUID(), sessionId: id, domainId: domId(key), gameId: gameId[slug], metricId: mid, rawScore: v, normalizedScore: v, errorRate: +((100 - v) / 200).toFixed(2), meanReactionTimeMs: 900 + (100 - v) * 10 });
     }
   };
 
@@ -106,7 +110,8 @@ async function main() {
       const vals = DOMAINS.map((_, d) => value(p, d, k));
       daily[ago] = vals;
       const start = ago === 0 ? new Date(now.getTime() - 40 * 60_000) : new Date(Y, M, D - ago, 10, 0);
-      addSession(user.id, 'spot', start, Object.fromEntries(DOMAINS.map((d, di) => [d.key, vals[di]])));
+      // spot is scored only on the domains it has metric definitions for (reference_data migration)
+      addSession(user.id, 'spot', start, { complex_attention: vals[0], learning_memory: vals[4] });
     }
     // a few oneback sessions (complex_attention + executive_function)
     for (const ago of [1, 3, 6]) {

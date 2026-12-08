@@ -136,6 +136,7 @@ model GameSession {
   totalDurationMs Int?          @map("total_duration_ms")
   status          SessionStatus @default(in_progress) @map("session_status")
   metrics         Json?         @map("metrics")
+  clientVersion   String?       @map("client_version")
   events SessionEvent[]
   scores SessionScore[]
   @@index([patientId, startedAt])
@@ -150,6 +151,12 @@ model SessionEvent {
   reactionTimeMs Int?     @map("reaction_time_ms")
   payload        Json     @default("{}")
   occurredAt     DateTime @map("occurred_at") @db.Timestamptz
+  clientEventId  String?  @map("client_event_id") @db.Uuid
+  tMs            Int?     @map("t_ms")
+  x              Float?   @db.Real
+  y              Float?   @db.Real
+  spotId         Int?     @map("spot_id") @db.SmallInt
+  @@unique([sessionId, clientEventId])
   @@index([sessionId])
   @@map("session_events")
 }
@@ -160,9 +167,13 @@ model MetricDefinition {
   game        Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
   domainId    Int     @map("domain_id") @db.SmallInt
   domain      CognitiveDomain @relation(fields: [domainId], references: [id])
-  maxRawScore Float   @map("max_raw_score")
+  key         String
+  kind        String  @default("domain_score")   // domain_score | indicator
+  unit        String?
+  maxRawScore Float?  @map("max_raw_score")
   description String?
-  @@unique([gameId, domainId])
+  scores      SessionScore[]
+  @@unique([gameId, key, domainId])
   @@map("metric_definitions")
 }
 
@@ -174,12 +185,14 @@ model SessionScore {
   domain             CognitiveDomain @relation(fields: [domainId], references: [id])
   gameId             String   @map("game_id") @db.Uuid    // denormalized per report
   game               Game     @relation(fields: [gameId], references: [id])
+  metricId           Int      @map("metric_id")
+  metric             MetricDefinition @relation(fields: [metricId], references: [id])
   errorRate          Float?   @map("error_rate")
   meanReactionTimeMs Int?     @map("mean_reaction_time_ms")
   rawScore           Float    @map("raw_score")
-  normalizedScore    Float    @map("normalized_score")    // 0..100
+  normalizedScore    Float?   @map("normalized_score")    // 0..100; NULL for indicators
   computedAt         DateTime @default(now()) @map("computed_at") @db.Timestamptz
-  @@unique([sessionId, domainId])
+  @@unique([sessionId, metricId])
   @@index([gameId])
   @@map("session_scores")
 }

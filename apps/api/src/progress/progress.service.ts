@@ -27,7 +27,7 @@ export class ProgressService {
       this.prisma.gameSession.findMany({
         where: { patientId, status: 'completed' },
         orderBy: { startedAt: 'asc' },
-        select: { startedAt: true, totalDurationMs: true, scores: { select: { domainId: true, normalizedScore: true } } },
+        select: { startedAt: true, totalDurationMs: true, scores: { where: { metric: { kind: 'domain_score' } }, select: { domainId: true, normalizedScore: true } } },
       }),
       this.prisma.cognitiveTrendSnapshot.findMany({ where: { patientId }, orderBy: { periodStart: 'desc' } }),
     ]);
@@ -35,7 +35,7 @@ export class ProgressService {
     const today = dayIndex(now);
     // flat points: [dayIdx, domainId, score]
     const pts = sessions.flatMap((s) =>
-      s.scores.map((x) => ({ day: dayIndex(s.startedAt), d: x.domainId, v: x.normalizedScore })));
+      s.scores.map((x) => ({ day: dayIndex(s.startedAt), d: x.domainId, v: x.normalizedScore! })));
     const avgIn = (from: number, to: number, d?: number) =>
       mean(pts.filter((p) => p.day >= from && p.day <= to && (d === undefined || p.d === d)).map((p) => p.v));
     const firstDay = pts.length ? Math.min(...pts.map((p) => p.day)) : today;

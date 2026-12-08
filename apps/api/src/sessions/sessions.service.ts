@@ -11,11 +11,14 @@ import type { EndSessionDto, StartSessionDto } from './dto/session.dto';
 const domainKey = (id: number) => DOMAINS[id - 1].key;
 const domainId = (key: string) => DOMAINS.findIndex((d) => d.key === resolveDomainKey(key)) + 1;
 
-export const sessionInclude = { game: { select: { slug: true } }, scores: true } as const;
+/** Display/trend readers only ever see domain scores; indicators (raw values) stay out. */
+const domainScoresOnly = { metric: { kind: 'domain_score' } } as const;
+
+export const sessionInclude = { game: { select: { slug: true } }, scores: { where: domainScoresOnly } } as const;
 
 export function toSessionDto(s: any): SessionDto {
   const scores = (s.scores as any[]).map((x) => ({
-    domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore,
+    domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore as number,
     errorRate: x.errorRate ?? null, meanReactionTimeMs: x.meanReactionTimeMs ?? null,
   }));
   return {
@@ -59,9 +62,11 @@ export class SessionsService {
     }
     const ids = body.scores.map((s) => domainId(s.domain));
     if (ids.some((i) => i < 1) || new Set(ids).size !== ids.length) throw new BadRequestException('invalid or duplicate domain');
-    const metrics = await this.prisma.metricDefinition.findMany({ where: { gameId: session.gameId, domainId: { in: ids } } });
-    const maxByDomain = new Map(metrics.map((m) => [m.domainId, m.maxRawScore]));
-    if (ids.some((i) => !maxByDomain.has(i))) throw new BadRequestException('no metric definition for game/domain');
+    const metrics = await this.prisma.metricDefinition.findMany({
+      where: { gameId: session.gameId, domainId: { in: ids }, key: 'domain_score' },
+    });
+    const metricByDomain = new Map(metrics.map((m) => [m.domainId, m]));
+    if (ids.some((i) => !metricByDomain.has(i))) throw new BadRequestException('no metric definition for game/domain');
 
     const endedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
@@ -79,8 +84,8 @@ export class SessionsService {
       }
       await tx.sessionScore.createMany({
         data: body.scores.map((s, i) => ({
-          sessionId, gameId: session.gameId, domainId: ids[i], rawScore: s.rawScore,
-          normalizedScore: normalize(s.rawScore, maxByDomain.get(ids[i])!),
+          sessionId, gameId: session.gameId, domainId: ids[i], metricId: metricByDomain.get(ids[i])!.id, rawScore: s.rawScore,
+          normalizedScore: normalize(s.rawScore, metricByDomain.get(ids[i])!.maxRawScore!),
           errorRate: s.errorRate ?? null, meanReactionTimeMs: s.meanReactionTimeMs ?? null,
         })),
       });
@@ -110,15 +115,15 @@ export class SessionsService {
     const curStart = addDays(today, -6);
     const prevStart = addDays(today, -13);
     const rows = await this.prisma.sessionScore.findMany({
-      where: { domainId: { in: ids }, session: { patientId, status: 'completed', startedAt: { gte: prevStart } } },
+      where: { ...domainScoresOnly, domainId: { in: ids }, session: { patientId, status: 'completed', startedAt: { gte: prevStart } } },
       select: { domainId: true, normalizedScore: true, session: { select: { startedAt: true } } },
     });
     for (const id of ids) {
       const mine = rows.filter((r) => r.domainId === id);
       const cur = mine.filter((r) => r.session.startedAt >= curStart);
       const prev = mine.filter((r) => r.session.startedAt < curStart);
-      const curAvg = mean(cur.map((r) => r.normalizedScore)) ?? 0;
-      const { direction, flagged } = computeTrend(curAvg, mean(prev.map((r) => r.normalizedScore)));
+      const curAvg = mean(cur.map((r) => r.normalizedScore!)) ?? 0;
+      const { direction, flagged } = computeTrend(curAvg, mean(prev.map((r) => r.normalizedScore!)));
       const data = {
         periodEnd: today, avgNormalizedScore: round2(curAvg), sessionCount: cur.length,
         trendDirection: direction, flaggedForReview: flagged,

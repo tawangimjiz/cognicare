@@ -22,7 +22,7 @@ function setup(over: any = {}) {
       }),
       findMany: jest.fn(),
     },
-    metricDefinition: { findMany: jest.fn().mockResolvedValue([{ domainId: 5, maxRawScore: 100 }, { domainId: 1, maxRawScore: 100 }]) },
+    metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 100 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
     sessionScore: { findMany: jest.fn().mockResolvedValue([]) },
     cognitiveTrendSnapshot: { upsert: jest.fn() },
     $transaction: jest.fn((cb: any) => cb(tx)),
@@ -96,12 +96,12 @@ describe('SessionsService.end', () => {
     const { svc } = setup();
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'nope', rawScore: 1 }] }))).rejects.toBeInstanceOf(BadRequestException);
     await expect(svc.end(P, 's1', body({ scores: [{ domain: 'focus', rawScore: 1 }, { domain: 'focus', rawScore: 2 }] }))).rejects.toBeInstanceOf(BadRequestException);
-    const m = setup({ metricDefinition: { findMany: jest.fn().mockResolvedValue([{ domainId: 5, maxRawScore: 100 }]) } });
+    const m = setup({ metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 100 }]) } });
     await expect(m.svc.end(P, 's1', body() as any)).rejects.toBeInstanceOf(BadRequestException);
   });
   it('stores normalized scores + events, drops cache, bumps leaderboard, upserts snapshots', async () => {
     const { svc, tx, redis, prisma } = setup({
-      metricDefinition: { findMany: jest.fn().mockResolvedValue([{ domainId: 5, maxRawScore: 200 }, { domainId: 1, maxRawScore: 100 }]) },
+      metricDefinition: { findMany: jest.fn().mockResolvedValue([{ id: 15, domainId: 5, maxRawScore: 200 }, { id: 11, domainId: 1, maxRawScore: 100 }]) },
       sessionScore: {
         findMany: jest.fn().mockResolvedValue([
           { domainId: 5, normalizedScore: 30, session: { startedAt: new Date() } },
@@ -112,6 +112,9 @@ describe('SessionsService.end', () => {
     const dto = await svc.end(P, 's1', body({ events: [{ type: 'click', at: '2026-01-01T00:00:01Z', reactionTimeMs: 300 }, { type: 'hit', at: '2026-01-01T00:00:02Z', data: { a: 1 } }] }) as any);
     const scores = tx.sessionScore.createMany.mock.calls[0][0].data;
     expect(scores.map((s: any) => [s.domainId, s.normalizedScore])).toEqual([[5, 40], [1, 60]]);
+    expect(scores.map((s: any) => s.metricId)).toEqual([15, 11]);
+    expect(prisma.metricDefinition.findMany.mock.calls[0][0].where).toMatchObject({ key: 'domain_score' });
+    expect(prisma.sessionScore.findMany.mock.calls[0][0].where).toMatchObject({ metric: { kind: 'domain_score' } });
     expect(tx.sessionEvent.createMany.mock.calls[0][0].data).toHaveLength(2);
     expect(redis.client.del).toHaveBeenCalledWith(`cache:progress:${P}`);
     expect(redis.client.zadd).toHaveBeenCalledWith('lb:spot', 'GT', 70, P);

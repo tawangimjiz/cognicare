@@ -27,6 +27,12 @@ describe('ProgressService.compute', () => {
     expect(r.domains[0].trend).toBeNull();
   });
 
+  it('reads only domain scores (indicators excluded)', async () => {
+    const { svc, prisma } = setup([]);
+    await svc.compute('p', NOW);
+    expect(prisma.gameSession.findMany.mock.calls[0][0].select.scores.where).toEqual({ metric: { kind: 'domain_score' } });
+  });
+
   it('aggregates fixtures', async () => {
     const { svc } = setup(
       [
