@@ -63,7 +63,7 @@ export default function Rewards() {
   const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 
   const cellFor = (day: number | null, col: number) => {
-    if (day == null) return <div key={`b${col}`} role="gridcell" className="cc-cal-cell cc-cal-blank" />;
+    if (day == null) return <div key={`b${col}`} role="cell" className="cc-cal-cell cc-cal-blank" />;
     const games = gamesOn.get(day) ?? 0;
     const full = games >= DAILY_GOAL;
     const isToday = day === month.today;
@@ -74,7 +74,7 @@ export default function Rewards() {
     const cls = ['cc-cal-cell', day > month.today && 'cc-cal-future', col === 0 && 'cc-cal-sun', isToday && 'cc-cal-today']
       .filter(Boolean).join(' ');
     return (
-      <div key={day} role="gridcell" aria-label={aria} className={cls}>
+      <div key={day} role="cell" aria-label={aria} className={cls}>
         <span className="cc-cal-num" aria-hidden="true">{day}</span>
         {full && <span className="cc-cal-stamp" aria-hidden="true" />}
         {isToday && <span className="cc-cal-count" aria-hidden="true">{games}/{DAILY_GOAL}</span>}
@@ -97,7 +97,7 @@ export default function Rewards() {
               <h1 id="month" className="cc-rw-month">{month.monthYear}</h1>
               <span className="cc-rw-legend">ตราประทับ = วันที่เล่นครบ {DAILY_GOAL} เกม · จุด = จำนวนเกมที่เล่น</span>
             </div>
-            <div role="grid" aria-label={`ปฏิทินการฝึก ${month.monthYear}`} className="cc-cal">
+            <div role="table" aria-label={`ปฏิทินการฝึก ${month.monthYear}`} className="cc-cal">
               <div role="row" className="cc-cal-row">
                 {WEEKDAYS.map((w, i) => (
                   <div key={w} role="columnheader" className={i === 0 ? 'cc-cal-head cc-cal-sun' : 'cc-cal-head'}>{w}</div>

@@ -482,9 +482,10 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 }
 .cc-stamp-fresh{animation:cc-press .45s cubic-bezier(.3,1.4,.6,1);}
 @media (prefers-reduced-motion:reduce){ .cc-stamp-fresh{animation:none;} }
-.cc-statstrip{background:#fff; border-radius:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); overflow:hidden;}
+.cc-statstrip{background:#fff; border-radius:14px; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:hidden;}
+@media (min-width:1024px){ .cc-statstrip{grid-template-columns:repeat(4,minmax(0,1fr));} }
 /* dividers on each cell's left/top edge; the ones at the card edge are clipped, so wrapped rows stay correct */
-.cc-statstrip > *{padding:20px 24px; min-width:0; box-shadow:-1px 0 0 var(--cc-bg), 0 -1px 0 var(--cc-bg);}
+.cc-statstrip > *{padding:20px 24px; min-width:0; overflow-wrap:anywhere; box-shadow:-1px 0 0 var(--cc-bg), 0 -1px 0 var(--cc-bg);}
 .cc-list{list-style:none; margin:0; padding:0; background:#fff; border-radius:14px;}
 .cc-list li{display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 24px; border-bottom:1px solid var(--cc-bg);}
 .cc-list li:last-child{border-bottom:0;}
@@ -512,7 +513,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-game-name{font-family:var(--font-display),serif; font-weight:600; font-size:26px; line-height:1.25;}
 .cc-game-domain{color:var(--cc-muted); font-size:18px;}
 .cc-patient .cc-btn.cc-game-play{min-height:56px; padding:0 32px; font-size:20px; text-decoration:none;}
-.cc-game-soon{color:var(--cc-muted); font-size:18px; padding:0 8px;}
+.cc-game-soon{color:var(--cc-muted); font-size:18px;}
 .cc-stat-label{color:var(--cc-muted); font-size:18px;}
 .cc-stat-num{font-size:40px; line-height:1.2;}
 .cc-stat-text{font-size:26px; line-height:1.5;}
@@ -523,6 +524,9 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 @media (max-width:639px){
   .cc-home-sheet-body{padding:20px 20px 28px;}
   .cc-home-day{font-size:88px;}
+  .cc-home-stamps{gap:10px;}
+  .cc-stamp,.cc-stamp-empty{width:56px; height:56px;}
+  .cc-statstrip > *{padding:16px 18px;}
 }
 
 /* ---- patient rewards: month calendar + stamp badges ---- */
@@ -543,7 +547,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-cal-future{background:#F3F7F5; color:var(--cc-muted);}
 .cc-cal-sun,.cc-cal-today{color:var(--cc-red);}
 .cc-cal-today{outline:3px solid var(--cc-red); outline-offset:-3px;}
-.cc-cal-num{font-family:var(--font-display),serif; font-weight:600; font-size:clamp(16px,2vw,22px); line-height:1;}
+.cc-cal-num{font-family:var(--font-display),serif; font-weight:600; font-size:clamp(18px,2vw,22px); line-height:1;}
 .cc-cal-stamp{position:absolute; inset:14%; border-radius:50%; border:3px double var(--cc-red); transform:rotate(-8deg);}
 .cc-cal-count{font-size:18px; font-weight:600; line-height:1.3; color:var(--cc-red);}
 .cc-cal-dots{display:flex; gap:3px; margin-top:5px;}
@@ -580,6 +584,8 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
   .cc-cal-dots{gap:2px; margin-top:3px;}
   .cc-cal-dots > span{width:5px; height:5px;}
   .cc-rw-streak-num{font-size:52px;}
+  .cc-badges{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .cc-badge{padding:16px 12px;}
 }
 
 /* ---- patient games hub, game page, settings ---- */
