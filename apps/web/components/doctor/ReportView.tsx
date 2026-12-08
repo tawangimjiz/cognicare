@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { DOMAINS, GAMES, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
+import { DOMAINS, GAMES, INDICATOR_TH, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 import { Icon } from '../Icon';
@@ -129,7 +129,7 @@ export function ReportView({ patientId }: { patientId: string }) {
                           return (
                             <tr key={`${m.game}:${m.key}`}>
                               <td>{gameName(m.game)}</td>
-                              <td>{m.key}</td>
+                              <td>{INDICATOR_TH[m.key] ?? m.key}</td>
                               <td style={{ fontWeight: 600 }}>{last ? (last.z > 0 ? '+' : '') + last.z.toFixed(1) : '-'}</td>
                               <td style={{ color: !last || last.z === 0 ? 'var(--c-muted)' : last.z > 0 ? 'var(--c-success)' : 'var(--c-danger)' }}>
                                 {!last ? 'ยังไม่มีค่าฐาน' : last.z > 0 ? 'ดีกว่าค่าฐาน' : last.z < 0 ? 'แย่กว่าค่าฐาน' : 'เท่ากับค่าฐาน'}

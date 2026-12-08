@@ -1,6 +1,7 @@
 'use client';
 import { useState, type KeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { DOMAINS, type DomainKey } from '@cognicare/shared';
 import { Icon } from '../components/Icon';
 
 const LANDING_TABS = [
@@ -14,25 +15,25 @@ const LANDING_TABS = [
     points: ['ดูแนวโน้มคะแนนรายด้านเทียบกับค่าฐาน (Baseline) ของผู้ป่วยแต่ละคนเอง', 'รับการแจ้งเตือนเมื่อผลต่ำกว่าค่าฐานของตัวเองต่อเนื่องหลายรอบ', 'สร้างรายงานความก้าวหน้าเพื่อใช้ประกอบการรักษา'] },
 ];
 
-const STAGES = [
+const HOW_IT_WORKS = [
   { step: 'วัดอะไร', name: 'ผลการเล่นแต่ละรอบ', text: 'ความถูกต้อง เวลาในการตอบสนอง และการใช้คำใบ้ แยกตามด้านของสมองที่แต่ละเกมฝึก', focus: false },
   { step: 'เทียบกับอะไร', name: 'ค่าฐานของตัวเอง', text: 'ค่าเฉลี่ยจาก 3 รอบแรกของผู้เล่นคนเดียวกัน ไม่นำไปเทียบกับคนอื่น', focus: true },
   { step: 'ใช้อย่างไร', name: 'ดูแนวโน้ม', text: 'แพทย์และผู้ดูแลเห็นว่าผลรอบหลังสูงกว่า ใกล้เคียง หรือต่ำกว่าค่าฐานของตัวเอง', focus: false },
 ];
-const CRITERIA = [
+const WHAT_IT_DOES = [
   'บันทึกผลการเล่นทุกรอบโดยอัตโนมัติ ไม่ต้องกรอกข้อมูลเอง',
   'แสดงผลเป็นแนวโน้มเทียบกับค่าฐานของตัวเอง',
   'แจ้งแพทย์หรือผู้ดูแลเมื่อผลต่ำกว่าค่าฐานของตัวเองต่อเนื่องหลายรอบ',
   'ใช้ประกอบการประเมินของแพทย์ ไม่ใช่การวินิจฉัยและไม่ใช้แทนการตรวจทางคลินิก',
 ];
-const DOMAINS = [
-  { icon: 'target', name: 'สมาธิจดจ่อ', text: 'เผลอลืมสิ่งที่กำลังทำ เช่น ต้มน้ำทิ้งไว้แล้วลืม' },
-  { icon: 'bulb', name: 'การวางแผนและตัดสินใจ', text: 'คิดวิเคราะห์ช้าลง แก้ปัญหาที่ซับซ้อนได้ยากขึ้น' },
-  { icon: 'brain', name: 'การเรียนรู้และความจำ', text: 'ลืมนัดหมาย ลืมชื่อคนรู้จัก พูดหรือถามซ้ำ' },
-  { icon: 'message', name: 'ภาษา', text: 'นึกคำไม่ออก เลือกใช้คำไม่ถูก พูดวนซ้ำ' },
-  { icon: 'compass', name: 'การรับรู้เชิงพื้นที่', text: 'หลงทางง่าย จำเส้นทางที่เคยคุ้นเคยไม่ได้' },
-  { icon: 'smile', name: 'การรับรู้ทางสังคม', text: 'วิตกกังวล ซึมเศร้า หรืออารมณ์แปรปรวนง่าย' },
-];
+const DOMAIN_TEXT: Record<DomainKey, string> = {
+  complex_attention: 'การจดจ่อและคงความใส่ใจกับสิ่งที่ทำ รวมถึงการแบ่งความสนใจ',
+  executive_function: 'การวางแผน การตัดสินใจ และการจำข้อมูลไว้ใช้ขณะทำงาน',
+  perceptual_motor: 'การรับรู้ภาพและตำแหน่ง และการประสานตากับมือ',
+  language: 'การเข้าใจและใช้ถ้อยคำ เช่น การนึกคำและการเรียกชื่อสิ่งของ',
+  learning_memory: 'การเรียนรู้ข้อมูลใหม่และการระลึกถึงข้อมูลนั้นในภายหลัง',
+  social_cognition: 'การรับรู้อารมณ์และการตีความสถานการณ์ทางสังคม',
+};
 const PRINCIPLES = [
   { icon: 'check', text: 'กดผิดไม่หักคะแนน เน้นกำลังใจมากกว่าการลงโทษ' },
   { icon: 'bulb', text: 'มีคำใบ้ช่วยเหลือเสมอเมื่อติด' },
@@ -64,7 +65,7 @@ export default function Landing() {
             <div className="brand-name" style={{ fontSize: '1.15rem' }}>CogniCare</div>
           </div>
           <nav className="lp-links" aria-label="ส่วนของหน้า">
-            <a href="#what">MCI คืออะไร</a><a href="#types">ประเภทของ MCI</a><a href="#platform">แพลตฟอร์มของเรา</a>
+            <a href="#what">MCI คืออะไร</a><a href="#platform">แพลตฟอร์มของเรา</a>
           </nav>
           <button className="btn btn-primary btn-sm" onClick={() => openLogin()}>เข้าสู่ระบบ</button>
         </div>
@@ -87,7 +88,7 @@ export default function Landing() {
           <div className="lp-head"><h2>MCI คืออะไร</h2>
             <p>ภาวะความบกพร่องทางการรู้คิดเล็กน้อย (Mild Cognitive Impairment) คือภาวะที่อยู่ระหว่างการเสื่อมของสมองตามวัยปกติกับโรคสมองเสื่อม สมองทำงานลดลงมากกว่าที่คาดตามอายุ แต่ยังทำกิจวัตรประจำวันได้เองโดยไม่ต้องพึ่งผู้อื่น</p></div>
           <div className="lp-spectrum">
-            {STAGES.map((st) => (
+            {HOW_IT_WORKS.map((st) => (
               <div key={st.step} className={'lp-stage' + (st.focus ? ' focus' : '')}>
                 <div className="lp-step">{st.step}</div><h3>{st.name}</h3><p>{st.text}</p>
                 {st.focus && <span className="lp-window">เทียบกับตัวเอง</span>}
@@ -96,28 +97,16 @@ export default function Landing() {
           </div>
           <p className="lp-note">CogniCare ใช้เกมฝึกสมองเก็บข้อมูลการเล่นจริงอย่างต่อเนื่อง แล้วแสดงเป็นแนวโน้มเทียบกับค่าฐานของตัวเอง เพื่อให้แพทย์และผู้ดูแลเห็นการเปลี่ยนแปลงระหว่างการนัดตรวจ</p>
           <div className="lp-criteria"><h3>สิ่งที่ CogniCare ทำ</h3><ol>
-            {CRITERIA.map((c, i) => <li key={c}><span className="lp-num">{i + 1}</span><span>{c}</span></li>)}
+            {WHAT_IT_DOES.map((c, i) => <li key={c}><span className="lp-num">{i + 1}</span><span>{c}</span></li>)}
           </ol></div>
         </div></section>
 
-        <section id="types" className="lp-section"><div className="lp-wrap">
-          <div className="lp-head"><h2>MCI มี 4 ประเภท</h2>
-            <p>แบ่งด้วยคำถามสองข้อ: ความจำบกพร่องหรือไม่ และบกพร่องเพียงด้านเดียวหรือหลายด้าน</p></div>
-          <div className="lp-matrix" role="table" aria-label="ประเภทของ MCI">
-            <div className="lp-axis lp-corner" role="columnheader"></div>
-            <div className="lp-axis lp-col-axis" role="columnheader">บกพร่องด้านเดียว<small>Single Domain</small></div>
-            <div className="lp-axis lp-col-axis" role="columnheader">บกพร่องหลายด้าน<small>Multiple Domain</small></div>
-            <div className="lp-axis lp-row-axis" role="rowheader">ความจำบกพร่อง<small>Amnestic MCI</small></div>
-            <div className="lp-cell" role="cell"><span className="lp-code">aMCI-sd</span><p>ความจำบกพร่องเพียงด้านเดียว</p><span className="lp-flag">พบบ่อยที่สุด · เสี่ยงต่ออัลไซเมอร์สูงสุด</span></div>
-            <div className="lp-cell" role="cell"><span className="lp-code">aMCI-md</span><p>ความจำบกพร่องร่วมกับด้านอื่น เช่น ภาษาหรือการใช้เหตุผล</p></div>
-            <div className="lp-axis lp-row-axis" role="rowheader">ด้านอื่นที่ไม่ใช่ความจำ<small>Non-Amnestic MCI</small></div>
-            <div className="lp-cell" role="cell"><span className="lp-code">naMCI-sd</span><p>บกพร่องด้านเดียวที่ไม่ใช่ความจำ เช่น ภาษา หรือการรับรู้เชิงพื้นที่</p></div>
-            <div className="lp-cell" role="cell"><span className="lp-code">naMCI-md</span><p>บกพร่องหลายด้านพร้อมกัน โดยความจำยังปกติ</p></div>
-          </div>
-          <div className="lp-head" style={{ margin: '56px 0 0' }}><h2 style={{ fontSize: '1.35rem' }}>6 ด้านของสมองที่ MCI อาจส่งผล</h2><p>ตามเกณฑ์ DSM-5 อาการที่พบได้ในชีวิตประจำวัน</p></div>
+        <section id="domains" className="lp-section"><div className="lp-wrap">
+          <div className="lp-head"><h2>6 ด้านของการรู้คิดตาม DSM-5 ที่ CogniCare ใช้จัดกลุ่มผลการเล่น</h2>
+            <p>ผลของแต่ละเกมถูกจัดเข้ากับด้านที่เกมนั้นฝึก เพื่อดูแนวโน้มรายด้านเทียบกับค่าฐานของตัวเอง</p></div>
           <div className="lp-domains" style={{ marginTop: 20 }}>
             {DOMAINS.map((d) => (
-              <div className="lp-domain" key={d.name}><div className="game-icon"><Icon name={d.icon} size={20} /></div><div><b>{d.name}</b><p>{d.text}</p></div></div>
+              <div className="lp-domain" key={d.key}><div className="game-icon"><Icon name={d.icon} size={20} /></div><div><b>{d.th}</b><p>{DOMAIN_TEXT[d.key]}</p></div></div>
             ))}
           </div>
         </div></section>
@@ -149,7 +138,7 @@ export default function Landing() {
 
         <section className="lp-wrap" style={{ paddingBottom: 24 }}>
           <div className="lp-cta"><h2>เริ่มฝึกสมองวันละไม่กี่นาที</h2>
-            <p>ฝึกสม่ำเสมอในช่วง MCI คือโอกาสที่ดีที่สุดในการชะลอการดำเนินของโรค</p>
+            <p>เล่นสม่ำเสมอ แพทย์และผู้ดูแลจะเห็นแนวโน้มเทียบกับค่าฐานของคุณเอง</p>
             <button className="btn" onClick={() => openLogin('patient')}>เริ่มต้นใช้งาน</button></div>
         </section>
       </main>

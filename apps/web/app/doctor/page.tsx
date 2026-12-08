@@ -86,14 +86,14 @@ function Home() {
                         <thead><tr><th>วันที่</th><th>เกม</th><th>คะแนน</th><th>เวลา</th><th>สถานะ</th></tr></thead>
                         <tbody>
                           {rows.map((s) => {
-                            const pass = s.score >= 60;
+                            const pass = s.status === 'completed';
                             return (
                               <tr key={s.id}>
                                 <td>{formatDate(s.startedAt)}</td>
                                 <td>{GAMES.find((g) => g.id === s.gameId)?.name ?? s.gameId}</td>
                                 <td style={{ fontWeight: 600 }}>{Math.round(s.score)}</td>
                                 <td>{Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000))} นาที</td>
-                                <td><span className="status-chip" style={{ background: pass ? 'var(--c-success-bg)' : 'var(--c-warning-bg)', color: pass ? 'var(--c-success)' : 'var(--c-warning)' }}>{pass ? 'ผ่าน' : 'ต้องพัฒนา'}</span></td>
+                                <td><span className="status-chip" style={{ background: pass ? 'var(--c-success-bg)' : 'var(--c-danger-bg)', color: pass ? 'var(--c-success)' : 'var(--c-danger)' }}>{pass ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์'}</span></td>
                               </tr>
                             );
                           })}

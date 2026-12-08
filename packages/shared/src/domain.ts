@@ -48,6 +48,20 @@ export const GAMES: GameDef[] = [
   { id: 'maze', name: 'เขาวงกต 3D', domainIdx: 2, icon: 'compass', ready: false, ai: false },
 ];
 
+/** Thai labels for indicator keys (doctor report); fall back to the key when missing. */
+export const INDICATOR_TH: Record<string, string> = {
+  vigilance_decrement: 'ความแม่นยำที่ลดลงช่วงท้าย',
+  inter_find_interval_slope: 'แนวโน้มเวลาที่ใช้หาแต่ละจุด',
+  idle_count: 'จำนวนครั้งที่หยุดนิ่ง',
+  idle_total_ms: 'เวลาหยุดนิ่งรวม',
+  late_miss_ratio: 'สัดส่วนการแตะผิดช่วงท้าย',
+  oneback_accuracy: 'ความแม่นยำ One Back',
+  oneback_mean_rt_ms: 'เวลาตอบสนองเฉลี่ย',
+  oneback_hit_rate: 'อัตราตอบถูกเมื่อเป็นภาพซ้ำ',
+  oneback_false_alarm_rate: 'อัตราตอบผิดเมื่อไม่ใช่ภาพซ้ำ',
+  oneback_d_prime: 'ค่า d′ (ความไวในการแยกแยะ)',
+};
+
 export const STATUS_META: Record<PatientStatus, StatusMeta> = {
   watch: { color: '#C0392B', bg: '#FDECEA', icon: 'alert', label: 'ต่ำกว่าค่าฐาน ควรติดตาม' },
   improving: { color: '#1E8F5E', bg: '#E9F8F0', icon: 'trendup', label: 'สูงกว่าค่าฐาน' },

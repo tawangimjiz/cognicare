@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 // Committee rule: no stage ("ระยะ") or diagnosis-like wording in the product. Only explicit disclaimers are allowed.
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TARGETS = ['apps/web/app', 'apps/web/components', 'apps/api/src', 'apps/api/prisma/seed.ts'];
-const FORBIDDEN = /ระยะ|วินิจฉัย|severity/i;
+const TARGETS = ['apps/web/app', 'apps/web/components', 'apps/web/lib', 'apps/api/src', 'apps/api/prisma/seed.ts', 'packages/shared/src'];
+const FORBIDDEN = /ระยะ|วินิจฉัย|severity|ชะลอ|อัลไซเมอร์|เสี่ยงต่อ|aMCI|naMCI/i;
 const ALLOWED = /ไม่ใช่การวินิจฉัย|ไม่ได้วินิจฉัย|ไม่ใช่เกณฑ์วินิจฉัย/;
 const EXT = /\.(tsx?|mjs|js|css)$/;
 
