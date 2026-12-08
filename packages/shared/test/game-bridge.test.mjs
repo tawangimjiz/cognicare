@@ -62,3 +62,10 @@ test('event data may be an object, not an array', () => {
   assert.ok(parseGameMessage(ev({ a: 1 }), 'spot'));
   assert.equal(parseGameMessage(ev([1]), 'spot'), null);
 });
+
+test('session:event optional tMs/x/y/spotId validation', () => {
+  const ev = (extra) => ({ ...base, type: 'session:event', event: { type: 'tap_hit', at: '2026-01-01T00:00:00Z', ...extra } });
+  const ok = ev({ tMs: 1200, x: -10.5, y: 20, spotId: 3 });
+  assert.deepEqual(parseGameMessage(ok, 'spot'), ok);
+  for (const bad of [{ tMs: -1 }, { spotId: 1.5 }, { x: 'a' }, { tMs: 1.5 }, { spotId: -1 }]) assert.equal(parseGameMessage(ev(bad), 'spot'), null);
+});

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { GAMES, parseGameMessage } from '@cognicare/shared';
+import { GAMES, IDLE_THRESHOLD_MS, parseGameMessage } from '@cognicare/shared';
 import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, HostToGame, SessionDto, StartSessionResponse } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
 import { ApiError } from '../lib/api';
@@ -70,7 +70,7 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
       try {
         switch (m.type) {
           case 'ready':
-            post({ v: 1, source: 'cognicare-host', type: 'init', settings: h.settings, locale: 'th' });
+            post({ v: 1, source: 'cognicare-host', type: 'init', settings: h.settings, locale: 'th', idleMs: IDLE_THRESHOLD_MS });
             break;
           case 'session:start': {
             const r = await h.onStart(m.tier);

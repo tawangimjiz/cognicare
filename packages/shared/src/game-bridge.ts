@@ -1,6 +1,11 @@
 import type { Tier, AccessibilitySettings, EndSessionBody, GameSlug, SessionDto, SessionEventInput } from './api-types';
 
 export const BRIDGE_VERSION = 1;
+export const STREAM_EVENT_TYPES = ['session_start', 'tap_hit', 'tap_miss', 'hint_used', 'idle', 'pause', 'resume', 'session_end'] as const;
+export type StreamEventType = (typeof STREAM_EVENT_TYPES)[number];
+export const LEGACY_EVENT_TYPES = ['hit', 'miss', 'hint', 'trial', 'tap'] as const;
+export const IDLE_THRESHOLD_MS = 10000;
+export const MAX_STREAM_BATCH = 200;
 
 export type GameToHost =
   | { v: 1; source: 'cognicare-game'; gameId: GameSlug; type: 'ready' }
@@ -10,8 +15,9 @@ export type GameToHost =
   | { v: 1; source: 'cognicare-game'; gameId: GameSlug; type: 'exit' };
 
 export type HostToGame =
-  | { v: 1; source: 'cognicare-host'; type: 'init'; settings: AccessibilitySettings; locale: 'th' }
+  | { v: 1; source: 'cognicare-host'; type: 'init'; settings: AccessibilitySettings; locale: 'th'; idleMs: number }
   | { v: 1; source: 'cognicare-host'; type: 'session:started'; sessionId: string }
+  | { v: 1; source: 'cognicare-host'; type: 'session:queued' }
   | { v: 1; source: 'cognicare-host'; type: 'session:saved'; session: SessionDto }
   | { v: 1; source: 'cognicare-host'; type: 'error'; message: string };
 
@@ -25,6 +31,7 @@ type Rec = Record<string, unknown>;
 const isRec = (x: unknown): x is Rec => typeof x === 'object' && x !== null && !Array.isArray(x);
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const optNum = (x: unknown) => x === undefined || isNum(x);
+const optNonNegInt = (x: unknown) => x === undefined || (isNum(x) && Number.isInteger(x) && x >= 0);
 
 function depthOk(x: unknown, d: number): boolean {
   if (typeof x === 'number') return Number.isFinite(x); // 1e400 parses to Infinity and would be stored as null
@@ -45,6 +52,7 @@ export function isValidMetrics(m: unknown): boolean {
 
 function validEvent(e: unknown): boolean {
   return isRec(e) && typeof e.type === 'string' && typeof e.at === 'string' && optNum(e.reactionTimeMs) &&
+    optNonNegInt(e.tMs) && optNonNegInt(e.spotId) && optNum(e.x) && optNum(e.y) &&
     (e.data === undefined || isRec(e.data));
 }
 
