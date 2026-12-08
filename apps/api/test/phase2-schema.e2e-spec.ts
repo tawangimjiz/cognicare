@@ -41,10 +41,12 @@ describe('phase2 schema (event log, metric kinds, metric_id)', () => {
     }
   });
 
-  it('every session_scores row points at a domain_score definition of its own game and domain', async () => {
+  it('every session_scores row has a metric of its own game and domain; normalized_score is set only for domain_score', async () => {
     const [r] = await prisma.$queryRawUnsafe<{ bad: bigint }[]>(
       `SELECT count(*) AS bad FROM session_scores s LEFT JOIN metric_definitions m ON m.metric_id = s.metric_id
-       WHERE m.metric_id IS NULL OR m.kind <> 'domain_score' OR m.game_id <> s.game_id OR m.domain_id <> s.domain_id`);
+       WHERE m.metric_id IS NULL OR m.game_id <> s.game_id OR m.domain_id <> s.domain_id
+          OR (m.kind = 'domain_score' AND s.normalized_score IS NULL)
+          OR (m.kind = 'indicator' AND s.normalized_score IS NOT NULL)`);
     expect(Number(r.bad)).toBe(0);
   });
 
