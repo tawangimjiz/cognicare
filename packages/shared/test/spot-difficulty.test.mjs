@@ -51,11 +51,22 @@ test('weekly series: Bangkok Monday weeks, cumulative, Sunday 23:30 in that week
     { endedAt: '2026-12-06T16:30:00Z', attempts: a }, // Sun 23:30 Bangkok -> week of 2026-11-30
     { endedAt: '2026-12-01T03:00:00Z', attempts: a },
     { endedAt: '2026-11-30T03:00:00Z', attempts: a },
+    { endedAt: '2026-12-06T18:00:00Z', attempts: a }, // Mon 01:00 Bangkok -> next week (UTC would say previous)
     { endedAt: '2026-12-07T01:00:00Z', attempts: att(0.9, 5, 5) }, // Mon 08:00 Bangkok -> next week
   ];
   const out = weeklyThresholdSeries(sessions, '2026-12-09T05:00:00Z');
   assert.deepEqual(out, [
     { weekStart: '2026-11-30', threshold: 0.4, sessions: 3 },
-    { weekStart: '2026-12-07', threshold: 1, sessions: 4 },
+    { weekStart: '2026-12-07', threshold: 1, sessions: 5 },
   ]);
+});
+
+test('5/5 found at difficulty 0.7 gives threshold 0.8 (float epsilon)', () => {
+  assert.equal(difficultyThreshold([att(0.7, 2, 2), att(0.7, 2, 2), att(0.7, 1, 1)]), 0.8);
+});
+
+test('tap_hit without tMs is found with null foundAtMs', () => {
+  const r = spotResults([ev('tap_hit', null, 0), ev('session_end', 1000)], 2, 1000);
+  assert.equal(r[0].found, true);
+  assert.equal(r[0].foundAtMs, null);
 });

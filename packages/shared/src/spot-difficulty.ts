@@ -72,7 +72,7 @@ const mondayLocal = (ms: number): number => {
 };
 const isoDate = (localMs: number): string => new Date(localMs).toISOString().slice(0, 10);
 
-/** One point per Bangkok week from the first session to today; each evaluated at the end of its week. */
+/** One point per Bangkok week from the first session to today; each evaluated at the end of its week. `sessions` is the window size (<= windowSessions) used for that point. */
 export function weeklyThresholdSeries(
   sessions: { endedAt: string; attempts: SpotAttempt[] }[],
   todayIso: string,
