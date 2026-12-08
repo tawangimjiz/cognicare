@@ -61,6 +61,24 @@ test('weekly series: Bangkok Monday weeks, cumulative, Sunday 23:30 in that week
   ]);
 });
 
+test('weekly series: a week without its own session is a gap (null, 0), not carried forward', () => {
+  const a = att(0.3, 5, 5);
+  const sessions = [
+    { endedAt: '2026-11-16T03:00:00Z', attempts: a },
+    { endedAt: '2026-11-17T03:00:00Z', attempts: a },
+    { endedAt: '2026-11-18T03:00:00Z', attempts: a },
+    { endedAt: '2026-11-30T16:59:00Z', attempts: a }, // Mon 23:59 Bangkok of 2026-11-30 week (UTC still Mon)
+    { endedAt: '2026-11-29T17:30:00Z', attempts: a }, // Mon 00:30 Bangkok -> 2026-11-30 week (UTC says Sun of the empty week)
+  ];
+  const out = weeklyThresholdSeries(sessions, '2026-12-09T05:00:00Z');
+  assert.deepEqual(out, [
+    { weekStart: '2026-11-16', threshold: 0.4, sessions: 3 },
+    { weekStart: '2026-11-23', threshold: null, sessions: 0 },
+    { weekStart: '2026-11-30', threshold: 0.4, sessions: 5 },
+    { weekStart: '2026-12-07', threshold: null, sessions: 0 },
+  ]);
+});
+
 test('5/5 found at difficulty 0.7 gives threshold 0.8 (float epsilon)', () => {
   assert.equal(difficultyThreshold([att(0.7, 2, 2), att(0.7, 2, 2), att(0.7, 1, 1)]), 0.8);
 });

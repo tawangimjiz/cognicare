@@ -72,7 +72,8 @@ const mondayLocal = (ms: number): number => {
 };
 const isoDate = (localMs: number): string => new Date(localMs).toISOString().slice(0, 10);
 
-/** One point per Bangkok week from the first session to today; each evaluated at the end of its week. `sessions` is the window size (<= windowSessions) used for that point. */
+/** One point per Bangkok week from the first session to today; each evaluated at the end of its week. `sessions` is the window size (<= windowSessions) used for that point.
+ *  A week with no session of its own is a gap: threshold null, sessions 0 (the last window is not carried forward). */
 export function weeklyThresholdSeries(
   sessions: { endedAt: string; attempts: SpotAttempt[] }[],
   todayIso: string,
@@ -87,7 +88,12 @@ export function weeklyThresholdSeries(
   const last = mondayLocal(Date.parse(todayIso));
   const out: { weekStart: string; threshold: number | null; sessions: number }[] = [];
   for (let w = mondayLocal(sorted[0].t); w <= last; w += WEEK) {
+    const weekStartUtc = w - TZ_OFFSET;
     const weekEndUtc = w + WEEK - TZ_OFFSET;
+    if (!sorted.some((s) => s.t >= weekStartUtc && s.t < weekEndUtc)) {
+      out.push({ weekStart: isoDate(w), threshold: null, sessions: 0 });
+      continue;
+    }
     const win = sorted.filter((s) => s.t < weekEndUtc).slice(-o.windowSessions);
     out.push({ weekStart: isoDate(w), threshold: difficultyThreshold(win.map((s) => s.attempts), o), sessions: win.length });
   }
