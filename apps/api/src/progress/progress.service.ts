@@ -33,7 +33,7 @@ export class ProgressService {
       select: { startedAt: true },
     });
     const counts = new Map<number, number>();
-    for (const r of rows) counts.set(dayIndex(r.startedAt), (counts.get(dayIndex(r.startedAt)) ?? 0) + 1);
+    for (const r of rows) { const d = dayIndex(r.startedAt); counts.set(d, (counts.get(d) ?? 0) + 1); }
     const days = [...counts].sort((a, b) => a[0] - b[0])
       .map(([d, games]) => ({ date: new Date(d * DAY).toISOString().slice(0, 10), games }));
     return { month, days };

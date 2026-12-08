@@ -122,10 +122,23 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
 
   it('month calendar: shape, bad month 400, other patient 403', async () => {
     const me = (await http().get('/api/auth/me').set(auth('patient')).expect(200)).body.id;
-    const ok = await http().get(`/api/progress/${me}/calendar?month=2026-12`).set(auth('patient')).expect(200);
-    expect(ok.body.month).toBe('2026-12');
-    expect(Array.isArray(ok.body.days)).toBe(true);
-    for (const d of ok.body.days) expect(d).toEqual({ date: expect.stringMatching(/^2026-12-\d\d$/), games: expect.any(Number) });
+    // one completed session now, so the current Bangkok month is known to hold at least one day
+    const start = await http().post('/api/sessions').set(auth('patient')).send({ gameId: 'spot', tier: 1 }).expect(201);
+    const sid = start.body.sessionId as string;
+    try {
+      await http().put(`/api/sessions/${sid}`).set(auth('patient')).send({
+        status: 'completed', totalDurationMs: 1000, scores: [{ domain: 'focus', rawScore: 50 }],
+      }).expect(200);
+      const today = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10); // Asia/Bangkok date
+      const month = today.slice(0, 7);
+      const ok = await http().get(`/api/progress/${me}/calendar?month=${month}`).set(auth('patient')).expect(200);
+      expect(ok.body.month).toBe(month);
+      expect(ok.body.days.length).toBeGreaterThanOrEqual(1);
+      for (const d of ok.body.days) expect(d).toEqual({ date: expect.stringMatching(new RegExp(`^${month}-\\d\\d$`)), games: expect.any(Number) });
+      expect(ok.body.days.find((d: any) => d.date === today)?.games).toBeGreaterThanOrEqual(1);
+    } finally {
+      await prisma.gameSession.deleteMany({ where: { id: sid } });
+    }
     await http().get(`/api/progress/me/calendar?month=2026-12`).set(auth('patient')).expect(200);
     await http().get(`/api/progress/me/calendar?month=2026-13`).set(auth('patient')).expect(400);
     await http().get(`/api/progress/me/calendar`).set(auth('patient')).expect(400);
