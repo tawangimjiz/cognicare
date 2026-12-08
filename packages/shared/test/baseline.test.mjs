@@ -19,18 +19,26 @@ test('sample SD and direction', () => {
 
 test('higher-is-worse metric flips sign (idle_count)', () => {
   const mean = 2;
-  const sdFloor = sdFloorFor('indicator', mean);
-  near(sdFloor, 0.2);
+  const sdFloor = sdFloorFor('indicator', 'idle_count', mean);
+  near(sdFloor, 1);
   const b = computeBaseline([2, 2, 2], { sessions: 3, sdFloor });
-  near(b.sd, 0.2);
-  near(zScore(3, b, false), -5);
-  near(zScore(3, b, true), 5);
+  near(b.sd, 1);
+  near(zScore(3, b, false), -1);
+  near(zScore(3, b, true), 1);
 });
 
-test('sdFloorFor', () => {
-  assert.equal(sdFloorFor('domain_score', 80), 5);
-  assert.equal(sdFloorFor('indicator', 0), 1e-6);
-  near(sdFloorFor('indicator', -50), 5);
+test('baseline mean 0 does not explode z (idle_count [0,0,0] then 1)', () => {
+  const b = computeBaseline([0, 0, 0], { sessions: 3, sdFloor: sdFloorFor('indicator', 'idle_count', 0) });
+  near(zScore(1, b, false), -1);
+});
+
+test('sdFloorFor per metric', () => {
+  assert.equal(sdFloorFor('domain_score', 'attention', 80), 5);
+  const f = { idle_count: 1, idle_total_ms: 2000, vigilance_decrement: 0.05, late_miss_ratio: 0.05, oneback_accuracy: 0.05,
+    oneback_hit_rate: 0.05, oneback_false_alarm_rate: 0.05, inter_find_interval_slope: 500, oneback_mean_rt_ms: 100, oneback_d_prime: 0.25 };
+  for (const [k, v] of Object.entries(f)) assert.equal(sdFloorFor('indicator', k, 0), v, k);
+  near(sdFloorFor('indicator', 'unknown', 0), 0.05);
+  near(sdFloorFor('indicator', 'unknown', -50), 5);
 });
 
 test('fewer than sessions values gives null; only first N used', () => {

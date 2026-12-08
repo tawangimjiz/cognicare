@@ -154,12 +154,12 @@ export function ReportView({ patientId }: { patientId: string }) {
                       <thead><tr><th>เกม</th><th>ตัวชี้วัด</th><th>z ล่าสุด</th><th>เทียบกับค่าฐาน</th></tr></thead>
                       <tbody>
                         {indicators.map((m) => {
-                          const last = m.points[m.points.length - 1];
+                          const last = m.points.filter((p) => !p.inBaseline).at(-1);
                           return (
                             <tr key={`${m.game}:${m.key}`}>
                               <td>{gameName(m.game)}</td>
                               <td>{INDICATOR_TH[m.key] ?? m.key}</td>
-                              <td style={{ fontWeight: 600 }}>{last ? (last.z > 0 ? '+' : '') + last.z.toFixed(1) : '-'}</td>
+                              <td style={{ fontWeight: 600 }}>{last ? (last.z < -5 ? '< −5' : last.z > 5 ? '> +5' : (last.z > 0 ? '+' : '') + last.z.toFixed(1)) : '-'}</td>
                               <td style={{ color: !last || last.z === 0 ? 'var(--c-muted)' : last.z > 0 ? 'var(--c-success)' : 'var(--c-danger)' }}>
                                 {!last ? 'ยังไม่มีค่าฐาน' : last.z > 0 ? 'ดีกว่าค่าฐาน' : last.z < 0 ? 'แย่กว่าค่าฐาน' : 'เท่ากับค่าฐาน'}
                               </td>

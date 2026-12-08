@@ -226,7 +226,9 @@ git-ignored `apps/api/.env`.
 still works as long as `HN_LOOKUP_KEY` exists. If `HN_LOOKUP_KEY` is lost, login by HN is impossible until each patient's HN is
 set again (`PUT /patients/:id/hn`, which writes a new hash). Changing a key does not re-encrypt or re-hash existing rows.
 
-`BASELINE_SESSIONS`, `ALERT_Z` and `ALERT_CONSECUTIVE` are read by the API (defaults above; see `docs/METRICS.md`). `docker-compose.prod.yml` does not pass them through yet, so in Docker the defaults apply unless you add them under the `api` service's `environment`.
+`BASELINE_SESSIONS`, `ALERT_Z` and `ALERT_CONSECUTIVE` are read by the API (defaults above; see `docs/METRICS.md`). `docker-compose.prod.yml` passes them through to the API (same defaults when unset).
+
+The research CSV is built in memory (fine at the current scale). Audit-log IPs come from `req.ip`; if a reverse proxy is added in front of the API, set Express `trust proxy` so the client IP, not the proxy's, is recorded.
 
 ### Research export key and permission (Phase 4)
 

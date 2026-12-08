@@ -1,8 +1,23 @@
 export interface BaselineOpts { sessions: number; sdFloor: number }
 export interface Baseline { mean: number; sd: number; n: number }
 
-export function sdFloorFor(kind: 'domain_score' | 'indicator', mean: number): number {
-  return kind === 'domain_score' ? 5 : Math.max(0.1 * Math.abs(mean), 1e-6);
+/** Per-metric SD floors in the metric's native unit (a fixed floor, so a baseline mean near 0 cannot blow z up). */
+const SD_FLOORS: Record<string, number> = {
+  idle_count: 1,
+  idle_total_ms: 2000,
+  vigilance_decrement: 0.05,
+  late_miss_ratio: 0.05,
+  oneback_accuracy: 0.05,
+  oneback_hit_rate: 0.05,
+  oneback_false_alarm_rate: 0.05,
+  inter_find_interval_slope: 500,
+  oneback_mean_rt_ms: 100,
+  oneback_d_prime: 0.25,
+};
+
+export function sdFloorFor(kind: 'domain_score' | 'indicator', key: string, mean: number): number {
+  if (kind === 'domain_score') return 5;
+  return SD_FLOORS[key] ?? Math.max(0.1 * Math.abs(mean), 0.05);
 }
 
 /** values chronological; null until opts.sessions values exist. */

@@ -7,6 +7,15 @@ import { AppModule } from '../src/app.module';
 import { pseudonym } from '../src/research/research-csv';
 
 // Dev DB; fictional patients/doctors are created here and removed in finally.
+// age band of a birth date as of today, computed independently of the production helper
+function expectedBand(dob: string): string {
+  const [y, m, d] = dob.split('-').map(Number);
+  const t = new Date();
+  const age = t.getFullYear() - y - ((t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d)) ? 1 : 0);
+  const lo = Math.floor(age / 5) * 5;
+  return `${lo}-${lo + 4}`;
+}
+
 describe('Research consent + pseudonymous export (e2e)', () => {
   let app: INestApplication;
   const prisma = new PrismaClient();
@@ -166,7 +175,7 @@ describe('Research consent + pseudonymous export (e2e)', () => {
     const mine = rows.filter((x) => x[0] === pa).map((x) => Object.fromEntries(header.map((h, i) => [h, x[i]])));
     expect(mine).toHaveLength(2); // in_progress excluded
     expect(mine[0]).toMatchObject({
-      age_band: '70-74', game: 'spot', tier: '2', status: 'completed', session_date: '2026-12-08', total_duration_ms: '90000',
+      age_band: expectedBand('1955-03-01'), game: 'spot', tier: '2', status: 'completed', session_date: '2026-12-08', total_duration_ms: '90000',
       client_version: CV, perceptual_motor: '70', complex_attention: '65', idle_count: '3', executive_function: '', vigilance_decrement: '',
     });
     expect(mine[1]).toMatchObject({ status: 'timed_out', session_date: '2026-12-09', complex_attention: '55.5', perceptual_motor: '' });

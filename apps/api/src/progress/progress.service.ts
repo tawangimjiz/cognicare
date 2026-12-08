@@ -96,7 +96,7 @@ export class ProgressService {
     const metrics = [...byMetric].sort((a, b) => a[0] - b[0]).map(([, { def, pts }]): BaselineTrendMetric => {
       const kind = def.kind as BaselineTrendMetric['kind'];
       const values = pts.map((p) => p.value);
-      const sdFloor = sdFloorFor(kind, mean(values.slice(0, config.baselineSessions)) ?? 0);
+      const sdFloor = sdFloorFor(kind, def.key, mean(values.slice(0, config.baselineSessions)) ?? 0);
       const baseline = computeBaseline(values, { sessions: config.baselineSessions, sdFloor });
       return {
         game: def.game.slug as GameSlug, key: def.key, domain: DOMAINS[def.domainId - 1].key, kind, higherIsBetter: def.higherIsBetter,
