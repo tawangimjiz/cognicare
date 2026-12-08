@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DOMAINS, type DomainKey, type CalendarResponse, type DomainProgress, type ProgressResponse } from '@cognicare/shared';
+import { DOMAINS, type DomainKey, type CalendarResponse, type DifficultyThresholdResponse, spotResults, weeklyThresholdSeries, type SpotAttempt, type DomainProgress, type ProgressResponse } from '@cognicare/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { DAY, dayIndex, mean, startOfDay } from '../scoring/dates';
@@ -37,6 +37,35 @@ export class ProgressService {
     const days = [...counts].sort((a, b) => a[0] - b[0])
       .map(([d, games]) => ({ date: new Date(d * DAY).toISOString().slice(0, 10), games }));
     return { month, days };
+  }
+
+  /** Weekly Spot difficulty threshold (v2 scores); sessions without stream events or level spots are skipped. */
+  async difficultyThreshold(patientId: string, now = new Date()): Promise<DifficultyThresholdResponse> {
+    const rows = await this.prisma.gameSession.findMany({
+      where: { patientId, status: 'completed', game: { slug: 'spot' }, levelId: { not: null }, endedAt: { not: null } },
+      orderBy: { endedAt: 'asc' },
+      select: {
+        endedAt: true, totalDurationMs: true,
+        level: { select: { spots: { where: { formulaVersion: 'v2' }, orderBy: { spotIndex: 'asc' }, select: { spotIndex: true, difficultyScore: true } } } },
+        events: { select: { type: true, tMs: true, spotId: true, reactionTimeMs: true, payload: true } },
+      },
+    });
+    const sessions: { endedAt: string; attempts: SpotAttempt[] }[] = [];
+    for (const r of rows) {
+      const spots = r.level?.spots ?? [];
+      if (!r.endedAt || !spots.length) continue;
+      const events = r.events.map((e) => ({ ...e, payload: e.payload as Record<string, unknown> | null }));
+      const results = spotResults(events, Math.max(...spots.map((s) => s.spotIndex)) + 1, r.totalDurationMs ?? 0);
+      if (!results) continue;
+      sessions.push({
+        endedAt: r.endedAt.toISOString(),
+        attempts: spots.map((s) => {
+          const res = results[s.spotIndex];
+          return { difficulty: s.difficultyScore, found: res.found && !res.hintUsed };
+        }),
+      });
+    }
+    return { formulaVersion: 'v2', points: weeklyThresholdSeries(sessions, now.toISOString()) };
   }
 
   async compute(patientId: string, now = new Date()): Promise<ProgressResponse> {

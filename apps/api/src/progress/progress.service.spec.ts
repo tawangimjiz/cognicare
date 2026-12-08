@@ -129,3 +129,47 @@ describe('ProgressService.calendar', () => {
     expect(r.days).toEqual([{ date: '2026-12-02', games: 1 }, { date: '2026-12-09', games: 1 }]);
   });
 });
+
+describe('ProgressService.difficultyThreshold', () => {
+  const NOW2 = new Date('2026-12-09T05:00:00Z');
+  const ev = (spots: number[]) => [
+    ...spots.map((i, k) => ({ type: 'tap_hit', tMs: 1000 + k * 500, spotId: i, reactionTimeMs: null, payload: null })),
+    { type: 'session_end', tMs: 20000, spotId: null, reactionTimeMs: null, payload: null },
+  ];
+  const spots = (n: number, d = 0.55) => Array.from({ length: n }, (_, i) => ({ spotIndex: i, difficultyScore: d }));
+  const session = (day: number, level: { spots: any[] } | null, events: any[]) => ({
+    endedAt: new Date(Date.UTC(2026, 11, day, 5)), totalDurationMs: 20000, level, events,
+  });
+  const run = async (sessions: any[]) => {
+    const prisma: any = { gameSession: { findMany: jest.fn().mockResolvedValue(sessions) } };
+    const svc = new ProgressService(prisma, {} as any);
+    return { res: await svc.difficultyThreshold('p', NOW2), prisma };
+  };
+
+  it('builds a point from sessions with events and v2 spots', async () => {
+    const all = [0, 1, 2, 3, 4];
+    const { res, prisma } = await run([1, 2, 3].map((d) => session(d, { spots: spots(5) }, ev(all))));
+    expect(res.formulaVersion).toBe('v2');
+    expect(res.points.at(-1)).toEqual({ weekStart: '2026-12-07', threshold: 0.6, sessions: 3 });
+    const q = prisma.gameSession.findMany.mock.calls[0][0];
+    expect(q.where).toMatchObject({ patientId: 'p', status: 'completed', game: { slug: 'spot' } });
+    expect(q.select.level.select.spots.where).toEqual({ formulaVersion: 'v2' });
+  });
+
+  it('skips sessions without stream events', async () => {
+    const { res } = await run([1, 2, 3].map((d) => session(d, { spots: spots(5) }, [])));
+    expect(res.points).toEqual([]);
+  });
+
+  it('skips sessions whose level has no v2 spots', async () => {
+    const { res } = await run([session(1, { spots: [] }, ev([0])), session(2, null, ev([0]))]);
+    expect(res.points).toEqual([]);
+  });
+
+  it('hinted spots do not count as found', async () => {
+    const hint = (i: number) => ({ type: 'hint_used', tMs: 500, spotId: i, reactionTimeMs: null, payload: null });
+    const hinted = [...ev([0, 1, 2, 3, 4]), hint(0), hint(1)];
+    const { res } = await run([1, 2, 3].map((d) => session(d, { spots: spots(5) }, hinted)));
+    expect(res.points.at(-1)!.threshold).toBeNull(); // 9/15 found without hints < 0.8
+  });
+});

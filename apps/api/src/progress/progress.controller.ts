@@ -30,6 +30,16 @@ export class ProgressController {
     return this.progress.calendar(pid, month);
   }
 
+  @Get(':userId/difficulty-threshold')
+  async difficultyThreshold(@CurrentUser() user: AuthUser, @Param('userId') userId: string, @Req() req: { ip?: string }) {
+    const pid = this.access.resolvePatientId(user, userId);
+    await this.access.assertCanAccessPatient(user, pid);
+    if (user.role !== 'patient') {
+      await this.audit.log({ actor: user, action: 'patient.view.progress', patientId: pid, ip: req.ip ?? null });
+    }
+    return this.progress.difficultyThreshold(pid);
+  }
+
   @Get(':userId')
   async get(@CurrentUser() user: AuthUser, @Param('userId') userId: string, @Req() req: { ip?: string }) {
     const pid = this.access.resolvePatientId(user, userId);
