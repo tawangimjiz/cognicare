@@ -85,6 +85,11 @@ export const PAIRS = [
   { name: 'staff ±1 SD band on white', fg: L.band, bg: L.white, usage: 'decorative', reason: 'the band is explained in text and the value is printed beside each bar' },
   { name: 'staff unplayed day (bg) on white', fg: cc.bg, bg: L.white, usage: 'decorative', reason: 'played days are the ink squares; the count is in the aria-label' },
   { name: 'staff logout border on ink', fg: L.staffLogout, bg: cc.ink, usage: 'decorative', reason: 'border of a button that carries its own text label' },
+  // ---- .cc-staff (doctor report charts) ----
+  { name: 'report assessment marker / right-axis label (c-warning) on white', fg: c.warning, bg: L.white, usage: 'text' },
+  { name: 'report z-chart baseline line (green) on ±1 SD band', fg: cc.green, bg: L.band, usage: 'ui' },
+  { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on ±1 SD band', fg: '#0E7490', bg: L.band, usage: 'ui' },
+  { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on white', fg: '#0E7490', bg: L.white, usage: 'ui' },
   // ---- legacy doctor tokens (--c-*), still used until Tasks 2-4 migrate ----
   { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
   { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },

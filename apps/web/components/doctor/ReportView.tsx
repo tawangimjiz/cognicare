@@ -1,11 +1,12 @@
 'use client';
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { DOMAINS, GAMES, INDICATOR_TH, type AssessmentDto, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { MONTHS, TOOL_TH, formatDate, thaiDate } from '../../lib/format';
 import { Icon } from '../Icon';
-import { ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, type MocaPoint, type ZSeries } from '../charts';
+import { MOCA_COLOR, ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, type MocaPoint, type ZSeries } from '../charts';
 import { AssessmentsPanel } from './AssessmentsPanel';
 
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
@@ -47,6 +48,14 @@ function dailyGameMeans(bt: BaselineTrendResponse) {
   });
 }
 
+function Legend({ items }: { items: { label: string; color: string }[] }) {
+  return (
+    <ul className="cc-rp-legend">
+      {items.map((s) => <li key={s.label}><span className="cc-rp-swatch" style={{ background: s.color }} />{s.label}</li>)}
+    </ul>
+  );
+}
+
 export function ReportView({ patientId }: { patientId: string }) {
   const [r, setR] = useState<ReportResponse | null>(null);
   const [err, setErr] = useState('');
@@ -59,180 +68,211 @@ export function ReportView({ patientId }: { patientId: string }) {
   const [asmts, setAsmts] = useState<AssessmentDto[] | null>(null);
   const [asErr, setAsErr] = useState('');
   const { user } = useAuth();
-  const loadAssessments = () => api.assessments(patientId).then((l) => { setAsmts(l); setAsErr(''); }).catch((e) => setAsErr(e.message));
+  // Stale-response guard: every response is applied only if it was fetched for the patient still on screen.
+  const shown = useRef(patientId);
+  const loadAssessments = (id = patientId) => api.assessments(id)
+    .then((l) => { if (shown.current === id) { setAsmts(l); setAsErr(''); } })
+    .catch((e) => { if (shown.current === id) setAsErr(e.message); });
 
   useEffect(() => {
+    const id = patientId;
+    shown.current = id;
+    const live = () => shown.current === id;
     setR(null); setErr(''); setPage(0);
-    api.report(patientId).then(setR).catch((e) => setErr(e.message));
+    api.report(id).then((v) => { if (live()) setR(v); }).catch((e) => { if (live()) setErr(e.message); });
     setDt(null); setDtErr('');
-    api.difficultyThreshold(patientId).then(setDt).catch((e) => setDtErr(e.message));
+    api.difficultyThreshold(id).then((v) => { if (live()) setDt(v); }).catch((e) => { if (live()) setDtErr(e.message); });
     setBt(null); setBtErr('');
-    api.baselineTrend(patientId).then(setBt).catch((e) => setBtErr(e.message));
+    api.baselineTrend(id).then((v) => { if (live()) setBt(v); }).catch((e) => { if (live()) setBtErr(e.message); });
     setAsmts(null); setAsErr('');
-    loadAssessments();
+    loadAssessments(id);
   }, [patientId]);
 
-  if (err) return <div className="muted">{err}</div>;
-  if (!r) return null;
+  if (err) return <div className="cc-card cc-dh-msg" role="alert"><p>{err}</p></div>;
+  if (!r) return <div className="cc-card cc-dh-msg" role="status">กำลังโหลด...</div>;
 
   const to = new Date(r.to), from = new Date(r.from);
   const total = Math.max(1, Math.ceil(r.sessions.length / PAGE_SIZE));
   const cur = Math.min(page, total - 1);
   const rows = r.sessions.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
-  const axis = [[10, 0], [155, 7], [300, 15], [445, 22], [560, 29]].map(([x, i]) => {
-    const d = new Date(to); d.setDate(d.getDate() - (29 - i)); return { x, label: short(d) };
+  // 30 daily points on x = 10..590; tick days 0, 7, 15, 22, 29
+  const dayX = (k: number, n: number) => 10 + (k / (n - 1)) * 580;
+  const axis = [0, 7, 15, 22, 29].map((i, k, all) => {
+    const d = new Date(to); d.setDate(d.getDate() - (29 - i));
+    return { x: dayX(i, 30), label: short(d), anchor: (k === 0 ? 'start' : k === all.length - 1 ? 'end' : 'middle') as 'start' | 'end' | 'middle' };
   });
+  const p = r.patient, la = p.latestAssessment;
 
   return (
     <>
-      <style>{`@media print{.app-dock,.no-print{display:none !important;}}`}</style>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div className="h1">รายงานความก้าวหน้า — {r.patient.fullName}</div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="badge-pill" style={{ background: '#fff', border: '1px solid var(--c-border)', color: 'var(--c-text)' }}>
-            {short(from)} – {formatDate(to)}
-          </div>
-          <button className="btn btn-navy no-print" onClick={() => window.print()}><Icon name="download" size={16} /> Export PDF</button>
+      <div className="cc-rp-head">
+        <div>
+          <Link href={`/doctor?p=${patientId}`} className="cc-rp-back no-print">กลับไปภาพรวม</Link>
+          <p className="cc-muted">
+            {p.age != null && `${p.age} ปี, `}
+            {la ? `${TOOL_TH[la.tool]} ล่าสุด ${fmt1(la.score)}/${fmt1(la.maxScore)} คะแนน (${thaiDate(la.assessedAt)})` : 'ยังไม่มีผลแบบประเมิน'}
+          </p>
+          <h1 className="cc-dh-h1">รายงานความก้าวหน้า {p.fullName}</h1>
+          <p className="cc-muted">ช่วงข้อมูล {short(from)} – {formatDate(to)}</p>
         </div>
+        <button className="cc-btn cc-btn-outline no-print" onClick={() => window.print()}><Icon name="download" size={20} /> บันทึกเป็น PDF</button>
       </div>
-      <div className="domain-boxes">
-        {r.progress.domains.map((p, i) => {
-          const d = DOMAINS[i], ch = Math.round(p.changePct);
-          return (
-            <div key={d.key} className="card domain-box">
-              <div className="muted" style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 5 }}><Icon name={d.icon} size={14} color={d.color} /> {d.th}</div>
-              <div className="h2" style={{ color: d.color }}>{Math.round(p.current)}</div>
-              <div style={{ fontSize: '0.8rem', color: ch >= 0 ? 'var(--c-success)' : 'var(--c-danger)', display: 'flex', alignItems: 'center', gap: 3 }}>
-                <Icon name={ch >= 0 ? 'trendup' : 'minuscircle'} size={12} /> {Math.abs(ch)}%
-              </div>
-              <Sparkline points={p.series.slice(-7)} width="100%" height={26} color={d.color} />
-            </div>
-          );
-        })}
-      </div>
-      <div className="card">
-        <div className="h2" style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> แนวโน้ม 30 วันที่ผ่านมา</div>
-        <svg width="100%" height="220" viewBox="0 0 600 220" style={{ maxWidth: '100%' }}>
-          {[10, 55, 100, 145, 190].map((y) => <line key={y} x1="10" y1={y} x2="590" y2={y} stroke="#F0F4F5" />)}
-          {r.progress.domains.map((p, i) => !hidden[DOMAINS[i].th] && p.series.length > 1 && (
-            <polyline key={i} fill="none" stroke={DOMAINS[i].color} strokeWidth="2.5"
-              points={p.series.map((v, k) => `${(10 + (k / (p.series.length - 1)) * 580).toFixed(1)},${(190 - (v / 100) * 180).toFixed(1)}`).join(' ')} />
-          ))}
-          {axis.map((a) => <text key={a.x} x={a.x} y="212" fontSize="12" fill="var(--c-muted)">{a.label}</text>)}
-        </svg>
-        <div className="legend-row" style={{ marginTop: 14, justifyContent: 'center' }}>
-          {DOMAINS.map((d) => (
-            <button key={d.key} className="legend-chip" data-visible={!hidden[d.th]} onClick={() => setHidden({ ...hidden, [d.th]: !hidden[d.th] })}>
-              <span className="dot" style={{ width: 10, height: 10, background: d.color }} />{d.th}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="card">
-        <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> แนวโน้มเทียบกับค่าฐานของตัวเอง</div>
-        {btErr ? <div className="muted">{btErr}</div>
-          : !bt ? <div className="muted">กำลังโหลด...</div>
-          : !bt.metrics.some((m) => m.baseline) ? <div className="muted">ยังไม่มีค่าฐาน (ต้องเล่นอย่างน้อย {bt.config.baselineSessions} รอบ)</div>
-          : (() => {
-            const series = zSeries(bt);
-            const indicators = bt.metrics.filter((m) => m.kind === 'indicator');
+
+      <div className="cc-rp-row">
+        <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-z">
+          <h2 id="rp-z" className="cc-dh-h2">แนวโน้มเทียบกับค่าฐานของตัวเอง</h2>
+          {btErr ? <p className="cc-muted">{btErr}</p>
+            : !bt ? <p className="cc-muted" role="status">กำลังโหลด...</p>
+            : !bt.metrics.some((m) => m.baseline) ? <p className="cc-muted">ยังไม่มีค่าฐาน (ต้องเล่นอย่างน้อย {bt.config.baselineSessions} รอบ)</p>
+            : (() => {
+              const series = zSeries(bt);
+              const indicators = bt.metrics.filter((m) => m.kind === 'indicator');
+              return (
+                <>
+                  <p className="cc-muted">
+                    ค่าฐานคือค่าเฉลี่ยจาก {bt.config.baselineSessions} รอบแรกของผู้ป่วยเอง ค่าติดลบคือแย่กว่าค่าฐาน
+                    แถบเขียวคือช่วงปกติของคนนี้ (±1 SD) เส้นประคือ ±{bt.config.alertZ} SD
+                    {' '}(SD คือหน่วยที่บอกว่าห่างจากค่าฐานเท่าไร เทียบกับความแกว่งปกติของคนนี้)
+                  </p>
+                  {series.length ? (
+                    <>
+                      <ZTrendChart series={series} alertZ={bt.config.alertZ} xLabel={(t) => short(new Date(t))} />
+                      <Legend items={series} />
+                    </>
+                  ) : <p className="cc-muted">มีค่าฐานแล้ว ยังไม่มีรอบที่เล่นหลังช่วงค่าฐาน</p>}
+                  {indicators.length > 0 && (
+                    <details className="cc-rp-details">
+                      <summary>ตัวชี้วัดย่อย</summary>
+                      <p className="cc-muted">z คือจำนวน SD ที่ห่างจากค่าฐาน ค่าที่เกิน ±5 แสดงเป็น &lt; −5 หรือ &gt; +5</p>
+                      <div className="cc-table-wrap" role="region" aria-label="ตารางตัวชี้วัดย่อย" tabIndex={0}>
+                        <table className="cc-table">
+                          <thead><tr><th scope="col">เกม</th><th scope="col">ตัวชี้วัด</th><th scope="col" className="cc-num">z ล่าสุด</th><th scope="col">เทียบกับค่าฐาน</th></tr></thead>
+                          <tbody>
+                            {indicators.map((m) => {
+                              const last = m.points.filter((q) => !q.inBaseline).at(-1);
+                              const tone = !last || last.z === 0 ? 'var(--cc-muted)' : last.z > 0 ? 'var(--cc-green)' : 'var(--cc-red)';
+                              return (
+                                <tr key={`${m.game}:${m.key}`}>
+                                  <td>{gameName(m.game)}</td>
+                                  <td>{INDICATOR_TH[m.key] ?? m.key}</td>
+                                  <td className="cc-num"><b>{last ? (last.z < -5 ? '< −5' : last.z > 5 ? '> +5' : (last.z > 0 ? '+' : '') + last.z.toFixed(1)) : '-'}</b></td>
+                                  <td style={{ color: tone, fontWeight: 600 }}>
+                                    {!last ? 'ยังไม่มีค่าฐาน' : last.z > 0 ? 'ดีกว่าค่าฐาน' : last.z < 0 ? 'แย่กว่าค่าฐาน' : 'เท่ากับค่าฐาน'}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </details>
+                  )}
+                </>
+              );
+            })()}
+        </section>
+
+        <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-moca">
+          <h2 id="rp-moca" className="cc-dh-h2">คะแนนเกมเทียบกับผลแบบประเมินทางคลินิก</h2>
+          <p className="cc-muted">เส้นสีกรมท่าคือค่าเฉลี่ยคะแนนรายด้านของเกมในแต่ละวัน (แกนซ้าย 0–100) จุดสีน้ำตาลคือผลแบบประเมิน (แกนขวา) ใช้ดูแนวโน้มประกอบกัน</p>
+          {(() => {
+            const games = bt ? dailyGameMeans(bt) : [];
+            const points: MocaPoint[] = (asmts ?? []).map((a) => ({
+              t: Date.parse(`${a.assessedAt}T00:00:00Z`), tool: a.tool, score: a.score, maxScore: a.maxScore,
+              label: `${thaiDate(a.assessedAt)} · ${TOOL_TH[a.tool]} ${fmt1(a.score)}/${fmt1(a.maxScore)}`,
+            })).sort((a, b) => a.t - b.t);
+            if (!games.length && !points.length) {
+              return <p className="cc-muted">{(!bt && !btErr) || (!asmts && !asErr) ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูลคะแนนเกมหรือผลแบบประเมิน'}</p>;
+            }
             return (
               <>
-                <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>ค่าฐาน = ค่าเฉลี่ยจาก {bt.config.baselineSessions} รอบแรกของผู้ป่วยเอง · ค่าติดลบ = แย่กว่าค่าฐาน · เส้นประ = ±{bt.config.alertZ} SD</div>
-                {series.length ? (
-                  <>
-                    <ZTrendChart series={series} alertZ={bt.config.alertZ} xLabel={(t) => short(new Date(t))} />
-                    <div className="legend-row" style={{ marginTop: 14, justifyContent: 'center' }}>
-                      {series.map((s) => <span key={s.label} className="legend-chip"><span className="dot" style={{ width: 10, height: 10, background: s.color }} />{s.label}</span>)}
-                    </div>
-                  </>
-                ) : <div className="muted">มีค่าฐานแล้ว ยังไม่มีรอบที่เล่นหลังช่วงค่าฐาน</div>}
-                {indicators.length > 0 && (
-                  <details style={{ marginTop: 14 }}>
-                    <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: 48, display: 'flex', alignItems: 'center' }}>ตัวชี้วัดย่อย</summary>
-                    <table className="data-table">
-                      <thead><tr><th>เกม</th><th>ตัวชี้วัด</th><th>z ล่าสุด</th><th>เทียบกับค่าฐาน</th></tr></thead>
-                      <tbody>
-                        {indicators.map((m) => {
-                          const last = m.points.filter((p) => !p.inBaseline).at(-1);
-                          return (
-                            <tr key={`${m.game}:${m.key}`}>
-                              <td>{gameName(m.game)}</td>
-                              <td>{INDICATOR_TH[m.key] ?? m.key}</td>
-                              <td style={{ fontWeight: 600 }}>{last ? (last.z < -5 ? '< −5' : last.z > 5 ? '> +5' : (last.z > 0 ? '+' : '') + last.z.toFixed(1)) : '-'}</td>
-                              <td style={{ color: !last || last.z === 0 ? 'var(--c-muted)' : last.z > 0 ? 'var(--c-success)' : 'var(--c-danger)' }}>
-                                {!last ? 'ยังไม่มีค่าฐาน' : last.z > 0 ? 'ดีกว่าค่าฐาน' : last.z < 0 ? 'แย่กว่าค่าฐาน' : 'เท่ากับค่าฐาน'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </details>
-                )}
+                <ScoreMocaChart games={games} assessments={points} xLabel={(t) => thaiDate(utcIso(t))} />
+                <Legend items={[{ label: 'คะแนนเกมเฉลี่ยรายวัน', color: 'var(--cc-ink)' }, { label: 'ผลแบบประเมิน', color: MOCA_COLOR }]} />
               </>
             );
           })()}
+        </section>
       </div>
-      <div className="card">
-        <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> คะแนนเกมเทียบกับผลแบบประเมินทางคลินิก</div>
-        <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>เส้นสีน้ำเงิน = ค่าเฉลี่ยคะแนนรายด้านของเกมในแต่ละวัน (แกนซ้าย 0–100) · จุดสีส้ม = ผลแบบประเมิน (แกนขวา) · ใช้ดูแนวโน้มประกอบกัน</div>
-        {(() => {
-          const games = bt ? dailyGameMeans(bt) : [];
-          const points: MocaPoint[] = (asmts ?? []).map((a) => ({
-            t: Date.parse(`${a.assessedAt}T00:00:00Z`), tool: a.tool, score: a.score, maxScore: a.maxScore,
-            label: `${thaiDate(a.assessedAt)} · ${TOOL_TH[a.tool]} ${fmt1(a.score)}/${fmt1(a.maxScore)}`,
-          })).sort((a, b) => a.t - b.t);
-          if (!games.length && !points.length) {
-            return <div className="muted">{(!bt && !btErr) || (!asmts && !asErr) ? 'กำลังโหลด...' : 'ยังไม่มีข้อมูลคะแนนเกมหรือผลแบบประเมิน'}</div>;
-          }
-          return (
-            <>
-              <ScoreMocaChart games={games} assessments={points} xLabel={(t) => thaiDate(utcIso(t))} />
-              <div className="legend-row" style={{ marginTop: 14, justifyContent: 'center' }}>
-                <span className="legend-chip"><span className="dot" style={{ width: 10, height: 10, background: 'var(--c-primary)' }} />คะแนนเกมเฉลี่ยรายวัน</span>
-                <span className="legend-chip"><span className="dot" style={{ width: 10, height: 10, background: 'var(--c-warning)' }} />ผลแบบประเมิน</span>
-              </div>
-            </>
-          );
-        })()}
-      </div>
-      <div className="card">
-        <div className="h2" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> ผลแบบประเมินทางคลินิก</div>
-        <AssessmentsPanel patientId={patientId} items={asmts} error={asErr} canEdit={user?.role === 'doctor'} onChange={loadAssessments} />
-      </div>
-      <div className="card">
-        <div className="h2" style={{ marginBottom: 6, display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="barchart" size={18} /> ระดับความยากที่หาเจอได้สม่ำเสมอ</div>
-        <div className="muted" style={{ fontSize: '0.82rem', marginBottom: 12 }}>ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด — ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย</div>
-        {dtErr ? <div className="muted">{dtErr}</div>
-          : !dt ? <div className="muted">กำลังโหลด...</div>
-          : dt.points.every((p) => p.threshold === null) ? <div className="muted">{dt.points.some((p) => p.sessions >= 3) ? 'ยังไม่มีช่วงความยากที่หาเจอได้อย่างน้อย 80% จาก 10 รอบล่าสุด' : 'ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ'}</div>
-          : <ThresholdLine color="var(--c-primary)" points={dt.points.map((p) => { const [, m, d] = p.weekStart.split('-').map(Number); return { label: `${d} ${MONTHS[m - 1]}`, value: p.threshold }; })} />}
-      </div>
-      <div className="card" style={{ overflowX: 'auto' }}>
-        <table className="data-table" style={{ minWidth: 560 }}>
-          <thead><tr><th>วันที่</th><th>เกม</th><th>คะแนน</th><th>เวลา</th><th>สถานะ</th></tr></thead>
-          <tbody>
-            {rows.map((s) => {
-              const pass = s.status === 'completed';
+
+      <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-asmt">
+        <h2 id="rp-asmt" className="cc-dh-h2">ผลแบบประเมินทางคลินิก</h2>
+        <AssessmentsPanel key={patientId} patientId={patientId} items={asmts} error={asErr} canEdit={user?.role === 'doctor'} onChange={() => loadAssessments(patientId)} />
+      </section>
+
+      <div className="cc-rp-row">
+        <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-dom">
+          <h2 id="rp-dom" className="cc-dh-h2">รายด้าน</h2>
+          <p className="cc-muted">ตัวเลขใหญ่คือคะแนนเฉลี่ย 7 วันล่าสุด (0–100) เปอร์เซ็นต์คือการเปลี่ยนแปลงเทียบกับ 7 วันแรก</p>
+          <ul className="cc-rp-domains">
+            {r.progress.domains.map((dp, i) => {
+              const d = DOMAINS[i], ch = Math.round(dp.changePct);
               return (
-                <tr key={s.id}>
-                  <td>{formatDate(s.startedAt)}</td>
-                  <td>{GAMES.find((g) => g.id === s.gameId)?.name ?? s.gameId}</td>
-                  <td style={{ fontWeight: 600 }}>{Math.round(s.score)}</td>
-                  <td>{Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000))} นาที</td>
-                  <td><span className="status-chip" style={{ background: pass ? 'var(--c-success-bg)' : 'var(--c-danger-bg)', color: pass ? 'var(--c-success)' : 'var(--c-danger)' }}>{pass ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์'}</span></td>
-                </tr>
+                <li key={d.key} className="cc-rp-domain">
+                  <span className="cc-rp-domain-name"><span className="cc-rp-swatch" style={{ background: d.color }} />{d.th}</span>
+                  <span className="cc-display cc-rp-domain-num">{Math.round(dp.current)}</span>
+                  <span className="cc-rp-domain-ch" data-down={ch < 0 || undefined}>{ch >= 0 ? '+' : '−'}{Math.abs(ch)}%</span>
+                  <Sparkline points={dp.series.slice(-7)} width="100%" height={28} color={d.color} />
+                </li>
               );
             })}
-          </tbody>
-        </table>
-        <div className="pagination no-print">
-          <button className="page-btn" disabled={cur <= 0} onClick={() => setPage(cur - 1)} aria-label="หน้าก่อนหน้า"><Icon name="chevleft" size={16} /></button>
-          <div>หน้า {cur + 1} จาก {total}</div>
-          <button className="page-btn" disabled={cur >= total - 1} onClick={() => setPage(cur + 1)} aria-label="หน้าถัดไป"><Icon name="chevright" size={16} /></button>
-        </div>
+          </ul>
+          <h3 className="cc-dh-h3">แนวโน้ม 30 วันที่ผ่านมา</h3>
+          <svg width="100%" height="220" viewBox="0 0 600 220" style={{ maxWidth: '100%' }} role="img" aria-label="คะแนนรายด้านรายวัน 30 วันที่ผ่านมา">
+            {[10, 55, 100, 145, 190].map((y) => <line key={y} x1="10" y1={y} x2="590" y2={y} stroke="var(--cc-bg)" />)}
+            {r.progress.domains.map((dp, i) => !hidden[DOMAINS[i].th] && dp.series.length > 1 && (
+              <polyline key={i} fill="none" stroke={DOMAINS[i].color} strokeWidth="2.5" strokeLinejoin="round"
+                points={dp.series.map((v, k) => `${dayX(k, dp.series.length).toFixed(1)},${(190 - (v / 100) * 180).toFixed(1)}`).join(' ')} />
+            ))}
+            {axis.map((a) => <text data-chart-label key={a.x} x={a.x} y="212" fontSize="15" textAnchor={a.anchor} fill="var(--cc-muted)">{a.label}</text>)}
+          </svg>
+          <div className="cc-chips cc-rp-toggles" role="group" aria-label="แสดงหรือซ่อนเส้นของแต่ละด้าน">
+            {DOMAINS.map((d) => (
+              <button key={d.key} className="cc-chip" aria-pressed={!hidden[d.th]} onClick={() => setHidden({ ...hidden, [d.th]: !hidden[d.th] })}>
+                <span className="cc-rp-swatch" style={{ background: d.color }} />{d.th}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-dt">
+          <h2 id="rp-dt" className="cc-dh-h2">ระดับความยากที่หาเจอได้สม่ำเสมอ</h2>
+          <p className="cc-muted">ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย</p>
+          {dtErr ? <p className="cc-muted">{dtErr}</p>
+            : !dt ? <p className="cc-muted" role="status">กำลังโหลด...</p>
+            : dt.points.every((q) => q.threshold === null) ? <p className="cc-muted">{dt.points.some((q) => q.sessions >= 3) ? 'ยังไม่มีช่วงความยากที่หาเจอได้อย่างน้อย 80% จาก 10 รอบล่าสุด' : 'ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ'}</p>
+            : <ThresholdLine points={dt.points.map((q) => { const [, m, d] = q.weekStart.split('-').map(Number); return { label: `${d} ${MONTHS[m - 1]}`, value: q.threshold }; })} />}
+        </section>
       </div>
+
+      <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-sessions">
+        <h2 id="rp-sessions" className="cc-dh-h2">รอบที่เล่น</h2>
+        {r.sessions.length === 0 ? <p className="cc-muted">ยังไม่มีข้อมูลการเล่น</p> : (
+          <div className="cc-table-wrap" role="region" aria-label="ตารางรอบที่เล่น" tabIndex={0}>
+            <table className="cc-table">
+              <thead><tr><th scope="col">วันที่</th><th scope="col">เกม</th><th scope="col" className="cc-num">คะแนน</th><th scope="col" className="cc-num">เวลา</th><th scope="col">สถานะ</th></tr></thead>
+              <tbody>
+                {rows.map((s) => {
+                  const done = s.status === 'completed';
+                  return (
+                    <tr key={s.id}>
+                      <td>{formatDate(s.startedAt)}</td>
+                      <td>{gameName(s.gameId)}</td>
+                      <td className="cc-num"><b>{Math.round(s.score)}</b></td>
+                      <td className="cc-num">{Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000))} นาที</td>
+                      <td><span className="cc-status" data-done={done || undefined}>{done ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์'}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="cc-rp-pager no-print">
+          <button className="cc-btn cc-btn-outline" disabled={cur <= 0} onClick={() => setPage(cur - 1)} aria-label="หน้าก่อนหน้า"><Icon name="chevleft" size={20} /></button>
+          <span>หน้า {cur + 1} จาก {total}</span>
+          <button className="cc-btn cc-btn-outline" disabled={cur >= total - 1} onClick={() => setPage(cur + 1)} aria-label="หน้าถัดไป"><Icon name="chevright" size={20} /></button>
+        </div>
+      </section>
     </>
   );
 }

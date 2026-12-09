@@ -52,50 +52,50 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
   return (
     <>
       {canEdit && (
-        <form className="no-print" onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 16 }}>
-          <label><span className="field-label">แบบประเมิน</span>
-            <select className="input" value={tool} onChange={(e) => setTool(e.target.value as AssessmentTool)}>
+        <form className="no-print cc-rp-form" onSubmit={submit}>
+          <div className="cc-field"><label htmlFor="as-tool">แบบประเมิน</label>
+            <select id="as-tool" className="cc-input" value={tool} onChange={(e) => setTool(e.target.value as AssessmentTool)}>
               {ASSESSMENT_TOOLS.map((t) => <option key={t} value={t}>{TOOL_TH[t]}</option>)}
             </select>
-          </label>
-          <label><span className="field-label">คะแนน{fixedMax !== null ? ` (เต็ม ${fixedMax})` : ''}</span>
-            <input className="input" type="number" inputMode="decimal" min={0} max={fixedMax ?? undefined} step="0.5" value={score} onChange={(e) => setScore(e.target.value)} />
-          </label>
+          </div>
+          <div className="cc-field"><label htmlFor="as-score">คะแนน{fixedMax !== null ? ` (เต็ม ${fixedMax})` : ''}</label>
+            <input id="as-score" className="cc-input" type="number" inputMode="decimal" min={0} max={fixedMax ?? undefined} step="0.5" value={score} onChange={(e) => setScore(e.target.value)} />
+          </div>
           {fixedMax === null && (
-            <label><span className="field-label">คะแนนเต็ม</span>
-              <input className="input" type="number" inputMode="decimal" min={0} step="0.5" value={maxScore} onChange={(e) => setMaxScore(e.target.value)} />
-            </label>
+            <div className="cc-field"><label htmlFor="as-max">คะแนนเต็ม</label>
+              <input id="as-max" className="cc-input" type="number" inputMode="decimal" min={0} step="0.5" value={maxScore} onChange={(e) => setMaxScore(e.target.value)} />
+            </div>
           )}
-          <label><span className="field-label">วันที่ประเมิน</span>
-            <input className="input" type="date" max={bangkokToday()} value={date} onChange={(e) => setDate(e.target.value)} />
-          </label>
-          <label style={{ gridColumn: '1 / -1' }}><span className="field-label">หมายเหตุ (ไม่บังคับ, ไม่เกิน {ASSESSMENT_NOTE_MAX} ตัวอักษร)</span>
-            <textarea className="input" style={{ height: 'auto', minHeight: 72, padding: '12px 16px' }} maxLength={ASSESSMENT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
-          </label>
-          <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <button className="btn btn-navy" type="submit" disabled={busy}>บันทึกผลแบบประเมิน</button>
-            {formErr && <span role="alert" style={{ color: 'var(--c-danger)' }}>{formErr}</span>}
+          <div className="cc-field"><label htmlFor="as-date">วันที่ประเมิน</label>
+            <input id="as-date" className="cc-input" type="date" max={bangkokToday()} value={date} onChange={(e) => setDate(e.target.value)} />
+          </div>
+          <div className="cc-field cc-rp-form-wide"><label htmlFor="as-note">หมายเหตุ (ไม่บังคับ, ไม่เกิน {ASSESSMENT_NOTE_MAX} ตัวอักษร)</label>
+            <textarea id="as-note" className="cc-input cc-rp-textarea" maxLength={ASSESSMENT_NOTE_MAX} value={note} onChange={(e) => setNote(e.target.value)} />
+          </div>
+          <div className="cc-rp-form-wide cc-rp-form-actions">
+            <button className="cc-btn cc-btn-primary" type="submit" disabled={busy}>บันทึกผลแบบประเมิน</button>
+            {formErr && <span role="alert" className="cc-err">{formErr}</span>}
           </div>
         </form>
       )}
-      {error ? <div className="muted">{error}</div>
-        : !items ? <div className="muted">กำลังโหลด...</div>
-        : !items.length ? <div className="muted">ยังไม่มีผลแบบประเมินที่บันทึกไว้</div>
+      {error ? <p className="cc-muted">{error}</p>
+        : !items ? <p className="cc-muted" role="status">กำลังโหลด...</p>
+        : !items.length ? <p className="cc-muted">ยังไม่มีผลแบบประเมินที่บันทึกไว้</p>
         : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="data-table" style={{ minWidth: 560 }}>
-              <thead><tr><th>วันที่ประเมิน</th><th>แบบประเมิน</th><th>คะแนน</th><th>หมายเหตุ</th><th>ผู้บันทึก</th>{canEdit && <th className="no-print" />}</tr></thead>
+          <div className="cc-table-wrap" role="region" aria-label="ตารางผลแบบประเมิน" tabIndex={0}>
+            <table className="cc-table">
+              <thead><tr><th scope="col">วันที่ประเมิน</th><th scope="col">แบบประเมิน</th><th scope="col" className="cc-num">คะแนน</th><th scope="col">หมายเหตุ</th><th scope="col">ผู้บันทึก</th>{canEdit && <th className="no-print"><span className="sr-only">ลบ</span></th>}</tr></thead>
               <tbody>
                 {items.map((a) => (
                   <tr key={a.id}>
                     <td>{thaiDate(a.assessedAt)}</td>
                     <td>{TOOL_TH[a.tool]}</td>
-                    <td style={{ fontWeight: 600 }}>{fmt(a.score)}/{fmt(a.maxScore)}</td>
-                    <td style={{ whiteSpace: 'pre-wrap', maxWidth: 260 }}>{a.note ?? '-'}</td>
+                    <td className="cc-num"><b>{fmt(a.score)}/{fmt(a.maxScore)}</b></td>
+                    <td className="cc-rp-note">{a.note ?? '-'}</td>
                     <td>{a.assessorName ?? '-'}</td>
                     {canEdit && (
                       <td className="no-print">
-                        {a.canDelete && <button className="btn btn-outline" type="button" disabled={busy} onClick={() => remove(a)} style={{ color: 'var(--c-danger)' }}>ลบ</button>}
+                        {a.canDelete && <button className="cc-btn cc-btn-danger" type="button" disabled={busy} onClick={() => remove(a)}>ลบ</button>}
                       </td>
                     )}
                   </tr>
@@ -104,7 +104,7 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
             </table>
           </div>
         )}
-      {canEdit && <div className="muted" style={{ fontSize: '0.82rem', marginTop: 10 }}>ลบได้เฉพาะรายการที่ตัวเองบันทึก ภายใน 24 ชั่วโมงหลังบันทึก</div>}
+      {canEdit && <p className="cc-muted">ลบได้เฉพาะรายการที่ตัวเองบันทึก ภายใน 24 ชั่วโมงหลังบันทึก</p>}
     </>
   );
 }
