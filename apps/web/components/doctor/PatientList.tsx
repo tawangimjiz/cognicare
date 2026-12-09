@@ -6,13 +6,13 @@ export const FILTERS = [
   { key: 'watch', label: STATUS_META.watch.label },
   { key: 'improving', label: STATUS_META.improving.label },
   { key: 'stable', label: STATUS_META.stable.label },
+  { key: 'new', label: STATUS_META.new.label },
 ] as const;
 export type Filter = (typeof FILTERS)[number]['key'];
 
-/** days: the last 14 Bangkok dates (YYYY-MM-DD, oldest first); played: patient id → dates with a completed session (missing = not loaded). */
-export function PatientList({ patients, selectedId, search, filter, days, played, onSearch, onFilter, onSelect }: {
-  patients: PatientSummary[]; selectedId: string | undefined; search: string; filter: Filter;
-  days: string[]; played: Record<string, Set<string>>;
+/** days: the last 14 Bangkok dates (YYYY-MM-DD, oldest first), matched against each patient's playDays14. */
+export function PatientList({ patients, selectedId, search, filter, days, onSearch, onFilter, onSelect }: {
+  patients: PatientSummary[]; selectedId: string | undefined; search: string; filter: Filter; days: string[];
   onSearch(v: string): void; onFilter(f: Filter): void; onSelect(id: string): void;
 }) {
   const q = search.trim();
@@ -30,8 +30,8 @@ export function PatientList({ patients, selectedId, search, filter, days, played
         : (
           <ul className="cc-dh-plist">
             {list.map((p) => {
-              const set = played[p.id];
-              const n = set ? days.filter((d) => set.has(d)).length : 0;
+              const set = new Set(p.playDays14);
+              const n = days.filter((d) => set.has(d)).length;
               return (
                 <li key={p.id}>
                   <button className="cc-dh-prow" aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => onSelect(p.id)}>
@@ -39,11 +39,9 @@ export function PatientList({ patients, selectedId, search, filter, days, played
                       <span className="cc-dh-prow-name">{p.fullName}</span>
                       <span className={`cc-st-${p.status}`}>{STATUS_META[p.status].label}</span>
                     </span>
-                    {set && (
-                      <span className="cc-strip" role="img" aria-label={`เล่น ${n} จาก 14 วัน`}>
-                        {days.map((d) => <span key={d} data-on={set.has(d) || undefined} />)}
-                      </span>
-                    )}
+                    <span className="cc-strip" role="img" aria-label={`เล่น ${n} จาก 14 วัน`}>
+                      {days.map((d) => <span key={d} data-on={set.has(d) || undefined} />)}
+                    </span>
                   </button>
                 </li>
               );

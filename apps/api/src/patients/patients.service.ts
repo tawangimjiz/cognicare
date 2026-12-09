@@ -31,7 +31,23 @@ export class PatientsService {
     return this.prisma.patientProfile.findMany({ where, include: profileInclude, orderBy: { user: { fullName: 'asc' } } });
   }
 
-  private async summary(p: any, now = new Date()): Promise<PatientSummary> {
+  /** Bangkok dates (YYYY-MM-DD) in the last 14 days (today included) with >=1 played-through session, per patient; one query for all ids. */
+  private async playDays14(ids: string[], now: Date): Promise<Map<string, string[]>> {
+    const out = new Map<string, Set<number>>();
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.gameSession.findMany({
+      where: { patientId: { in: ids }, status: { in: ['completed', 'timed_out', 'out_of_mistakes'] }, startedAt: { gte: addDays(startOfDay(now), -13) } },
+      select: { patientId: true, startedAt: true },
+    });
+    for (const r of rows) {
+      const set = out.get(r.patientId) ?? new Set<number>();
+      set.add(dayIndex(r.startedAt));
+      out.set(r.patientId, set);
+    }
+    return new Map([...out].map(([id, d]) => [id, [...d].sort((a, b) => a - b).map((i) => new Date(i * DAY).toISOString().slice(0, 10))]));
+  }
+
+  private async summary(p: any, playDays14: string[], now = new Date()): Promise<PatientSummary> {
     const pr = await this.progress.get(p.patientId);
     const hasData = pr.totalSessions > 0;
     const avg = mean(pr.domains.filter((d) => d.current > 0).map((d) => d.current));
@@ -42,14 +58,17 @@ export class PatientsService {
       status: pr.status, lastSessionAt: pr.lastSessionAt, sessionsToday: pr.today.games,
       avgScore: hasData && avg !== null ? round2(avg) : null, sparkline: pr.sparkline,
       baseline: pr.domains.map((d) => d.baseline), current: pr.domains.map((d) => d.current),
+      playDays14,
       latestAssessment: a
         ? { tool: a.tool as AssessmentTool, score: a.score, maxScore: a.maxScore, assessedAt: new Date(a.assessedAt).toISOString().slice(0, 10) }
         : null,
     };
   }
 
-  async list(user: AuthUser, status?: PatientStatus, q?: string): Promise<PatientSummary[]> {
-    const all = await Promise.all((await this.profilesFor(user)).map((p) => this.summary(p)));
+  async list(user: AuthUser, status?: PatientStatus, q?: string, now = new Date()): Promise<PatientSummary[]> {
+    const profiles = await this.profilesFor(user);
+    const days = await this.playDays14(profiles.map((p) => p.patientId), now);
+    const all = await Promise.all(profiles.map((p) => this.summary(p, days.get(p.patientId) ?? [], now)));
     const needle = q?.trim().toLowerCase();
     return all.filter((s) => (!status || s.status === status) && (!needle || s.fullName.toLowerCase().includes(needle)));
   }
@@ -75,7 +94,7 @@ export class PatientsService {
         alerts.push({
           id: `${p.patientId}:${dir}:${m.game}:${m.domain}`, patientId: p.patientId, patientName: name,
           kind: dir === 'below' ? 'declining' : 'improving', critical: dir === 'below',
-          text: `${domainTh} ในเกม${gameName} ${side}ค่าฐานของตัวเอง ${alertZ} SD ติดต่อกัน ${alertConsecutive} รอบ`,
+          text: `${domainTh} ในเกม${/^[A-Za-z]/.test(gameName) ? ' ' : ''}${gameName} ${side}ค่าฐานของตัวเอง ${alertZ} SD ติดต่อกัน ${alertConsecutive} รอบ`,
           at: point.at,
         });
       }
@@ -119,7 +138,7 @@ export class PatientsService {
     // from/to are calendar dates (Bangkok day) labelled at UTC midnight
     const label = (d: Date) => new Date(dayIndex(d) * DAY).toISOString();
     return {
-      patient: await this.summary(profile, now), from: label(start), to: label(end),
+      patient: await this.summary(profile, (await this.playDays14([patientId], now)).get(patientId) ?? [], now), from: label(start), to: label(end),
       progress: await this.progress.get(patientId), sessions: rows.map(toSessionDto),
     };
   }

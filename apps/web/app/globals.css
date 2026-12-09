@@ -668,7 +668,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-chips{display:flex; flex-wrap:wrap; gap:6px;}
 .cc-chip{font:inherit; min-height:48px; padding:0 14px; border-radius:999px; border:2px solid var(--cc-line); background:#fff; color:var(--cc-ink); cursor:pointer;}
 .cc-chip[aria-pressed="true"]{background:var(--cc-ink); border-color:var(--cc-ink); color:#fff;}
-.cc-dh-plist{list-style:none; margin:0; padding:0; max-height:560px; overflow-y:auto;}
+.cc-dh-plist{list-style:none; margin:0; padding:0;}
 .cc-dh-prow{
   font:inherit; color:var(--cc-ink); width:100%; min-height:64px; text-align:left; border:0; border-radius:8px; background:transparent;
   padding:10px; display:flex; align-items:center; gap:12px; cursor:pointer;
@@ -688,7 +688,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-dh-name{font-size:28px; line-height:1.2; margin:0; overflow-wrap:anywhere;}
 .cc-dh-note{margin:2px 0 12px;}
 .cc-zbars{list-style:none; margin:0; padding:0; display:grid; gap:14px;}
-.cc-zrow{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 84px; align-items:center; gap:12px; --tone:var(--cc-ink);}
+.cc-zrow{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 120px; align-items:center; gap:12px; --tone:var(--cc-ink);}
 .cc-zrow[data-tone="below"]{--tone:var(--cc-red);}
 .cc-zrow[data-tone="above"]{--tone:var(--cc-green);}
 .cc-zrow[data-tone="none"]{--tone:var(--cc-muted);}
@@ -701,11 +701,11 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-zbar-base{left:50%; top:4px; height:28px; border-left:2px solid var(--cc-green);}
 .cc-zbar-alert{top:2px; height:32px; border-left:2px dashed var(--cc-red);}
 .cc-zbar-dot{top:8px; width:20px; height:20px; margin-left:-10px; border-radius:50%; background:var(--tone); border:3px solid #fff; box-shadow:0 0 0 1px var(--tone); box-sizing:border-box;}
-.cc-zrow-value{text-align:right; font-weight:600; color:var(--tone);}
+.cc-zrow-value{text-align:right; font-weight:600; color:var(--tone); white-space:nowrap;}
 .cc-zaxis{margin-top:4px; color:var(--cc-muted);}
 .cc-zaxis-ticks{display:flex; justify-content:space-between;}
 @media (max-width:639px){
-  .cc-zrow{grid-template-columns:minmax(0,1fr) 84px;}
+  .cc-zrow{grid-template-columns:minmax(0,1fr) 120px;}
   .cc-zrow-label{grid-column:1 / -1;}
   .cc-zaxis .cc-zrow-label{display:none;}
 }

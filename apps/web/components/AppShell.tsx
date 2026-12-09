@@ -73,7 +73,7 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
   }, [loading, user, allowed, router]);
 
   useEffect(() => {
-    if (isDoctor && allowed) api.alerts().then((r) => setAlertCount(r.alerts.length)).catch(() => undefined);
+    if (isDoctor && allowed) api.alerts().then((r) => setAlertCount(new Set(r.alerts.map((a) => a.patientId)).size)).catch(() => undefined);
   }, [isDoctor, allowed, pathname]);
 
   if (loading || !user || !allowed) return null;
@@ -154,7 +154,7 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
                 <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>
                   {n.label}
                   {n.href === '/doctor/alerts' && alertCount > 0 && (
-                    <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {alertCount} รายการ</span></>
+                    <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {alertCount} คนมีแจ้งเตือน</span></>
                   )}
                 </Link>
               ))}

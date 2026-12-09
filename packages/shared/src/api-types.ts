@@ -79,6 +79,7 @@ export interface PatientSummary {
   id: string; fullName: string; age: number | null; status: PatientStatus;
   lastSessionAt: string | null; sessionsToday: number; avgScore: number | null;
   sparkline: number[]; baseline: number[] /*6*/; current: number[] /*6*/;
+  playDays14: string[] /*Bangkok YYYY-MM-DD in the last 14 days (today included) with >=1 completed/timed_out/out_of_mistakes session, ascending*/;
   latestAssessment: LatestAssessment | null;
 }
 export const ASSESSMENT_TOOLS = ['MoCA-Thai', 'TMSE', 'MMSE-Thai', 'other'] as const;

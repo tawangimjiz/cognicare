@@ -46,7 +46,7 @@ describe('PatientsService.list', () => {
     expect(prisma.patientProfile.findMany.mock.calls[0][0].where).toEqual({ assignedDoctorId: 'd1' });
     expect(r).toHaveLength(3);
     expect(r[0]).toMatchObject({ id: 'a', fullName: 'สมชาย', status: 'watch', sessionsToday: 2, avgScore: 20, sparkline: [1, 2, 3, 4, 5, 6, 7] });
-    expect(Object.keys(r[0]).sort()).toEqual(['age', 'avgScore', 'baseline', 'current', 'fullName', 'id', 'lastSessionAt', 'latestAssessment', 'sessionsToday', 'sparkline', 'status']);
+    expect(Object.keys(r[0]).sort()).toEqual(['age', 'avgScore', 'baseline', 'current', 'fullName', 'id', 'lastSessionAt', 'latestAssessment', 'playDays14', 'sessionsToday', 'sparkline', 'status']);
     expect(r[0].latestAssessment).toBeNull();
     expect(r[0].age).toBeGreaterThanOrEqual(69);
     expect(r[0].current).toEqual([10, 20, 0, 0, 30, 0]);
@@ -59,6 +59,22 @@ describe('PatientsService.list', () => {
     expect((await svc.list(caregiver, 'watch')).map((s) => s.id)).toEqual(['a']);
     expect(prisma.patientProfile.findMany.mock.calls[0][0].where).toEqual({ caregivers: { some: { caregiverId: 'c1' } } });
     expect((await svc.list(caregiver, undefined, ' SOM ')).map((s) => s.id)).toEqual(['b']);
+  });
+  it('playDays14: one query for all listed patients, Bangkok dates in the last 14 days, distinct and sorted', async () => {
+    const { svc, prisma } = setup(profiles, progs);
+    prisma.gameSession.findMany.mockResolvedValue([
+      { patientId: 'a', startedAt: new Date('2026-03-31T02:00:00Z') },
+      { patientId: 'a', startedAt: new Date('2026-03-30T18:00:00Z') }, // 01:00 on 31 Mar in Bangkok
+      { patientId: 'a', startedAt: new Date('2026-03-20T05:00:00Z') },
+      { patientId: 'b', startedAt: new Date('2026-03-18T05:00:00Z') },
+    ]);
+    const r = await svc.list(doctor, undefined, undefined, NOW);
+    expect(prisma.gameSession.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.gameSession.findMany.mock.calls[0][0]).toEqual({
+      where: { patientId: { in: ['a', 'b', 'c'] }, status: { in: ['completed', 'timed_out', 'out_of_mistakes'] }, startedAt: { gte: new Date('2026-03-17T17:00:00Z') } },
+      select: { patientId: true, startedAt: true },
+    });
+    expect(r.map((s) => s.playDays14)).toEqual([['2026-03-20', '2026-03-31'], ['2026-03-18'], []]);
   });
   it('latestAssessment = newest assessment (tool, score, maxScore, date only); query takes 1 newest', async () => {
     const a = { tool: 'MoCA-Thai', score: 24, maxScore: 30, assessedAt: new Date('2026-03-01T00:00:00Z'), note: 'x', assessorId: 'd1' };
@@ -102,7 +118,7 @@ describe('PatientsService.alerts', () => {
       text: 'สมาธิและความใส่ใจ ในเกมจับผิดภาพ ต่ำกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ', at: day(0).toISOString(),
     });
     expect(byId['b:above:oneback:executive_function']).toMatchObject({
-      kind: 'improving', critical: false, text: 'การคิดวางแผนและความจำขณะทำงาน ในเกมOne Back Task สูงกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ',
+      kind: 'improving', critical: false, text: 'การคิดวางแผนและความจำขณะทำงาน ในเกม One Back Task สูงกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ',
     });
     expect(byId['c:inactive']).toMatchObject({ kind: 'inactive', text: 'ไม่ได้เล่นเกม 5 วัน' });
     expect(Object.keys(byId).sort()).toEqual(['a:below:spot:complex_attention', 'b:above:oneback:executive_function', 'c:inactive']);

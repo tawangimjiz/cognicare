@@ -66,7 +66,6 @@ function Home() {
   const [patients, setPatients] = useState<PatientSummary[] | null>(null);
   const [loadErr, setLoadErr] = useState(false);
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
-  const [played, setPlayed] = useState<Record<string, Set<string>>>({});
   const [days] = useState(last14Days);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -81,19 +80,6 @@ function Home() {
     api.alerts().then(setAlerts).catch(() => undefined);
   }, []);
   useEffect(load, [load]);
-
-  // 14-day play strip: completed-session days from the calendar of the month(s) the window spans
-  useEffect(() => {
-    if (!patients) return;
-    let live = true;
-    const months = [...new Set(days.map((d) => d.slice(0, 7)))];
-    for (const p of patients) {
-      Promise.all(months.map((m) => api.calendar(p.id, m)))
-        .then((cs) => { if (live) setPlayed((prev) => ({ ...prev, [p.id]: new Set(cs.flatMap((c) => c.days.map((d) => d.date))) })); })
-        .catch(() => undefined);
-    }
-    return () => { live = false; };
-  }, [patients, days]);
 
   const sel = patients?.find((p) => p.id === pid) ?? patients?.[0];
   const selId = sel?.id;
@@ -140,7 +126,7 @@ function Home() {
       </div>
 
       <div className="cc-dh-cols">
-        <PatientList patients={patients} selectedId={selId} search={search} filter={filter} days={days} played={played}
+        <PatientList patients={patients} selectedId={selId} search={search} filter={filter} days={days}
           onSearch={setSearch} onFilter={setFilter} onSelect={(id) => router.replace(`/doctor?p=${id}`)} />
 
         <section className="cc-card cc-dh-panel cc-dh-sel" aria-labelledby="dh-sel">
