@@ -1,9 +1,18 @@
 import './env';
 import 'reflect-metadata';
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, Logger, ValidationPipe } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+
+// "scores.0.meanReactionTimeMs: ... must be an integer number" — rule text only, never the submitted value.
+function validationMessages(errors: ValidationError[], path = ''): string[] {
+  return errors.flatMap((e) => [
+    ...Object.values(e.constraints ?? {}).map((c) => `${path}${e.property}: ${c}`),
+    ...validationMessages(e.children ?? [], `${path}${e.property}.`),
+  ]);
+}
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -12,7 +21,16 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   // Content-Disposition exposed so the web app can read the research CSV filename
   app.enableCors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000', exposedHeaders: ['Content-Disposition'] });
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  // Rejected game results are otherwise invisible (the outbox drops them); log which rule failed.
+  const log = new Logger('Validation');
+  app.useGlobalPipes(new ValidationPipe({
+    whitelist: true, forbidNonWhitelisted: true, transform: true,
+    exceptionFactory: (errors) => {
+      const messages = validationMessages(errors);
+      log.warn(messages.join(' | '));
+      return new BadRequestException(messages);
+    },
+  }));
   await app.listen(process.env.PORT ?? 4000);
 }
 bootstrap();

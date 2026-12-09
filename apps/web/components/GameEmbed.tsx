@@ -9,7 +9,7 @@ import type {
 } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
 import { api, ApiError } from '../lib/api';
-import { enqueue, flushOutbox } from '../lib/outbox';
+import { DROPPED, enqueue, flushOutbox } from '../lib/outbox';
 
 export interface GameEmbedProps {
   gameId: GameSlug | 'mock' | 'mock-oneback';
@@ -164,7 +164,11 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
               break;
             }
             const done = await flushOutbox(h.patientId);
-            if (done.has(seq)) {
+            if (done.get(seq) === DROPPED) {
+              // The API rejected the result; it is not queued, so don't promise a later send.
+              post({ v: 1, source: 'cognicare-host', type: 'error', message: 'rejected' });
+              setExitNote('บันทึกผลรอบนี้ไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่');
+            } else if (done.has(seq)) {
               const session = done.get(seq) as SessionDto | undefined; // undefined: 409, ended earlier
               if (session) post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
               else setExitNote('รอบนี้บันทึกไว้แล้ว');

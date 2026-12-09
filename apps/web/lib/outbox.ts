@@ -54,6 +54,9 @@ function send(i: OutboxItem): Promise<unknown> {
     : api.endSession(i.sessionId, i.body as EndSessionBody, opts);
 }
 
+/** Result value for an item the API rejected (4xx other than 401/409): it was removed and will never be sent. */
+export const DROPPED = Symbol('outbox-dropped');
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let currentUser: string | null = null;
 
@@ -96,7 +99,7 @@ async function flushOnce(patientId: string, force: boolean): Promise<Map<number,
     }
     if (outcome === 'drop') console.warn('outbox: dropped', item.kind, item.sessionId, status);
     await remove(item.seq);
-    if (outcome === 'done') done.set(item.seq, body);
+    done.set(item.seq, outcome === 'done' ? body : DROPPED);
   }
   // One timer for the earliest session head of this patient (covers the item just put back for retry).
   const now = Date.now();
@@ -112,6 +115,7 @@ let running: Promise<Map<number, unknown>> | null = null;
 
 /**
  * Sends due items of this patient in order. Calls are serialized; each result also includes items completed by the run it waited for.
+ * Values: the API response body, undefined for 409 (already ended), or DROPPED for a rejected item.
  * `force` (the `online` event) makes items in backoff due now.
  */
 export function flushOutbox(patientId: string, opts: { force?: boolean } = {}): Promise<Map<number, unknown>> {
