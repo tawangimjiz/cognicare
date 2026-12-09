@@ -109,19 +109,20 @@ export function Settings() {
   }
 
   return (
-    <>
-      <div className="h1">การตั้งค่า</div>
-      <div className="card" style={{ maxWidth: 520, display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div className="cc-set-page">
+      <h1 className="cc-dh-h1">การตั้งค่า</h1>
+      <div className="cc-card cc-set">
         {ROWS.map(([label, key]) => (
-          <div className="settings-row" key={key}>
-            <div>{label}</div>
-            <button className="switch" role="switch" aria-checked={cur[key]} aria-label={label} onClick={() => toggle(key)}>
-              <span className="switch-knob" />
-            </button>
-          </div>
+          <button type="button" className="cc-set-row" role="switch" aria-checked={cur[key]} key={key} onClick={() => toggle(key)}>
+            <span className="cc-set-label">{label}</span>
+            <span className="cc-set-state" aria-hidden="true">
+              <span className="cc-set-track"><span className="cc-set-knob" /></span>
+              <span className="cc-set-word">{cur[key] ? 'เปิด' : 'ปิด'}</span>
+            </span>
+          </button>
         ))}
-        <div className="muted" style={{ fontSize: '0.85rem', marginTop: 6 }}>การเปิด &quot;ตัวอักษรขนาดใหญ่&quot; จะเพิ่มขนาดตัวอักษรทั่วทั้งแอปเพื่อให้อ่านง่ายขึ้น</div>
+        <p className="cc-set-note">การเปิด &quot;ตัวอักษรขนาดใหญ่&quot; จะเพิ่มขนาดตัวอักษรทั่วทั้งแอปเพื่อให้อ่านง่ายขึ้น</p>
       </div>
-    </>
+    </div>
   );
 }

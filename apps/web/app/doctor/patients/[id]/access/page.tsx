@@ -8,10 +8,6 @@ import { useAuth } from '../../../../../lib/auth';
 import { cardStore, type StoredCard } from '../../../../../lib/card-store';
 import { formatDate } from '../../../../../lib/format';
 
-const SHELL = { minHeight: 0, background: 'transparent' } as const;
-const SECTION = { background: '#fff', borderRadius: 12, padding: '20px 24px' } as const;
-const H2 = { fontSize: 22, margin: 0 } as const;
-const NOTE = { color: 'var(--cc-muted)', margin: '12px 0 0' } as const;
 const HN_BAD = 'ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข - และ / ไม่เกิน 20 ตัว';
 const ROLE_TH: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
 
@@ -110,122 +106,120 @@ export default function PatientAccessPage() {
   }
 
   return (
-    <div className="cc" style={SHELL}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div>
-          <Link href={id ? `/doctor?p=${id}` : '/doctor'} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 48 }}>กลับไปภาพรวม</Link>
-          <h1 style={{ fontSize: 32, lineHeight: 1.2, margin: '2px 0 0' }}>การเข้าระบบของ{name}</h1>
-          {isDoc && cred?.hasHn && cred.hnLast4 && <p style={{ color: 'var(--cc-muted)', margin: '4px 0 0' }}>HN ••••{cred.hnLast4} (แสดงเฉพาะ 4 ตัวท้าย)</p>}
-        </div>
-        <div role="status" aria-live="polite">{toast && <div className="cc-toast">{toast}</div>}</div>
-        {loadErr && <p role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: 0 }}>{loadErr}</p>}
+    <div className="cc-st-page cc-st-wide">
+      <div>
+        <Link href={id ? `/doctor?p=${id}` : '/doctor'} className="cc-rp-back">กลับไปภาพรวม</Link>
+        <h1 className="cc-dh-h1">การเข้าระบบของ{name}</h1>
+        {isDoc && cred?.hasHn && cred.hnLast4 && <p className="cc-muted">HN ••••{cred.hnLast4} (แสดงเฉพาะ 4 ตัวท้าย)</p>}
+      </div>
+      <div role="status" aria-live="polite">{toast && <div className="cc-toast">{toast}</div>}</div>
+      {loadErr && <p role="alert" className="cc-st-err">{loadErr}</p>}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(340px,1fr))', gap: 20, alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <section aria-labelledby="pinh" style={SECTION}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                <h2 id="pinh" style={H2}>PIN 4 หลัก</h2>
-                <span style={{ color: cred?.locked ? 'var(--cc-red)' : 'var(--cc-green)', fontWeight: 600 }}>{lock}</span>
+      <div className="cc-st-cols">
+        <div className="cc-st-col">
+          <section aria-labelledby="pinh" className="cc-card cc-st-card">
+            <div className="cc-st-sec-head">
+              <h2 className="cc-dh-h2" id="pinh">PIN 4 หลัก</h2>
+              <span className="cc-st-state" data-bad={cred?.locked || undefined}>{lock}</span>
+            </div>
+            <p className="cc-st-note">{cred?.pinUpdatedAt ? `ตั้งล่าสุด ${formatDate(cred.pinUpdatedAt)} ` : ''}ห้ามใช้เลขเดียวกันทั้งหมดหรือเลขเรียง เช่น 0000 หรือ 1234</p>
+            <div className="cc-st-actions cc-st-row-end">
+              <div className="cc-field cc-st-grow">
+                <label htmlFor="p1">PIN ใหม่</label>
+                <input id="p1" className="cc-input" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin1} onChange={(e) => setPin1(e.target.value.replace(/\D/g, ''))} aria-describedby="pinerr" />
               </div>
-              <p style={NOTE}>{cred?.pinUpdatedAt ? `ตั้งล่าสุด ${formatDate(cred.pinUpdatedAt)} ` : ''}ห้ามใช้เลขเดียวกันทั้งหมดหรือเลขเรียง เช่น 0000 หรือ 1234</p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end', marginTop: 14 }}>
-                <div className="cc-field" style={{ flex: '1 1 140px' }}>
-                  <label htmlFor="p1">PIN ใหม่</label>
-                  <input id="p1" className="cc-input" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin1} onChange={(e) => setPin1(e.target.value.replace(/\D/g, ''))} aria-describedby="pinerr" />
-                </div>
-                <div className="cc-field" style={{ flex: '1 1 140px' }}>
-                  <label htmlFor="p2">ใส่ PIN ใหม่อีกครั้ง</label>
-                  <input id="p2" className="cc-input" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} aria-describedby="pinerr" />
-                </div>
-                <button className="cc-btn cc-btn-primary" disabled={busy} onClick={savePin}>บันทึก PIN ใหม่</button>
+              <div className="cc-field cc-st-grow">
+                <label htmlFor="p2">ใส่ PIN ใหม่อีกครั้ง</label>
+                <input id="p2" className="cc-input" type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} aria-describedby="pinerr" />
               </div>
-              <p id="pinerr" role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: '8px 0 0' }}>{pinErr}</p>
-              <p style={NOTE}>บอก PIN ใหม่กับผู้ป่วยโดยตรง ระบบจะไม่แสดง PIN อีก</p>
-            </section>
+              <button className="cc-btn cc-btn-primary" disabled={busy} onClick={savePin}>บันทึก PIN ใหม่</button>
+            </div>
+            <p id="pinerr" role="alert" className="cc-st-err">{pinErr}</p>
+            <p className="cc-st-note">บอก PIN ใหม่กับผู้ป่วยโดยตรง ระบบจะไม่แสดง PIN อีก</p>
+          </section>
 
-            <section aria-labelledby="cardh" style={SECTION}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                <h2 id="cardh" style={H2}>บัตรเข้าระบบ</h2>
-                <span style={{ color: cred?.cardActive ? 'var(--cc-green)' : 'var(--cc-red)', fontWeight: 600 }}>{cardText}</span>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 14 }}>
-                {confirming && (
-                  <div className="cc-confirm" role="alertdialog" aria-labelledby="cfm">
-                    <b id="cfm">{confirming === 'issue' ? 'ออกบัตรใหม่ใช่ไหม บัตรเดิมจะใช้เข้าระบบไม่ได้ทันที' : 'ยกเลิกบัตรใช่ไหม ผู้ป่วยจะเข้าระบบด้วยบัตรไม่ได้จนกว่าจะออกบัตรใหม่'}</b>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                      <button className={`cc-btn ${confirming === 'issue' ? 'cc-btn-primary' : 'cc-btn-danger'}`} disabled={busy} onClick={doConfirm}>{confirming === 'issue' ? 'ออกบัตรใหม่' : 'ยกเลิกบัตร'}</button>
-                      <button className="cc-btn cc-btn-outline" disabled={busy} onClick={() => setConfirming(null)}>ไม่ทำ</button>
-                    </div>
+          <section aria-labelledby="cardh" className="cc-card cc-st-card">
+            <div className="cc-st-sec-head">
+              <h2 className="cc-dh-h2" id="cardh">บัตรเข้าระบบ</h2>
+              <span className="cc-st-state" data-bad={!cred?.cardActive || undefined}>{cardText}</span>
+            </div>
+            <div className="cc-st-sub">
+              {confirming && (
+                <div className="cc-confirm" role="alertdialog" aria-labelledby="cfm">
+                  <b id="cfm">{confirming === 'issue' ? 'ออกบัตรใหม่ใช่ไหม บัตรเดิมจะใช้เข้าระบบไม่ได้ทันที' : 'ยกเลิกบัตรใช่ไหม ผู้ป่วยจะเข้าระบบด้วยบัตรไม่ได้จนกว่าจะออกบัตรใหม่'}</b>
+                  <div className="cc-st-actions">
+                    <button className={`cc-btn ${confirming === 'issue' ? 'cc-btn-primary' : 'cc-btn-danger'}`} disabled={busy} onClick={doConfirm}>{confirming === 'issue' ? 'ออกบัตรใหม่' : 'ยกเลิกบัตร'}</button>
+                    <button className="cc-btn cc-btn-outline" disabled={busy} onClick={() => setConfirming(null)}>ไม่ทำ</button>
                   </div>
-                )}
-                {!confirming && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                    {card && cred?.cardActive && card.issuedBy === user?.id && card.issuedAt === cred.cardIssuedAt && <Link href={`/doctor/patients/${id}/card/print`} className="cc-btn cc-btn-primary" style={{ textDecoration: 'none' }}>พิมพ์บัตร</Link>}
-                    <button className="cc-btn cc-btn-outline" disabled={heldBusy} onClick={() => setConfirming('issue')}>ออกบัตรใหม่</button>
-                    <button className="cc-btn cc-btn-danger" disabled={heldBusy} onClick={() => setConfirming('revoke')}>ยกเลิกบัตร (เมื่อบัตรหาย)</button>
-                  </div>
-                )}
-                <p role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: 0 }}>{cardErr}</p>
-              </div>
-              <p style={NOTE}>บัตรไม่มีเลข HN พิมพ์ได้เฉพาะตอนออกบัตร ถ้าปิดหน้านี้ไปแล้วต้องออกบัตรใหม่</p>
-            </section>
-
-            {isDoc && (
-              <section aria-labelledby="hnh2" style={SECTION}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
-                  <h2 id="hnh2" style={H2}>เลข HN</h2>
-                  <span style={{ color: cred?.hasHn ? 'var(--cc-green)' : 'var(--cc-red)', fontWeight: 600 }}>{!cred ? '' : cred.hasHn ? `มี HN แล้ว (••••${cred.hnLast4 ?? ''})` : 'ยังไม่มี HN'}</span>
                 </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, alignItems: 'flex-end', marginTop: 14 }}>
-                  <div className="cc-field" style={{ flex: '1 1 220px' }}>
-                    <label htmlFor="hnin">เลข HN ใหม่</label>
-                    <input id="hnin" className="cc-input" value={hn} onChange={(e) => { setHn(e.target.value); setHnErr(''); }} autoComplete="off" aria-describedby="hnerr" aria-invalid={!!hnMsg} style={hnMsg ? { borderColor: 'var(--cc-red)' } : undefined} />
-                  </div>
-                  <button className="cc-btn cc-btn-primary" disabled={busy} onClick={saveHn}>แก้เลข HN</button>
-                </div>
-                <p id="hnerr" role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: '8px 0 0' }}>{hnMsg}</p>
-                <p style={NOTE}>เก็บแบบเข้ารหัส และไม่แสดงบนบัตรเข้าระบบ</p>
-              </section>
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            <section aria-labelledby="ch" style={SECTION}>
-              <h2 id="ch" style={H2}>ความยินยอมให้เก็บผลการเล่น</h2>
-              <p style={NOTE}>{consentText}</p>
-              {isDoc ? (
-                <>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 14 }}>
-                    <button className="cc-btn cc-btn-outline" disabled={busy} onClick={() => consentAction(() => api.recordPaperConsent(id), 'บันทึกความยินยอมแล้ว')}>บันทึกว่าเซ็นกระดาษแล้ว</button>
-                    <button className="cc-btn cc-btn-danger" disabled={busy || !active} onClick={() => consentAction(() => api.revokeConsentFor(id), 'บันทึกการยกเลิกความยินยอมแล้ว')}>บันทึกการยกเลิก</button>
-                  </div>
-                  <p role="alert" style={{ color: 'var(--cc-red)', fontWeight: 600, margin: '8px 0 0' }}>{consentErr}</p>
-                </>
-              ) : (
-                <p style={NOTE}>การบันทึกหรือยกเลิกความยินยอมทำได้โดยผู้ป่วยเองหรือแพทย์เท่านั้น</p>
               )}
-            </section>
+              {!confirming && (
+                <div className="cc-st-actions">
+                  {card && cred?.cardActive && card.issuedBy === user?.id && card.issuedAt === cred.cardIssuedAt && <Link href={`/doctor/patients/${id}/card/print`} className="cc-btn cc-btn-primary">พิมพ์บัตร</Link>}
+                  <button className="cc-btn cc-btn-outline" disabled={heldBusy} onClick={() => setConfirming('issue')}>ออกบัตรใหม่</button>
+                  <button className="cc-btn cc-btn-danger" disabled={heldBusy} onClick={() => setConfirming('revoke')}>ยกเลิกบัตร (เมื่อบัตรหาย)</button>
+                </div>
+              )}
+              <p role="alert" className="cc-st-err">{cardErr}</p>
+            </div>
+            <p className="cc-st-note">บัตรไม่มีเลข HN พิมพ์ได้เฉพาะตอนออกบัตร ถ้าปิดหน้านี้ไปแล้วต้องออกบัตรใหม่</p>
+          </section>
 
-            <section aria-labelledby="ah" style={SECTION}>
-              <h2 id="ah" style={H2}>ใครเข้าดูหรือแก้ข้อมูลล่าสุด</h2>
-              <p style={NOTE}>บันทึกอัตโนมัติ แก้ไขหรือลบไม่ได้</p>
-              <div style={{ overflowX: 'auto', marginTop: 12 }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead><tr style={{ textAlign: 'left', borderBottom: '2px solid var(--cc-ink)' }}><th scope="col" style={{ padding: '8px 10px' }}>เมื่อ</th><th scope="col" style={{ padding: '8px 10px' }}>ใคร</th><th scope="col" style={{ padding: '8px 10px' }}>ทำอะไร</th></tr></thead>
-                  <tbody>
-                    {(audit ?? []).map((a, i) => (
-                      <tr key={i} style={{ borderBottom: '1px solid var(--cc-bg)' }}>
-                        <td style={{ padding: '8px 10px', whiteSpace: 'nowrap' }}>{when(a.at)}</td>
-                        <td style={{ padding: '8px 10px' }}>{who(a)}</td>
-                        <td style={{ padding: '8px 10px' }}>{a.action}</td>
-                      </tr>
-                    ))}
-                    {audit && audit.length === 0 && <tr><td colSpan={3} style={{ padding: '12px 10px', color: 'var(--cc-muted)' }}>ยังไม่มีรายการ</td></tr>}
-                  </tbody>
-                </table>
+          {isDoc && (
+            <section aria-labelledby="hnh2" className="cc-card cc-st-card">
+              <div className="cc-st-sec-head">
+                <h2 className="cc-dh-h2" id="hnh2">เลข HN</h2>
+                <span className="cc-st-state" data-bad={!cred?.hasHn || undefined}>{!cred ? '' : cred.hasHn ? `มี HN แล้ว (••••${cred.hnLast4 ?? ''})` : 'ยังไม่มี HN'}</span>
               </div>
+              <div className="cc-st-actions cc-st-row-end">
+                <div className="cc-field cc-st-grow-wide">
+                  <label htmlFor="hnin">เลข HN ใหม่</label>
+                  <input id="hnin" className="cc-input" value={hn} onChange={(e) => { setHn(e.target.value); setHnErr(''); }} autoComplete="off" aria-describedby="hnerr" aria-invalid={!!hnMsg} />
+                </div>
+                <button className="cc-btn cc-btn-primary" disabled={busy} onClick={saveHn}>แก้เลข HN</button>
+              </div>
+              <p id="hnerr" role="alert" className="cc-st-err">{hnMsg}</p>
+              <p className="cc-st-note">เก็บแบบเข้ารหัส และไม่แสดงบนบัตรเข้าระบบ</p>
             </section>
-          </div>
+          )}
+        </div>
+
+        <div className="cc-st-col">
+          <section aria-labelledby="ch" className="cc-card cc-st-card">
+            <h2 className="cc-dh-h2" id="ch">ความยินยอมให้เก็บผลการเล่น</h2>
+            <p className="cc-st-note">{consentText}</p>
+            {isDoc ? (
+              <>
+                <div className="cc-st-actions">
+                  <button className="cc-btn cc-btn-outline" disabled={busy} onClick={() => consentAction(() => api.recordPaperConsent(id), 'บันทึกความยินยอมแล้ว')}>บันทึกว่าเซ็นกระดาษแล้ว</button>
+                  <button className="cc-btn cc-btn-danger" disabled={busy || !active} onClick={() => consentAction(() => api.revokeConsentFor(id), 'บันทึกการยกเลิกความยินยอมแล้ว')}>บันทึกการยกเลิก</button>
+                </div>
+                <p role="alert" className="cc-st-err">{consentErr}</p>
+              </>
+            ) : (
+              <p className="cc-st-note">การบันทึกหรือยกเลิกความยินยอมทำได้โดยผู้ป่วยเองหรือแพทย์เท่านั้น</p>
+            )}
+          </section>
+
+          <section aria-labelledby="ah" className="cc-card cc-st-card">
+            <h2 className="cc-dh-h2" id="ah">ใครเข้าดูหรือแก้ข้อมูลล่าสุด</h2>
+            <p className="cc-st-note">บันทึกอัตโนมัติ แก้ไขหรือลบไม่ได้</p>
+            <div className="cc-table-wrap">
+              <table className="cc-table">
+                <thead><tr><th scope="col">เมื่อ</th><th scope="col">ใคร</th><th scope="col">ทำอะไร</th></tr></thead>
+                <tbody>
+                  {(audit ?? []).map((a, i) => (
+                    <tr key={i}>
+                      <td>{when(a.at)}</td>
+                      <td className="cc-wrap">{who(a)}</td>
+                      <td className="cc-wrap">{a.action}</td>
+                    </tr>
+                  ))}
+                  {audit && audit.length === 0 && <tr><td colSpan={3} className="cc-wrap cc-st-note">ยังไม่มีรายการ</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       </div>
     </div>

@@ -9,8 +9,6 @@ import { useAuth } from '../../../../lib/auth';
 const RELATIONS = ['ลูก', 'คู่สมรส', 'หลาน', 'ผู้ดูแลที่จ้าง', 'อื่น ๆ'];
 const HN_HINT = 'เก็บแบบเข้ารหัส และไม่แสดงบนบัตรเข้าระบบ';
 const HN_BAD = 'ใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข - และ / ไม่เกิน 20 ตัว';
-const SHELL = { minHeight: 0, background: 'transparent' } as const;
-const FIELDSET = { border: 0, margin: 0, padding: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: '18px 20px' } as const;
 
 export default function NewPatientPage() {
   const { user } = useAuth();
@@ -61,59 +59,58 @@ export default function NewPatientPage() {
     }
   }
 
-  const errStyle = { color: 'var(--cc-red)', fontWeight: 600 } as const;
   return (
-    <div className="cc" style={SHELL}>
-      <div style={{ maxWidth: 880, margin: '0 auto' }}>
-        <Link href="/doctor" style={{ display: 'inline-flex', alignItems: 'center', minHeight: 48 }}>กลับไปภาพรวม</Link>
-        <h1 style={{ fontSize: 34, lineHeight: 1.2, margin: '4px 0' }}>เพิ่มผู้ป่วย</h1>
-        <p style={{ color: 'var(--cc-muted)', margin: '0 0 20px' }}>ผู้ป่วยจะอยู่ในความดูแลของคุณทันที ขั้นต่อไปคือตั้ง PIN และพิมพ์บัตรเข้าระบบ</p>
-        <form onSubmit={submit} noValidate style={{ background: '#fff', borderRadius: 12, padding: '24px clamp(18px,4vw,32px)', display: 'flex', flexDirection: 'column', gap: 22 }}>
-          <fieldset style={FIELDSET}>
-            <legend style={{ fontWeight: 600, fontSize: 20, padding: 0, marginBottom: 12 }}>ข้อมูลผู้ป่วย</legend>
-            <div className="cc-field">
-              <label htmlFor="nm">ชื่อและนามสกุล</label>
-              <input id="nm" className="cc-input" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" aria-describedby="nmh" aria-invalid={!!nameErr} />
-              <span id="nmh" style={errStyle}>{nameErr}</span>
-            </div>
-            <div className="cc-field">
-              <label htmlFor="hn">เลข HN</label>
-              <input id="hn" className="cc-input" value={hn} onChange={(e) => { setHn(e.target.value); setHnErr(''); }} autoComplete="off" aria-describedby="hnh" aria-invalid={hnIsErr} style={hnIsErr ? { borderColor: 'var(--cc-red)' } : undefined} />
-              <span id="hnh" style={{ color: hnIsErr ? 'var(--cc-red)' : 'var(--cc-muted)', fontWeight: hnIsErr ? 600 : 400 }}>{hnMsg}</span>
-            </div>
-            <div className="cc-field">
-              <label htmlFor="dob">วันเกิด</label>
-              <input id="dob" className="cc-input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
-            </div>
-          </fieldset>
-          <fieldset style={{ ...FIELDSET, borderTop: '1px solid var(--cc-bg)', paddingTop: 20 }}>
-            <legend style={{ fontWeight: 600, fontSize: 20, padding: 0 }}>ผู้ดูแล (ไม่บังคับ)</legend>
-            <div className="cc-field">
-              <label htmlFor="cg">อีเมลของผู้ดูแล</label>
-              <input id="cg" className="cc-input" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setEmailErr(''); }} placeholder="ผู้ดูแลต้องมีบัญชีอยู่แล้ว" autoComplete="off" aria-describedby="cgh" aria-invalid={!!emailErr} />
-              <span id="cgh" style={errStyle}>{emailErr}</span>
-            </div>
-            <div className="cc-field">
-              <label htmlFor="rel">เกี่ยวข้องเป็น</label>
-              <select id="rel" className="cc-input" value={relationship} onChange={(e) => setRelationship(e.target.value)}>
-                {RELATIONS.map((r) => <option key={r}>{r}</option>)}
-              </select>
-            </div>
-          </fieldset>
-          <fieldset style={{ border: 0, borderTop: '1px solid var(--cc-bg)', margin: 0, padding: '20px 0 0' }}>
-            <legend style={{ fontWeight: 600, fontSize: 20, padding: 0 }}>ความยินยอม</legend>
-            <label style={{ display: 'flex', gap: 12, alignItems: 'flex-start', minHeight: 48, cursor: 'pointer' }}>
-              <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} style={{ width: 28, height: 28, marginTop: 2, flex: 'none' }} />
-              <span>ผู้ป่วยเซ็นเอกสารยินยอมฉบับกระดาษแล้ว<span style={{ display: 'block', color: 'var(--cc-muted)' }}>ถ้าไม่เลือก ผู้ป่วยจะเห็นหน้าขอความยินยอมเมื่อเข้าระบบครั้งแรก</span></span>
-            </label>
-          </fieldset>
-          <p role="alert" style={{ ...errStyle, margin: 0 }}>{formErr}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-end' }}>
-            <Link href="/doctor" className="cc-btn cc-btn-outline" style={{ textDecoration: 'none' }}>ยกเลิก</Link>
-            <button type="submit" className="cc-btn cc-btn-primary" disabled={busy}>{busy ? 'กำลังบันทึก...' : 'บันทึก แล้วตั้ง PIN'}</button>
-          </div>
-        </form>
+    <div className="cc-st-page">
+      <div>
+        <Link href="/doctor" className="cc-rp-back">กลับไปภาพรวม</Link>
+        <h1 className="cc-dh-h1">เพิ่มผู้ป่วย</h1>
+        <p className="cc-muted">ผู้ป่วยจะอยู่ในความดูแลของคุณทันที ขั้นต่อไปคือตั้ง PIN และพิมพ์บัตรเข้าระบบ</p>
       </div>
+      <form onSubmit={submit} noValidate className="cc-card cc-st-card cc-st-form">
+        <fieldset className="cc-st-fields">
+          <legend>ข้อมูลผู้ป่วย</legend>
+          <div className="cc-field">
+            <label htmlFor="nm">ชื่อและนามสกุล</label>
+            <input id="nm" className="cc-input" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="off" aria-describedby="nmh" aria-invalid={!!nameErr} />
+            <span id="nmh" className="cc-field-msg" data-err="">{nameErr}</span>
+          </div>
+          <div className="cc-field">
+            <label htmlFor="hn">เลข HN</label>
+            <input id="hn" className="cc-input" value={hn} onChange={(e) => { setHn(e.target.value); setHnErr(''); }} autoComplete="off" aria-describedby="hnh" aria-invalid={hnIsErr} />
+            <span id="hnh" className="cc-field-msg" data-err={hnIsErr || undefined}>{hnMsg}</span>
+          </div>
+          <div className="cc-field">
+            <label htmlFor="dob">วันเกิด</label>
+            <input id="dob" className="cc-input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
+          </div>
+        </fieldset>
+        <fieldset className="cc-st-fields cc-st-sep">
+          <legend>ผู้ดูแล (ไม่บังคับ)</legend>
+          <div className="cc-field">
+            <label htmlFor="cg">อีเมลของผู้ดูแล</label>
+            <input id="cg" className="cc-input" type="email" value={email} onChange={(e) => { setEmail(e.target.value); setEmailErr(''); }} placeholder="ผู้ดูแลต้องมีบัญชีอยู่แล้ว" autoComplete="off" aria-describedby="cgh" aria-invalid={!!emailErr} />
+            <span id="cgh" className="cc-field-msg" data-err="">{emailErr}</span>
+          </div>
+          <div className="cc-field">
+            <label htmlFor="rel">เกี่ยวข้องเป็น</label>
+            <select id="rel" className="cc-input" value={relationship} onChange={(e) => setRelationship(e.target.value)}>
+              {RELATIONS.map((r) => <option key={r}>{r}</option>)}
+            </select>
+          </div>
+        </fieldset>
+        <fieldset className="cc-st-fields cc-st-sep">
+          <legend>ความยินยอม</legend>
+          <label className="cc-st-check">
+            <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} />
+            <span>ผู้ป่วยเซ็นเอกสารยินยอมฉบับกระดาษแล้ว<small>ถ้าไม่เลือก ผู้ป่วยจะเห็นหน้าขอความยินยอมเมื่อเข้าระบบครั้งแรก</small></span>
+          </label>
+        </fieldset>
+        <p role="alert" className="cc-st-err">{formErr}</p>
+        <div className="cc-st-actions cc-st-actions-end">
+          <Link href="/doctor" className="cc-btn cc-btn-outline">ยกเลิก</Link>
+          <button type="submit" className="cc-btn cc-btn-primary" disabled={busy}>{busy ? 'กำลังบันทึก...' : 'บันทึก แล้วตั้ง PIN'}</button>
+        </div>
+      </form>
     </div>
   );
 }
