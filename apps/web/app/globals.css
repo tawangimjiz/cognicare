@@ -748,7 +748,7 @@ table.data-table td{padding:10px;font-size:0.9rem;border-bottom:1px solid var(--
 .cc-rp-toggles .cc-chip[aria-pressed="false"] .cc-rp-swatch{opacity:.35;}
 .cc-rp-details summary{cursor:pointer; font-weight:600; min-height:48px; display:flex; align-items:center; gap:8px; list-style:none;}
 .cc-rp-details summary::-webkit-details-marker{display:none;}
-.cc-rp-details summary svg{flex-shrink:0; transition:transform .15s ease;}
+.cc-rp-details summary svg{flex-shrink:0; margin:0; transition:transform .15s ease;}
 .cc-rp-details[open] summary svg{transform:rotate(90deg);}
 @media (prefers-reduced-motion:reduce){ .cc-rp-details summary svg{transition:none;} }
 .cc-rp-cue{font-weight:400; color:var(--cc-muted);}
