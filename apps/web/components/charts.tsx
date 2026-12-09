@@ -57,12 +57,18 @@ export function ThresholdLine({ points, color = 'var(--cc-ink)' }: { points: { l
 
 export interface ZSeries { label: string; color: string; points: { t: number; z: number }[] }
 
-/** Direction-adjusted z vs own baseline over time (x = time). Zero line = baseline, band = ±1 SD, dashed lines at ±alertZ; values beyond the axis are clamped. */
+/** Half-height of the z axis (whole SD, at most 6); points beyond it are clamped to the edge. */
+export function zAxisMax(series: ZSeries[], alertZ: number): number {
+  const all = series.flatMap((s) => s.points);
+  return Math.min(6, Math.max(Math.ceil(alertZ) + 1, Math.ceil(Math.max(...all.map((p) => Math.abs(p.z))))));
+}
+
+/** Direction-adjusted z vs own baseline over time (x = time). Zero line = baseline, band = ±1 SD, dashed lines at ±alertZ; values beyond the axis are clamped and drawn hollow. */
 export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; alertZ: number; xLabel: (t: number) => string }) {
   const W = 600, H = 220, L = 40, R = 522, T = 10, B = 188;
   const all = series.flatMap((s) => s.points);
   const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
-  const yMax = Math.min(6, Math.max(Math.ceil(alertZ) + 1, Math.ceil(Math.max(...all.map((p) => Math.abs(p.z))))));
+  const yMax = zAxisMax(series, alertZ);
   const x = (t: number) => (t1 === t0 ? (L + R) / 2 : L + ((t - t0) / (t1 - t0)) * (R - L));
   const y = (z: number) => T + ((yMax - Math.max(-yMax, Math.min(yMax, z))) / (2 * yMax)) * (B - T);
   const step = yMax > 3 ? 2 : 1;
@@ -88,7 +94,9 @@ export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; ale
       {series.map((s) => (
         <g key={s.label}>
           {s.points.length > 1 && <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.z).toFixed(1)}`).join(' ')} />}
-          {s.points.map((p, i) => <circle key={i} cx={x(p.t)} cy={y(p.z)} r="4" fill={s.color} stroke="#fff" strokeWidth="1.5" />)}
+          {s.points.map((p, i) => Math.abs(p.z) > yMax
+            ? <circle key={i} cx={x(p.t)} cy={y(p.z)} r="4.5" fill="#fff" stroke={s.color} strokeWidth="2.5" />
+            : <circle key={i} cx={x(p.t)} cy={y(p.z)} r="4" fill={s.color} stroke="#fff" strokeWidth="1.5" />)}
         </g>
       ))}
       {xTicks.map((t, i) => <text data-chart-label key={i} x={x(t)} y="212" fontSize={FS} textAnchor={anchor(i, xTicks.length)} fill={AXIS}>{xLabel(t)}</text>)}

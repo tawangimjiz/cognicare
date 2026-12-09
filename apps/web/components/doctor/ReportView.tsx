@@ -1,12 +1,12 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { DOMAINS, GAMES, INDICATOR_TH, type AssessmentDto, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
+import { DOMAINS, GAMES, INDICATOR_TH, type AssessmentDto, type DomainKey, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { MONTHS, TOOL_TH, formatDate, thaiDate } from '../../lib/format';
 import { Icon } from '../Icon';
-import { MOCA_COLOR, ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, type MocaPoint, type ZSeries } from '../charts';
+import { MOCA_COLOR, ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, zAxisMax, type MocaPoint, type ZSeries } from '../charts';
 import { AssessmentsPanel } from './AssessmentsPanel';
 
 const short = (d: Date) => `${d.getDate()} ${MONTHS[d.getMonth()]}`;
@@ -102,17 +102,22 @@ export function ReportView({ patientId }: { patientId: string }) {
     return { x: dayX(i, 30), label: short(d), anchor: (k === 0 ? 'start' : k === all.length - 1 ? 'end' : 'middle') as 'start' | 'end' | 'middle' };
   });
   const p = r.patient, la = p.latestAssessment;
+  // A domain is measured once any game recorded a domain score for it (baseline-trend `values`, every scored session).
+  // Unknown while that response is loading; on error every domain is shown as before.
+  const measured = bt ? new Set(bt.metrics.filter((m) => m.kind === 'domain_score' && m.values.length > 0).map((m) => m.domain)) : null;
+  const isMeasured = (key: DomainKey) => !measured || measured.has(key);
+  const domainsLoading = !bt && !btErr;
 
   return (
     <>
       <div className="cc-rp-head">
         <div>
           <Link href={`/doctor?p=${patientId}`} className="cc-rp-back no-print">กลับไปภาพรวม</Link>
+          <h1 className="cc-dh-h1">รายงานความก้าวหน้า {p.fullName}</h1>
           <p className="cc-muted">
             {p.age != null && `${p.age} ปี, `}
             {la ? `${TOOL_TH[la.tool]} ล่าสุด ${fmt1(la.score)}/${fmt1(la.maxScore)} คะแนน (${thaiDate(la.assessedAt)})` : 'ยังไม่มีผลแบบประเมิน'}
           </p>
-          <h1 className="cc-dh-h1">รายงานความก้าวหน้า {p.fullName}</h1>
           <p className="cc-muted">ช่วงข้อมูล {short(from)} – {formatDate(to)}</p>
         </div>
         <button className="cc-btn cc-btn-outline no-print" onClick={() => window.print()}><Icon name="download" size={20} /> บันทึกเป็น PDF</button>
@@ -137,12 +142,13 @@ export function ReportView({ patientId }: { patientId: string }) {
                   {series.length ? (
                     <>
                       <ZTrendChart series={series} alertZ={bt.config.alertZ} xLabel={(t) => short(new Date(t))} />
+                      {(() => { const yMax = zAxisMax(series, bt.config.alertZ); return series.some((x) => x.points.some((q) => Math.abs(q.z) > yMax)) && <p className="cc-muted">จุดกลวงคือค่าที่เกินขอบกราฟ (±{yMax})</p>; })()}
                       <Legend items={series} />
                     </>
                   ) : <p className="cc-muted">มีค่าฐานแล้ว ยังไม่มีรอบที่เล่นหลังช่วงค่าฐาน</p>}
                   {indicators.length > 0 && (
                     <details className="cc-rp-details">
-                      <summary>ตัวชี้วัดย่อย</summary>
+                      <summary><Icon name="chevright" size={20} /> ตัวชี้วัดย่อย <span className="cc-rp-cue cc-rp-cue-show">(แสดง)</span><span className="cc-rp-cue cc-rp-cue-hide">(ซ่อน)</span></summary>
                       <p className="cc-muted">z คือจำนวน SD ที่ห่างจากค่าฐาน ค่าที่เกิน ±5 แสดงเป็น &lt; −5 หรือ &gt; +5</p>
                       <div className="cc-table-wrap" role="region" aria-label="ตารางตัวชี้วัดย่อย" tabIndex={0}>
                         <table className="cc-table">
@@ -203,9 +209,18 @@ export function ReportView({ patientId }: { patientId: string }) {
         <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-dom">
           <h2 id="rp-dom" className="cc-dh-h2">รายด้าน</h2>
           <p className="cc-muted">ตัวเลขใหญ่คือคะแนนเฉลี่ย 7 วันล่าสุด (0–100) เปอร์เซ็นต์คือการเปลี่ยนแปลงเทียบกับ 7 วันแรก</p>
+          {domainsLoading ? <p className="cc-muted" role="status">กำลังโหลด...</p> : (<>
           <ul className="cc-rp-domains">
             {r.progress.domains.map((dp, i) => {
               const d = DOMAINS[i], ch = Math.round(dp.changePct);
+              if (!isMeasured(d.key)) {
+                return (
+                  <li key={d.key} className="cc-rp-domain">
+                    <span className="cc-rp-domain-name"><span className="cc-rp-swatch" style={{ background: d.color }} />{d.th}</span>
+                    <span className="cc-rp-domain-none">ยังไม่มีเกมวัดด้านนี้</span>
+                  </li>
+                );
+              }
               return (
                 <li key={d.key} className="cc-rp-domain">
                   <span className="cc-rp-domain-name"><span className="cc-rp-swatch" style={{ background: d.color }} />{d.th}</span>
@@ -219,19 +234,20 @@ export function ReportView({ patientId }: { patientId: string }) {
           <h3 className="cc-dh-h3">แนวโน้ม 30 วันที่ผ่านมา</h3>
           <svg width="100%" height="220" viewBox="0 0 600 220" style={{ maxWidth: '100%' }} role="img" aria-label="คะแนนรายด้านรายวัน 30 วันที่ผ่านมา">
             {[10, 55, 100, 145, 190].map((y) => <line key={y} x1="10" y1={y} x2="590" y2={y} stroke="var(--cc-bg)" />)}
-            {r.progress.domains.map((dp, i) => !hidden[DOMAINS[i].th] && dp.series.length > 1 && (
+            {r.progress.domains.map((dp, i) => isMeasured(DOMAINS[i].key) && !hidden[DOMAINS[i].th] && dp.series.length > 1 && (
               <polyline key={i} fill="none" stroke={DOMAINS[i].color} strokeWidth="2.5" strokeLinejoin="round"
                 points={dp.series.map((v, k) => `${dayX(k, dp.series.length).toFixed(1)},${(190 - (v / 100) * 180).toFixed(1)}`).join(' ')} />
             ))}
             {axis.map((a) => <text data-chart-label key={a.x} x={a.x} y="212" fontSize="15" textAnchor={a.anchor} fill="var(--cc-muted)">{a.label}</text>)}
           </svg>
           <div className="cc-chips cc-rp-toggles" role="group" aria-label="แสดงหรือซ่อนเส้นของแต่ละด้าน">
-            {DOMAINS.map((d) => (
+            {DOMAINS.filter((d) => isMeasured(d.key)).map((d) => (
               <button key={d.key} className="cc-chip" aria-pressed={!hidden[d.th]} onClick={() => setHidden({ ...hidden, [d.th]: !hidden[d.th] })}>
                 <span className="cc-rp-swatch" style={{ background: d.color }} />{d.th}
               </button>
             ))}
           </div>
+          </>)}
         </section>
 
         <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-dt">
