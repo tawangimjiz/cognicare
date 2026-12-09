@@ -6,23 +6,22 @@ import type { Role } from '@cognicare/shared';
 import { api, ApiError } from '../lib/api';
 import { homeFor, useAuth } from '../lib/auth';
 import { flushOutbox } from '../lib/outbox';
-import { Icon } from './Icon';
 
-interface Nav { icon: string; label: string; href: string; match: (p: string) => boolean }
+interface Nav { label: string; href: string; match: (p: string) => boolean }
 
-const PATIENT_NAV: Omit<Nav, 'icon'>[] = [
+const PATIENT_NAV: Nav[] = [
   { label: 'หน้าหลัก', href: '/patient', match: (p) => p === '/patient' },
   { label: 'เล่นเกม', href: '/patient/games', match: (p) => p.startsWith('/patient/games') },
   { label: 'ปฏิทินและรางวัล', href: '/patient/rewards', match: (p) => p.startsWith('/patient/rewards') },
   { label: 'ตั้งค่า', href: '/patient/settings', match: (p) => p.startsWith('/patient/settings') },
 ];
 const DOCTOR_NAV: Nav[] = [
-  { icon: 'home', label: 'ภาพรวม', href: '/doctor', match: (p) => p === '/doctor' },
-  { icon: 'barchart', label: 'รายงาน', href: '/doctor/report', match: (p) => p.startsWith('/doctor/report') },
-  { icon: 'bell', label: 'แจ้งเตือน', href: '/doctor/alerts', match: (p) => p.startsWith('/doctor/alerts') },
-  { icon: 'settings', label: 'ตั้งค่า', href: '/doctor/settings', match: (p) => p.startsWith('/doctor/settings') },
+  { label: 'ภาพรวม', href: '/doctor', match: (p) => p === '/doctor' },
+  { label: 'รายงาน', href: '/doctor/report', match: (p) => p.startsWith('/doctor/report') },
+  { label: 'แจ้งเตือน', href: '/doctor/alerts', match: (p) => p.startsWith('/doctor/alerts') },
+  { label: 'ตั้งค่า', href: '/doctor/settings', match: (p) => p.startsWith('/doctor/settings') },
 ];
-const RESEARCH_NAV: Nav = { icon: 'download', label: 'ข้อมูลวิจัย', href: '/doctor/research', match: (p) => p.startsWith('/doctor/research') };
+const RESEARCH_NAV: Nav = { label: 'ข้อมูลวิจัย', href: '/doctor/research', match: (p) => p.startsWith('/doctor/research') };
 const ROLE_LABEL: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
 
 // Patient consent gate state; pages call refresh() after granting/revoking so the gate re-reads the server.
@@ -140,44 +139,34 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
 
   // research export only for doctors granted it via CLI (the API re-checks the flag)
   const nav = user.canExportResearch ? [...DOCTOR_NAV.slice(0, -1), RESEARCH_NAV, DOCTOR_NAV[DOCTOR_NAV.length - 1]] : DOCTOR_NAV;
-  const go = (href: string) => router.push(href);
-  const initial = user.fullName.replace(/^(คุณ|นพ\.|พญ\.)\s*/, '').charAt(0) || (isDoctor ? 'พ' : 'ส');
 
   return (
     <ConsentGate.Provider value={{ refresh: refreshConsent }}>
-      <header className="dock app-dock">
-        <div className="app-bar glass glass-bar">
-          <div className="brand"><div className="brand-mark"><Icon name="brain" size={20} color="#fff" /></div><div className="brand-name">CogniCare</div></div>
-          <nav className="topnav" aria-label="เมนูหลัก">
-            {nav.map((n) => (
-              <button key={n.href} onClick={() => go(n.href)} aria-current={n.match(pathname) ? 'page' : undefined}>
-                <Icon name={n.icon} size={16} /> {n.label}
-              </button>
-            ))}
-          </nav>
-          <div className="topbar-right">
-            <div className="role-chip"><Icon name={isDoctor ? 'pulse' : 'smile'} size={16} /> {ROLE_LABEL[user.role]}</div>
-            <button className="btn btn-outline btn-sm logout-btn" onClick={doLogout} aria-label="ออกจากระบบ" title="ออกจากระบบ">
-              <Icon name="logout" size={16} /><span className="btn-label">ออกจากระบบ</span>
-            </button>
-            <button className="icon-btn" onClick={() => isDoctor && go('/doctor/alerts')} aria-label="การแจ้งเตือน">
-              <Icon name="bell" size={20} />
-              {alertCount > 0 && <span className="alert-dot">{alertCount}</span>}
-            </button>
-            <div className="avatar" aria-hidden="true">{initial}</div>
+      <div className="cc cc-staff">
+        <header className="cc-shell">
+          <div className="cc-shell-inner">
+            <Link href="/doctor" className="cc-shell-brand">
+              <span className="cc-shell-mark" aria-hidden="true">ค</span>
+              <span className="cc-shell-name">CogniCare</span>
+            </Link>
+            <nav className="cc-nav" aria-label="เมนูหลัก">
+              {nav.map((n) => (
+                <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>
+                  {n.label}
+                  {n.href === '/doctor/alerts' && alertCount > 0 && (
+                    <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {alertCount} รายการ</span></>
+                  )}
+                </Link>
+              ))}
+            </nav>
+            <div className="cc-shell-user">
+              <span className="cc-shell-username">{user.fullName} ({ROLE_LABEL[user.role]})</span>
+              <button className="cc-shell-logout" onClick={doLogout}>ออกจากระบบ</button>
+            </div>
           </div>
-        </div>
-      </header>
-      <main className="content"><div className="content-inner">{children}</div></main>
-      <nav className="dock dock-bottom app-dock tabbar-dock" aria-label="เมนูหลัก">
-        <div className="tabbar glass">
-          {nav.map((n) => (
-            <button key={n.href} onClick={() => go(n.href)} aria-current={n.match(pathname) ? 'page' : undefined}>
-              <Icon name={n.icon} size={22} /><span>{n.label}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
+        </header>
+        <main className="cc-page">{children}</main>
+      </div>
     </ConsentGate.Provider>
   );
 }

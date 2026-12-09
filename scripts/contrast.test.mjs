@@ -34,6 +34,9 @@ const LITERALS = {
   streakLabel: '#D5DCEA', // .cc-rw-streak-label on ink
   white: '#FFFFFF',
   blueLabel: '#DCE7FC', // .lp-aud-btn.primary small, .lp-cta p on --c-primary
+  selRow: '#E9F1ED', // .cc-dh-prow[aria-current] (selected patient row)
+  band: '#D7EADF', // .cc-zbar-band (±1 SD band)
+  staffLogout: '#8F9BB8', // .cc-staff .cc-shell-logout border on ink
 };
 for (const v of Object.values(LITERALS)) {
   if (v !== '#FFFFFF') assert.ok(CSS.toUpperCase().includes(v), `literal ${v} no longer in globals.css; update LITERALS`);
@@ -67,6 +70,21 @@ export const PAIRS = [
   { name: 'cc switch on: green track on white', fg: cc.green, bg: L.white, usage: 'ui' },
   { name: 'cc locked badge ring on locked bg', fg: cc.line, bg: L.lockedBg, usage: 'decorative', reason: 'locked-badge ring; badge label and state are conveyed in text' },
   { name: 'cc soft hairlines on white', fg: cc.soft, bg: L.white, usage: 'decorative', reason: 'dividers/borders of buttons that carry their own text label' },
+  // ---- .cc-staff (doctor home) ----
+  { name: 'staff ink on selected row', fg: cc.ink, bg: L.selRow, usage: 'text' },
+  { name: 'staff muted on selected row', fg: cc.muted, bg: L.selRow, usage: 'text' },
+  { name: 'staff red status on selected row', fg: cc.red, bg: L.selRow, usage: 'text' },
+  { name: 'staff green status on selected row', fg: cc.green, bg: L.selRow, usage: 'text' },
+  { name: 'staff ink on hover row / table head', fg: cc.ink, bg: L.futureBg, usage: 'text' },
+  { name: 'staff red status on hover row', fg: cc.red, bg: L.futureBg, usage: 'text' },
+  { name: 'staff green status on hover row', fg: cc.green, bg: L.futureBg, usage: 'text' },
+  { name: 'staff header focus outline white vs ink', fg: L.white, bg: cc.ink, usage: 'ui' },
+  { name: 'staff play-strip played day (ink) on white', fg: cc.ink, bg: L.white, usage: 'ui' },
+  { name: 'staff z-bar dot ink/green/red/muted on band', fg: cc.muted, bg: L.band, usage: 'ui' },
+  { name: 'staff z-bar red alert line on white', fg: cc.red, bg: L.white, usage: 'ui' },
+  { name: 'staff ±1 SD band on white', fg: L.band, bg: L.white, usage: 'decorative', reason: 'the band is explained in text and the value is printed beside each bar' },
+  { name: 'staff unplayed day (bg) on white', fg: cc.bg, bg: L.white, usage: 'decorative', reason: 'played days are the ink squares; the count is in the aria-label' },
+  { name: 'staff logout border on ink', fg: L.staffLogout, bg: cc.ink, usage: 'decorative', reason: 'border of a button that carries its own text label' },
   // ---- legacy doctor tokens (--c-*), still used until Tasks 2-4 migrate ----
   { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
   { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },

@@ -1,9 +1,10 @@
 'use client';
-import { GAMES, STATUS_META, type ActivityDto, type AlertDto, type PatientStatus } from '@cognicare/shared';
+import Link from 'next/link';
+import { GAMES, type ActivityDto, type AlertDto } from '@cognicare/shared';
 import { relativeDay } from '../../lib/format';
-import { Icon } from '../Icon';
 
-const KIND_META: Record<AlertDto['kind'], PatientStatus> = { declining: 'watch', inactive: 'stable', improving: 'improving' };
+/** Line order inside a patient card: below baseline first, then above, then inactivity. */
+const KIND_ORDER: Record<AlertDto['kind'], number> = { declining: 0, improving: 1, inactive: 2 };
 
 function ago(iso: string): string {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -17,27 +18,40 @@ export function activityText(a: ActivityDto): string {
   return `${a.patientName} เล่น "${g}" ได้คะแนน ${Math.round(a.score)} — ${relativeDay(a.at)}`;
 }
 
-export function AlertCards({ alerts, compact }: { alerts: AlertDto[]; compact: boolean }) {
+interface AlertGroup { patientId: string; patientName: string; critical: boolean; latest: string; lines: AlertDto[] }
+
+/** One group per patient, keeping every alert line; groups with a below-baseline line first, then by latest alert. */
+export function groupAlerts(alerts: AlertDto[]): AlertGroup[] {
+  const map = new Map<string, AlertGroup>();
+  for (const a of alerts) {
+    const g = map.get(a.patientId) ?? { patientId: a.patientId, patientName: a.patientName, critical: false, latest: a.at, lines: [] };
+    g.lines.push(a);
+    g.critical ||= a.critical;
+    if (a.at > g.latest) g.latest = a.at;
+    map.set(a.patientId, g);
+  }
+  const groups = [...map.values()];
+  for (const g of groups) g.lines.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || b.at.localeCompare(a.at));
+  return groups.sort((a, b) => Number(b.critical) - Number(a.critical) || b.latest.localeCompare(a.latest));
+}
+
+export function AlertCards({ alerts }: { alerts: AlertDto[] }) {
+  if (alerts.length === 0) return <p className="cc-muted">ไม่มีแจ้งเตือนในตอนนี้</p>;
   return (
-    <>
-      {alerts.map((al) => {
-        const meta = STATUS_META[KIND_META[al.kind]];
-        return (
-          <div key={al.id} className="alert-card" style={{ background: al.critical ? 'var(--c-danger-bg)' : 'var(--c-subtle)', borderLeft: `4px solid ${al.critical ? meta.color : 'transparent'}` }}>
-            <div className="alert-icon" style={{ background: meta.color + '1f', color: meta.color }}><Icon name={meta.icon} size={18} color={meta.color} /></div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-                {al.patientName}
-                {al.critical && <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--c-danger)', display: 'inline-block', animation: 'pulseDot 2s infinite' }} />}
-              </div>
-              <div style={{ fontSize: '0.9rem', marginTop: 2 }}>{al.text}</div>
-              <div className="muted" style={{ fontSize: '0.8rem', marginTop: 2 }}>{ago(al.at)}</div>
-              {compact && <button className="btn btn-outline btn-sm" style={{ marginTop: 8 }}>ดูรายละเอียด</button>}
-            </div>
-            {!compact && <button className="btn btn-outline btn-sm" style={{ alignSelf: 'center' }}>ดูรายละเอียด</button>}
-          </div>
-        );
-      })}
-    </>
+    <ul className="cc-alerts">
+      {groupAlerts(alerts).map((g) => (
+        <li key={g.patientId} className="cc-card cc-alert" data-critical={g.critical || undefined}>
+          <Link href={`/doctor?p=${g.patientId}`} className="cc-alert-name">{g.patientName}</Link>
+          <ul className="cc-alert-lines">
+            {g.lines.map((a) => (
+              <li key={a.id} data-kind={a.kind}>
+                {a.text}
+                <span className="cc-alert-when">{ago(a.at)}</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
   );
 }

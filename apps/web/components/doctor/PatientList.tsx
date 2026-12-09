@@ -1,42 +1,56 @@
 'use client';
 import { STATUS_META, type PatientSummary } from '@cognicare/shared';
-import { relativeDay } from '../../lib/format';
-import { Icon } from '../Icon';
-import { Sparkline } from '../charts';
 
-export const FILTERS = [{ key: 'all', label: 'ทั้งหมด' }, { key: 'improving', label: STATUS_META.improving.label }, { key: 'watch', label: STATUS_META.watch.label }] as const;
+export const FILTERS = [
+  { key: 'all', label: 'ทั้งหมด' },
+  { key: 'watch', label: STATUS_META.watch.label },
+  { key: 'improving', label: STATUS_META.improving.label },
+  { key: 'stable', label: STATUS_META.stable.label },
+] as const;
 export type Filter = (typeof FILTERS)[number]['key'];
 
-export function PatientList({ patients, selectedId, search, filter, onSearch, onFilter, onSelect }: {
+/** days: the last 14 Bangkok dates (YYYY-MM-DD, oldest first); played: patient id → dates with a completed session (missing = not loaded). */
+export function PatientList({ patients, selectedId, search, filter, days, played, onSearch, onFilter, onSelect }: {
   patients: PatientSummary[]; selectedId: string | undefined; search: string; filter: Filter;
+  days: string[]; played: Record<string, Set<string>>;
   onSearch(v: string): void; onFilter(f: Filter): void; onSelect(id: string): void;
 }) {
   const q = search.trim();
   const list = patients.filter((p) => (filter === 'all' || p.status === filter) && (!q || p.fullName.includes(q)));
   return (
-    <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ position: 'relative' }}>
-        <input className="input" style={{ paddingLeft: 42, borderRadius: 999 }} placeholder="ค้นหาผู้ป่วย..." aria-label="ค้นหาผู้ป่วย" value={search} onChange={(e) => onSearch(e.target.value)} />
-        <span style={{ position: 'absolute', left: 14, top: 14, color: 'var(--c-muted)' }}><Icon name="search" size={18} /></span>
+    <section className="cc-card cc-dh-panel" aria-labelledby="dh-patients">
+      <h2 id="dh-patients" className="cc-dh-h2">ผู้ป่วยในความดูแล</h2>
+      <label htmlFor="dh-q" className="sr-only">ค้นหาผู้ป่วย</label>
+      <input id="dh-q" type="search" className="cc-input" placeholder="ค้นหาชื่อผู้ป่วย" value={search} onChange={(e) => onSearch(e.target.value)} />
+      <div className="cc-chips" role="group" aria-label="กรองตามการเทียบกับค่าฐาน">
+        {FILTERS.map((f) => <button key={f.key} className="cc-chip" aria-pressed={filter === f.key} onClick={() => onFilter(f.key)}>{f.label}</button>)}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        {FILTERS.map((f) => <button key={f.key} className="filter-chip" aria-pressed={filter === f.key} onClick={() => onFilter(f.key)}>{f.label}</button>)}
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 520, overflowY: 'auto' }}>
-        {list.map((p) => {
-          const meta = STATUS_META[p.status];
-          return (
-            <button key={p.id} className="patient-row" aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => onSelect(p.id)}>
-              <div className="avatar" style={{ background: 'var(--c-primary)' }}>{p.fullName.replace('คุณ', '').charAt(0)}</div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 500, display: 'flex', alignItems: 'center', gap: 6 }}>{p.fullName}<span className="status-dot" style={{ background: meta.color }} /></div>
-                <div className="muted" style={{ fontSize: '0.82rem' }}>{p.age ?? '-'} ปี · {meta.label} · {p.lastSessionAt ? relativeDay(p.lastSessionAt) : 'ยังไม่มี session'}</div>
-              </div>
-              <Sparkline points={p.sparkline} color={meta.color} />
-            </button>
-          );
-        })}
-      </div>
-    </div>
+      {list.length === 0
+        ? <p className="cc-muted">{patients.length === 0 ? 'ยังไม่มีผู้ป่วยในความดูแล' : 'ไม่พบผู้ป่วยตามที่ค้นหา'}</p>
+        : (
+          <ul className="cc-dh-plist">
+            {list.map((p) => {
+              const set = played[p.id];
+              const n = set ? days.filter((d) => set.has(d)).length : 0;
+              return (
+                <li key={p.id}>
+                  <button className="cc-dh-prow" aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => onSelect(p.id)}>
+                    <span className="cc-dh-prow-text">
+                      <span className="cc-dh-prow-name">{p.fullName}</span>
+                      <span className={`cc-st-${p.status}`}>{STATUS_META[p.status].label}</span>
+                    </span>
+                    {set && (
+                      <span className="cc-strip" role="img" aria-label={`เล่น ${n} จาก 14 วัน`}>
+                        {days.map((d) => <span key={d} data-on={set.has(d) || undefined} />)}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      <p className="cc-muted">ช่องสีครามคือวันที่เล่นใน 14 วันล่าสุด</p>
+    </section>
   );
 }
