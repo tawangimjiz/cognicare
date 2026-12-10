@@ -60,14 +60,14 @@ export default function NewPatientPage() {
   }
 
   return (
-    <div className="cc-st-page">
+    <div className="cc-sp-page">
       <div>
         <Link href="/doctor" className="cc-rp-back">กลับไปภาพรวม</Link>
         <h1 className="cc-dh-h1">เพิ่มผู้ป่วย</h1>
         <p className="cc-muted">ผู้ป่วยจะอยู่ในความดูแลของคุณทันที ขั้นต่อไปคือตั้ง PIN และพิมพ์บัตรเข้าระบบ</p>
       </div>
-      <form onSubmit={submit} noValidate className="cc-card cc-st-card cc-st-form">
-        <fieldset className="cc-st-fields">
+      <form onSubmit={submit} noValidate className="cc-card cc-sp-card cc-sp-form">
+        <fieldset className="cc-sp-fields">
           <legend>ข้อมูลผู้ป่วย</legend>
           <div className="cc-field">
             <label htmlFor="nm">ชื่อและนามสกุล</label>
@@ -84,7 +84,7 @@ export default function NewPatientPage() {
             <input id="dob" className="cc-input" type="date" value={dob} onChange={(e) => setDob(e.target.value)} />
           </div>
         </fieldset>
-        <fieldset className="cc-st-fields cc-st-sep">
+        <fieldset className="cc-sp-fields cc-sp-sep">
           <legend>ผู้ดูแล (ไม่บังคับ)</legend>
           <div className="cc-field">
             <label htmlFor="cg">อีเมลของผู้ดูแล</label>
@@ -98,15 +98,15 @@ export default function NewPatientPage() {
             </select>
           </div>
         </fieldset>
-        <fieldset className="cc-st-fields cc-st-sep">
+        <fieldset className="cc-sp-fields cc-sp-sep">
           <legend>ความยินยอม</legend>
-          <label className="cc-st-check">
+          <label className="cc-sp-check">
             <input type="checkbox" checked={paper} onChange={(e) => setPaper(e.target.checked)} />
             <span>ผู้ป่วยเซ็นเอกสารยินยอมฉบับกระดาษแล้ว<small>ถ้าไม่เลือก ผู้ป่วยจะเห็นหน้าขอความยินยอมเมื่อเข้าระบบครั้งแรก</small></span>
           </label>
         </fieldset>
-        <p role="alert" className="cc-st-err">{formErr}</p>
-        <div className="cc-st-actions cc-st-actions-end">
+        <p role="alert" className="cc-sp-err">{formErr}</p>
+        <div className="cc-sp-actions cc-sp-actions-end">
           <Link href="/doctor" className="cc-btn cc-btn-outline">ยกเลิก</Link>
           <button type="submit" className="cc-btn cc-btn-primary" disabled={busy}>{busy ? 'กำลังบันทึก...' : 'บันทึก แล้วตั้ง PIN'}</button>
         </div>

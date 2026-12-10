@@ -136,7 +136,7 @@ export function ReportView({ patientId }: { patientId: string }) {
                 <>
                   <p className="cc-muted">
                     ค่าฐานคือค่าเฉลี่ยจาก {bt.config.baselineSessions} รอบแรกของผู้ป่วยเอง ค่าติดลบคือแย่กว่าค่าฐาน
-                    แถบเขียวคือช่วงปกติของคนนี้ (±1 SD) เส้นประคือ ±{bt.config.alertZ} SD
+                    แถบเขียวคือช่วงที่แกว่งตามปกติของคนนี้ (±1 SD) เส้นประคือ ±{bt.config.alertZ} SD
                     {' '}(SD คือหน่วยที่บอกว่าห่างจากค่าฐานเท่าไร เทียบกับความแกว่งปกติของคนนี้)
                   </p>
                   {series.length ? (

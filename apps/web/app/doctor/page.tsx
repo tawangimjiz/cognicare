@@ -146,7 +146,7 @@ function Home() {
               <div>
                 <h3 className="cc-dh-h3">เทียบกับค่าฐานของตัวเอง</h3>
                 <p className="cc-muted cc-dh-note">
-                  จุดคือรอบล่าสุด แถบเขียวคือช่วงปกติของคนนี้ (±1 SD) เส้นแดงคือเกณฑ์แจ้งเตือน (−{myBt?.data?.config.alertZ ?? cfg?.alertZ ?? ''} SD)
+                  จุดคือรอบล่าสุด แถบเขียวคือช่วงที่แกว่งตามปกติของคนนี้ (±1 SD) เส้นแดงคือเกณฑ์แจ้งเตือน (−{myBt?.data?.config.alertZ ?? cfg?.alertZ ?? ''} SD)
                   {' '}SD คือหน่วยที่บอกว่าห่างจากค่าฐานเท่าไร เทียบกับความแกว่งปกติของคนนี้
                 </p>
                 {!myBt ? <p className="cc-muted" role="status">กำลังโหลด...</p>

@@ -37,7 +37,7 @@ export function PatientList({ patients, selectedId, search, filter, days, onSear
                   <button className="cc-dh-prow" aria-current={selectedId === p.id ? 'true' : undefined} onClick={() => onSelect(p.id)}>
                     <span className="cc-dh-prow-text">
                       <span className="cc-dh-prow-name">{p.fullName}</span>
-                      <span className={`cc-st-${p.status}`}>{STATUS_META[p.status].label}</span>
+                      <span className={`cc-sp-${p.status}`}>{STATUS_META[p.status].label}</span>
                     </span>
                     <span className="cc-strip" role="img" aria-label={`เล่น ${n} จาก 14 วัน`}>
                       {days.map((d) => <span key={d} data-on={set.has(d) || undefined} />)}

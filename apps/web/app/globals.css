@@ -632,33 +632,33 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-rp-pager .cc-btn{min-width:52px; padding:0 12px;}
 
 /* ---- staff secondary screens: alerts, settings, research, new patient, access ---- */
-.cc-st-page{display:flex; flex-direction:column; gap:20px; width:100%; max-width:880px;}
-.cc-st-page.cc-st-wide{max-width:none;}
-.cc-st-card{padding:20px 24px; display:flex; flex-direction:column; gap:14px; min-width:0;}
-.cc-st-card p{margin:0;}
-.cc-st-actions{display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
-.cc-st-actions-end{justify-content:flex-end;}
-.cc-st-row-end{align-items:flex-end; gap:14px;}
-.cc-st-grow{flex:1 1 140px;}
-.cc-st-grow-wide{flex:1 1 220px;}
-.cc-st-note{color:var(--cc-muted);}
-.cc-st-err{margin:0; color:var(--cc-red); font-weight:600;}
-.cc-st-form{padding:24px clamp(18px,4vw,32px); gap:22px;}
-.cc-st-fields{border:0; margin:0; padding:0; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:18px 20px;}
-.cc-st-fields legend,.cc-st-legend{font-weight:600; font-size:20px; padding:0; margin-bottom:12px;}
-.cc-st-sep{border-top:1px solid var(--cc-bg); padding-top:20px;}
-.cc-st-check{display:flex; gap:12px; align-items:flex-start; min-height:48px; cursor:pointer;}
-.cc-st-check input{width:28px; height:28px; margin-top:2px; flex:none;}
-.cc-st-check small{display:block; font-size:inherit; color:var(--cc-muted);}
+.cc-sp-page{display:flex; flex-direction:column; gap:20px; width:100%; max-width:880px;}
+.cc-sp-page.cc-sp-wide{max-width:none;}
+.cc-sp-card{padding:20px 24px; display:flex; flex-direction:column; gap:14px; min-width:0;}
+.cc-sp-card p{margin:0;}
+.cc-sp-actions{display:flex; flex-wrap:wrap; align-items:center; gap:12px;}
+.cc-sp-actions-end{justify-content:flex-end;}
+.cc-sp-row-end{align-items:flex-end; gap:14px;}
+.cc-sp-grow{flex:1 1 140px;}
+.cc-sp-grow-wide{flex:1 1 220px;}
+.cc-sp-note{color:var(--cc-muted);}
+.cc-sp-err{margin:0; color:var(--cc-red); font-weight:600;}
+.cc-sp-form{padding:24px clamp(18px,4vw,32px); gap:22px;}
+.cc-sp-fields{border:0; margin:0; padding:0; min-width:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:18px 20px;}
+.cc-sp-fields legend{font-weight:600; font-size:20px; padding:0; margin-bottom:12px;}
+.cc-sp-sep{border-top:1px solid var(--cc-bg); padding-top:20px;}
+.cc-sp-check{display:flex; gap:12px; align-items:flex-start; min-height:48px; cursor:pointer;}
+.cc-sp-check input{width:28px; height:28px; margin-top:2px; flex:none;}
+.cc-sp-check small{display:block; font-size:inherit; color:var(--cc-muted);}
 .cc-field-msg{color:var(--cc-muted);}
 .cc-field-msg[data-err]{color:var(--cc-red); font-weight:600;}
 .cc-input[aria-invalid="true"]{border-color:var(--cc-red);}
-.cc-st-cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:20px; align-items:start;}
-.cc-st-col{display:flex; flex-direction:column; gap:20px; min-width:0;}
-.cc-st-sec-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px;}
-.cc-st-state{font-weight:600; color:var(--cc-green);}
-.cc-st-state[data-bad]{color:var(--cc-red);}
+.cc-sp-cols{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:20px; align-items:start;}
+.cc-sp-col{display:flex; flex-direction:column; gap:20px; min-width:0;}
+.cc-sp-sec-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:8px;}
+.cc-sp-state{font-weight:600; color:var(--cc-green);}
+.cc-sp-state[data-bad]{color:var(--cc-red);}
 .cc-table td.cc-wrap{white-space:normal; overflow-wrap:anywhere;}
-.cc-st-activity{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
-.cc-st-activity li{padding:14px 20px; overflow-wrap:anywhere;}
-.cc-st-sub{display:flex; flex-direction:column; gap:12px;}
+.cc-sp-activity{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
+.cc-sp-activity li{padding:14px 20px; overflow-wrap:anywhere;}
+.cc-sp-sub{display:flex; flex-direction:column; gap:12px;}

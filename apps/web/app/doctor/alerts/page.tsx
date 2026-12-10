@@ -9,11 +9,11 @@ export default function DoctorAlerts() {
   useEffect(() => { api.alerts().then(setD).catch(() => undefined); }, []);
   if (!d) return null;
   return (
-    <div className="cc-st-page">
+    <div className="cc-sp-page">
       <h1 className="cc-dh-h1">การแจ้งเตือน</h1>
       <AlertCards alerts={d.alerts} />
       <h2 className="cc-dh-h2 cc-dh-h2-gap">กิจกรรมล่าสุด</h2>
-      <ul className="cc-st-activity">
+      <ul className="cc-sp-activity">
         {d.activity.map((a, i) => <li key={i} className="cc-card">{activityText(a)}</li>)}
       </ul>
     </div>

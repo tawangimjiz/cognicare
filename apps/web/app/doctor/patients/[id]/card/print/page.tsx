@@ -17,8 +17,9 @@ const PRINT_CSS = `
 .cc-printcard-foot { padding: 0 4mm 2.5mm; font-size: 6.5pt; line-height: 1.3; color: #4F5B73; }
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-  .app-dock, .cc-noprint { display: none !important; }
-  .content, .content-inner { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .cc-shell, .cc-noprint { display: none !important; }
+  .cc-page { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+  .cc { min-height: 0 !important; background: #fff !important; }
   .cc-printcard { box-shadow: none; border-radius: 0; }
 }
 `;
