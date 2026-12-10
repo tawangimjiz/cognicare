@@ -90,7 +90,7 @@ export const PAIRS = [
   { name: 'report z-chart baseline line (green) on ±1 SD band', fg: cc.green, bg: L.band, usage: 'ui' },
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on ±1 SD band', fg: '#0E7490', bg: L.band, usage: 'ui' },
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on white', fg: '#0E7490', bg: L.white, usage: 'ui' },
-  // ---- legacy doctor tokens (--c-*), still used until Tasks 2-4 migrate ----
+  // ---- legacy tokens (--c-*), still used by the landing page, login and SpotDemo ----
   { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
   { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },
   { name: 'c text on subtle', fg: c.text, bg: c.subtle, usage: 'text' },
@@ -107,6 +107,7 @@ export const PAIRS = [
   { name: 'c blue label on primary', fg: L.blueLabel, bg: c.primary, usage: 'text' },
   { name: 'c danger on danger-bg', fg: c.danger, bg: c['danger-bg'], usage: 'text' },
   { name: 'c danger on white', fg: c.danger, bg: L.white, usage: 'text' },
+  { name: 'c danger on bg (SpotDemo low-time timer)', fg: c.danger, bg: c.bg, usage: 'text' },
   { name: 'c white on danger', fg: L.white, bg: c.danger, usage: 'text' },
   { name: 'c warning on warning-bg', fg: c.warning, bg: c['warning-bg'], usage: 'text' },
   { name: 'c success on success-bg', fg: c.success, bg: c['success-bg'], usage: 'text' },

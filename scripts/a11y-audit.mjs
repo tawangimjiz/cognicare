@@ -1,18 +1,18 @@
 // Phase 5 accessibility audit (dev-only): headless Chrome over CDP, no deps.
 // For each role's pages at tablet portrait/landscape and phone: targets < 48px, text < 18px, horizontal overflow.
 // Needs: web on :3001, API on :4000, the seeded demo DB (fake accounts), Chrome at CHROME.
+// Overrides: CHROME_PATH, WEB_URL, API_URL (defaults below). Report pages use the first patient of each role's own GET /patients list.
 // Usage: node --experimental-websocket scripts/a11y-audit.mjs <outDir>   (AUDIT_ROLES=anon,patient  AUDIT_SHOTS=1  AUDIT_WAIT=ms)
 // Not a node --test file: it drives a real browser against running servers.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const WEB = 'http://localhost:3001';
-const API = 'http://localhost:4000/api';
+const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const WEB = process.env.WEB_URL || 'http://localhost:3001';
+const API = process.env.API_URL || 'http://localhost:4000/api';
 const out = process.argv[2];
 const VIEWS = [[768, 1024], [1024, 768], [360, 780]];
-const REPORT = '89e57fb8-e77a-4842-afca-c5d97115bed7';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
 
@@ -28,8 +28,8 @@ async function token(kind) {
 const ROLES_ALL = [
   { role: 'anon', pages: ['', 'login'] },
   { role: 'patient', pages: ['patient', 'patient/games', 'patient/rewards', 'patient/settings'] },
-  { role: 'doctor', pages: ['doctor', 'doctor/alerts', 'doctor/report', `doctor/report/${REPORT}`, 'doctor/settings', 'doctor/research', 'doctor/patients/new', `doctor/patients/${REPORT}/access`] },
-  { role: 'caregiver', pages: ['doctor', 'doctor/alerts', `doctor/report/${REPORT}`, 'doctor/settings'] },
+  { role: 'doctor', pages: ['doctor', 'doctor/alerts', 'doctor/report', `doctor/report/{P}`, 'doctor/settings', 'doctor/research', 'doctor/patients/new', `doctor/patients/{P}/access`] },
+  { role: 'caregiver', pages: ['doctor', 'doctor/alerts', `doctor/report/{P}`, 'doctor/settings'] },
 ];
 const ROLES = process.env.AUDIT_ROLES ? ROLES_ALL.filter((r) => process.env.AUDIT_ROLES.split(',').includes(r.role)) : ROLES_ALL;
 
@@ -80,8 +80,14 @@ for (const { role, pages } of ROLES) {
   await send('Page.navigate', { url: WEB + '/login' });
   await sleep(2000);
   const tok = role === 'anon' ? null : await token(role);
+  let pid = '';
+  if (tok && pages.some((p) => p.includes('{P}'))) {
+    const list = await (await fetch(API + '/patients', { headers: { authorization: `Bearer ${tok}` } })).json();
+    pid = Array.isArray(list) ? list[0]?.id : '';
+    if (!pid) throw new Error(role + ': GET /patients returned no patient');
+  }
   await send('Runtime.evaluate', { expression: tok ? `localStorage.setItem('cognicare.token', ${JSON.stringify(tok)})` : `localStorage.removeItem('cognicare.token')` });
-  for (const p of pages) {
+  for (const p of pages.map((x) => x.replace('{P}', pid))) {
     for (const [w, h] of VIEWS) {
       await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 800 });
       await send('Page.navigate', { url: `${WEB}/${p}` });
