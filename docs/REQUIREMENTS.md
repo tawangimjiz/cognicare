@@ -216,7 +216,7 @@ CogniCare เป็นแพลตฟอร์มเกมฝึกสมอง�
 | NFR-6.4 | เปลี่ยนสคีมาด้วย Prisma migration ไม่ลบข้อมูลเดิม (เช่น การย้ายคะแนนเกมเข้าด้าน DSM-5 คงจำนวนแถวเดิม) | ทำได้แล้ว | `apps/api/prisma/migrations/`, `docs/METRICS.md` (การย้ายคะแนนเดิม) |
 | NFR-6.5 | `npm test` ที่ราก repo ใช้ไม่ได้บน Windows เพราะ glob ให้รัน `node --test scripts/*.test.mjs` และ `npm test -w apps/api` แยก | ข้อจำกัด | `docs/PHASE2_FOLLOWUPS.md` (ค้างจากก่อนเฟส 2) |
 | NFR-6.6 | มีช่องโหว่ที่ทราบและยอมรับไว้ (`npm audit` 3 รายการ ในสายของ Prisma CLI ไม่เกี่ยวกับคำขอ) | ข้อจำกัด | `README.md` (Known audit findings) |
-| NFR-6.7 | CSS รุ่นเก่าที่ยังมีอยู่และยังถูกใช้: `.card` (ใช้ใน SpotDemo) และ `.btn` `.btn-primary` `.btn-ghost` `.btn-sm` (หน้าแรก หน้าเข้าสู่ระบบ SpotDemo) คลาสรุ่นเก่าอื่นถูกลบแล้ว | ทำได้บางส่วน | `apps/web/app/globals.css` |
+| NFR-6.7 | CSS รุ่นเก่าที่ยังมีอยู่และยังถูกใช้: `.card` (ใช้ใน SpotDemo) และ `.btn` `.btn-primary` `.btn-ghost` `.btn-sm` (หน้าแรกและ SpotDemo; หน้าเข้าสู่ระบบใช้ `cc-btn`) คลาสรุ่นเก่าอื่นถูกลบแล้ว | ทำได้บางส่วน | `apps/web/app/globals.css` |
 
 ---
 
