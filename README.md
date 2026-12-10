@@ -130,7 +130,7 @@ Day boundaries ("today", streaks, report ranges) use Asia/Bangkok time.
 
 ## Known audit findings
 
-`next build` compiles every page, then exits 1: Next 16.4.3 has a security advisory (upgrading Next is pending a decision), so `npm run build` and the CI web build fail until Next is upgraded.
+`next` is 16.4.6 (commit `8932887`) and `next build` passes. The earlier 16.4.3 security advisory, which made the build exit 1, is resolved.
 
 `npm audit` reports 3 high findings, all one chain: `prisma` -> `@prisma/config` -> `deepmerge-ts` < 8 (GHSA-ggr8-5vv4-36mx, stack exhaustion on recursive object graphs). Only deepmerge-ts 8.0.0 fixes it, and Prisma 6.x pins 7.x; the fix needs Prisma 7/8 (breaking), so it is accepted. It is reachable only in the Prisma CLI (`generate`, `migrate deploy`, `db seed`) merging our own config, never from request handling. `multer` is pinned to 2.5.0 via `overrides` in package.json (GHSA-q7qp-rjg7-q26m) because NestJS 11 pins 2.4.0; drop the override once NestJS ships 2.5+.
 

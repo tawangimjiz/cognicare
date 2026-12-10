@@ -19,5 +19,5 @@ Screenshots of the published build (`version.json` be3016b8d9a5) at 720x768 (tab
 - [ ] The title "One back task" is English; all on-screen text should be Thai (e.g. "จำภาพก่อนหน้า").
 - [ ] The error text "เชื่อมต่อระบบไม่สำเร็จ กรุณากดเลือกระดับอีกครั้งเพื่อลองใหม่" is drawn over the level buttons; give it its own area or a dialog.
 - [ ] Add a visible pause control during play (none known from the payload; confirm with the team) and emit `pause`/`resume`.
-- [ ] Session length: one observed session took about 6.5 min (within the 10-minute limit).
+- Note: session length. One observed session took about 6.5 min (within the 10-minute limit).
 - [ ] Do not compute the domain score in the game only: the platform may compute it from the per-trial results (decision pending, see `docs/REQUIREMENTS.md`).

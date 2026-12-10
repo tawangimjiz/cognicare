@@ -28,7 +28,7 @@
 - **ยังไม่ได้เห็นข้อความ "บันทึกผลไว้ในเครื่องแล้ว" ในเบราว์เซอร์จริง:** ส่วนการตัดสินใจของคิว (ลำดับ, การแยกผู้ป่วย, การส่งซ้ำ) มี unit test ครอบไว้แล้ว
 
 ## ค้างจากก่อนเฟส 2
-- `next build` จบด้วย exit 1 เพราะ Next 16.4.3 SecurityFatalError หลัง compile ครบทุกหน้า รอผู้ใช้ตัดสินเรื่องอัปเกรด
+- ทำได้แล้ว: `next` อัปเกรดเป็น 16.4.6 และ `next build` ผ่าน (commit `8932887`) เดิมจบด้วย exit 1 เพราะ Next 16.4.3 SecurityFatalError
 - คำสั่ง `npm test` ที่ root ใช้ไม่ได้บน Windows เพราะ glob
 
 # Redesign ฝั่งผู้ป่วย (branch `feat/patient-redesign`)
