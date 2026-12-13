@@ -107,7 +107,7 @@ export default function GameEmbed({ gameId, settings, onStart, onEnd, onExit, fa
       src={version ? `${src}?v=${version}` : src}
       title={`เกม ${gameId}`}
       style={{ width: '100%', height: '75vh', border: 0 }}
-      sandbox="allow-scripts allow-same-origin"
+      sandbox="allow-scripts allow-same-origin allow-pointer-lock"
       allow="fullscreen; autoplay"
     />
   );
