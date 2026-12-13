@@ -377,7 +377,7 @@ export type HostToGame =
   | { v: 1; source: 'cognicare-host'; type: 'error'; message: string };
 export function parseGameMessage(data: unknown, expectedGameId: GameSlug): GameToHost | null; // WP7 implements
 ```
-Host rules (GameEmbed): accept only when `event.origin === location.origin`, `event.source === iframe.contentWindow`, and `parseGameMessage` returns non-null. The game never sees the JWT; the host makes all API calls. `ready` → send `init`. `session:start` → POST /sessions → `session:started`. Buffer `session:event` (cap 500) and attach them to `session:end` → PUT /sessions/:id → `session:saved`, or `error` on failure. `exit` → navigate to /patient/games. Iframe: `src="/games/<id>/index.html"`, `sandbox="allow-scripts allow-same-origin"`, `allow="fullscreen; autoplay"`. Unity note (GAME_BRIDGE.md): build with Compression = Disabled or "Decompression Fallback" ON, because Next static serving sets no Content-Encoding.
+Host rules (GameEmbed): accept only when `event.origin === location.origin`, `event.source === iframe.contentWindow`, and `parseGameMessage` returns non-null. The game never sees the JWT; the host makes all API calls. `ready` → send `init`. `session:start` → POST /sessions → `session:started`. Buffer `session:event` (cap 500) and attach them to `session:end` → PUT /sessions/:id → `session:saved`, or `error` on failure. `exit` → navigate to /patient/games. Iframe: `src="/games/<id>/index.html"`, `sandbox="allow-scripts allow-same-origin allow-pointer-lock"`, `allow="fullscreen; autoplay"`. Unity note (GAME_BRIDGE.md): build with Compression = Disabled or "Decompression Fallback" ON, because Next static serving sets no Content-Encoding.
 
 ## 7. Web route map (HTML function → route)
 
