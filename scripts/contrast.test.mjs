@@ -36,6 +36,8 @@ const LITERALS = {
   blueLabel: '#DCE7FC', // .lp-aud-btn.primary small, .lp-cta p on --c-primary
   selRow: '#E9F1ED', // .cc-dh-prow[aria-current] (selected patient row)
   band: '#D7EADF', // .cc-zbar-band (±1 SD band)
+  warnBg: '#FDF3E4', // .cc-status[data-warn]
+  warnText: '#7A4A06', // .cc-status[data-warn]
   switchInk: '#1E2B4F', // .lang-switch --ls-fg
   switchTrack: '#E9F1ED', // .lang-switch --ls-track
   switchTrackInk: '#3A4872', // .lang-switch --ls-track on the ink header
@@ -96,6 +98,7 @@ export const PAIRS = [
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on ±1 SD band', fg: '#0E7490', bg: L.band, usage: 'ui' },
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on white', fg: '#0E7490', bg: L.white, usage: 'ui' },
   // ---- language switch: label on the track, and label on the thumb (track and thumb colours swap in the ink header) ----
+  { name: 'cc status warning chip', fg: L.warnText, bg: L.warnBg, usage: 'text' },
   { name: 'lang switch text', fg: L.switchInk, bg: L.white, usage: 'text' },
   { name: 'lang switch label on track', fg: L.switchInk, bg: L.switchTrack, usage: 'text' },
   { name: 'lang switch label on ink-header track', fg: L.white, bg: L.switchTrackInk, usage: 'text' },

@@ -10,6 +10,7 @@ import { useLang, type Lang } from '../../lib/i18n';
 import { Icon } from '../Icon';
 import { MOCA_COLOR, ScoreMocaChart, Sparkline, ThresholdLine, ZTrendChart, zAxisMax, type MocaPoint, type ZSeries } from '../charts';
 import { AssessmentsPanel } from './AssessmentsPanel';
+import { CAMERA_NOTE, CameraResult } from './CameraResult';
 
 type T = ReturnType<typeof useLang>['t'];
 /** Day and short month in Bangkok time, so both languages show the same day. */
@@ -268,7 +269,7 @@ export function ReportView({ patientId }: { patientId: string }) {
         {r.sessions.length === 0 ? <p className="cc-muted">{t('ยังไม่มีข้อมูลการเล่น')}</p> : (
           <div className="cc-table-wrap" role="region" aria-label={t('ตารางรอบที่เล่น')} tabIndex={0}>
             <table className="cc-table">
-              <thead><tr><th scope="col">{t('วันที่')}</th><th scope="col">{t('เกม')}</th><th scope="col" className="cc-num">{t('คะแนน')}</th><th scope="col" className="cc-num">{t('เวลา')}</th><th scope="col">{t('สถานะ')}</th></tr></thead>
+              <thead><tr><th scope="col">{t('วันที่')}</th><th scope="col">{t('เกม')}</th><th scope="col" className="cc-num">{t('คะแนน')}</th><th scope="col" className="cc-num">{t('เวลา')}</th><th scope="col">{t('สถานะ')}</th><th scope="col">{t('กล้อง')}</th></tr></thead>
               <tbody>
                 {rows.map((s) => {
                   const done = s.status === 'completed';
@@ -279,6 +280,7 @@ export function ReportView({ patientId }: { patientId: string }) {
                       <td className="cc-num"><b>{Math.round(s.score)}</b></td>
                       <td className="cc-num">{t('{n} นาที', { n: Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000)) })}</td>
                       <td><span className="cc-status" data-done={done || undefined}>{t(done ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์')}</span></td>
+                      <td><CameraResult identity={s.identity} /></td>
                     </tr>
                   );
                 })}
@@ -286,6 +288,7 @@ export function ReportView({ patientId }: { patientId: string }) {
             </table>
           </div>
         )}
+        {r.sessions.length > 0 && <p className="cc-muted">{t(CAMERA_NOTE)}</p>}
         <div className="cc-rp-pager no-print">
           <button className="cc-btn cc-btn-outline" disabled={cur <= 0} onClick={() => setPage(cur - 1)} aria-label={t('หน้าก่อนหน้า')}><Icon name="chevleft" size={20} /></button>
           <span>{t('หน้า {page} จาก {total}', { page: cur + 1, total })}</span>

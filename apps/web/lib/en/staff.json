@@ -222,5 +222,9 @@
   "หน้า {page} จาก {total}": "Page {page} of {total}",
   "วันที่เข้าเกณฑ์แจ้งเตือน": "Alert date:",
   "แจ้งด้วยเมื่อไม่ได้เล่น 3 วันขึ้นไป": "You are also alerted when a patient has not played for 3 days or more.",
-  "แจ้งเมื่อคะแนนต่ำกว่าหรือสูงกว่าค่าฐานต่อเนื่องหลายรอบ หรือไม่ได้เล่น 3 วันขึ้นไป ค่าฐานคือค่าเฉลี่ยของรอบแรก ๆ ของแต่ละคน": "Alerts appear when scores stay below or above the baseline for several rounds in a row, or when a patient has not played for 3 days or more. The baseline is the average of each patient's first rounds."
+  "แจ้งเมื่อคะแนนต่ำกว่าหรือสูงกว่าค่าฐานต่อเนื่องหลายรอบ หรือไม่ได้เล่น 3 วันขึ้นไป ค่าฐานคือค่าเฉลี่ยของรอบแรก ๆ ของแต่ละคน": "Alerts appear when scores stay below or above the baseline for several rounds in a row, or when a patient has not played for 3 days or more. The baseline is the average of each patient's first rounds.",
+  "ไม่ได้ใช้กล้อง": "Camera not used",
+  "ข้อมูลกล้องไม่พอ": "Not enough camera data",
+  "ควรตรวจสอบ": "Worth checking",
+  "ตัวเลขกล้องคือสัดส่วนจุดตรวจ (ทุก 5 วินาที) ที่เจอหน้าผู้ป่วย อาจต่ำเพราะแสงน้อยหรือผู้ป่วยก้มหน้า \"ควรตรวจสอบ\" ขึ้นเมื่อตัวเลขต่ำหรือมีหลายคนหน้ากล้อง ใช้ประกอบการพิจารณาเท่านั้น": "The camera figure is the share of checks (one every 5 seconds) in which the patient's face was seen. It can be low because of poor light or because the patient looked down. \"Worth checking\" appears when the figure is low or several people were in front of the camera. Use it only as supporting information."
 }

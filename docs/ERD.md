@@ -111,6 +111,12 @@ erDiagram
         enum session_status
         jsonb metrics
         text client_version "เฟส 2: จาก version.json ของเกม (mock=mock, แถวเดิม=NULL), ไม่เกิน 64 ตัว"
+        enum identity_status "กล้อง: checked|no_consent|no_template|camera_unavailable, NULL = ก่อนมีฟีเจอร์"
+        smallint identity_samples "กล้อง: จำนวนจุดตรวจ (ไม่มีภาพหรือข้อมูลใบหน้า)"
+        smallint identity_match "กล้อง: เจอหน้าผู้ป่วย"
+        smallint identity_other "กล้อง: เจอหน้าคนอื่น"
+        smallint identity_multiple "กล้อง: เจอหลายหน้า"
+        smallint identity_none "กล้อง: ไม่เจอหน้า"
     }
     session_events {
         uuid event_id PK
@@ -163,7 +169,7 @@ erDiagram
     consents {
         uuid consent_id PK "ใหม่"
         uuid patient_id FK "patient_profiles.patient_id (cascade)"
-        enum consent_type "gameplay_data|research (เฟส 4)"
+        enum consent_type "gameplay_data|research (เฟส 4)|camera_identity"
         text version "เช่น gameplay-v1, research-v1"
         timestamptz consented_at
         uuid consented_by FK "users.user_id (RESTRICT) ผู้ให้/ผู้บันทึกแทน"
@@ -227,6 +233,7 @@ erDiagram
   - `cognitive_trend_snapshots` ไม่ถูกแตะ (เป็นแคชที่คำนวณใหม่เมื่อเรียก) แถวเก่าของ domain เดิมของ spot/oneback จึงค้างได้ แต่สถานะและแจ้งเตือนไม่อ่านจากตารางนี้แล้ว (ใช้ค่าฐาน ดู `docs/METRICS.md`)
 - **`metric_definitions.higher_is_better`** (boolean, default `true`): `false` สำหรับ `vigilance_decrement`, `inter_find_interval_slope`, `idle_count`, `idle_total_ms`, `late_miss_ratio`, `oneback_mean_rt_ms`, `oneback_false_alarm_rate` ที่เหลือ (คะแนนด้านทั้งหมด, `oneback_accuracy`, `oneback_hit_rate`, `oneback_d_prime`) เป็น `true` ใช้กลับเครื่องหมายของ z เพื่อให้ค่าลบแปลว่าแย่กว่าค่าฐานของตัวเองเสมอ
 - **`clinical_assessments`**: ผลแบบประเมินที่แพทย์กรอกเอง (เช่น MoCA-Thai) ใช้แสดงซ้อนกับคะแนนเกมและอ้างอิงในรายงาน ไม่ถูกใช้ตัดสินสถานะหรือแจ้งเตือน; ผูกผู้ป่วยแบบ cascade (ลบผู้ป่วยแล้วหาย) แต่ผูกผู้บันทึกแบบ RESTRICT (ลบแพทย์ที่เคยบันทึกไม่ได้). ค่าที่ API ตรวจ: tool ต้องเป็น 1 ใน 4, คะแนนต้องไม่เกินคะแนนเต็ม, คะแนนเต็มของ MoCA/TMSE/MMSE ล็อกที่ 30 (ส่งค่าอื่น = 400), `other` ต้องระบุคะแนนเต็ม. `patient_profiles.baseline_moca_score` ยังอยู่ในตารางแต่ไม่ถูกใช้เป็นป้ายหรือสถานะใด ๆ แล้ว
+- **consent `camera_identity`** (ฉบับ `camera-v1`): แยกจากแบบอื่น ไม่บังคับ ไม่กระทบการเล่นเกม ผู้ป่วยให้/ถอนเอง (`DELETE /consents/me/camera_identity`) ลายเซ็นใบหน้าอยู่ใน IndexedDB ของเครื่องเท่านั้น ไม่มีในฐานข้อมูล (migration `20261220150000_camera_identity`)
 - **consent `research`** (ฉบับ `research-v1`): `ALTER TYPE "ConsentType" ADD VALUE 'research'` เป็นความยินยอมแยกจาก `gameplay_data` และไม่บังคับ (ไม่กระทบการเล่นเกม) ใช้กติกาแถวเดิม: ให้ใหม่ = เพิ่มแถว, ถอน = ตั้ง `revoked_at`; ผู้ป่วยเป็นผู้ให้/ถอนเอง (`POST /consents/me` และ `DELETE /consents/me/research`) แพทย์บันทึกแทนได้เฉพาะ `gameplay_data` (ใบกระดาษ) ไม่รวมงานวิจัย consent ที่ไม่ใช่ฉบับ `research-v1` ไม่ถูกนับในการส่งออก
 - **`users.can_export_research`** (boolean, default `false`): สิทธิ์ส่งออกข้อมูลวิจัย ตั้ง/ถอนด้วย CLI เท่านั้น (ไม่มี API/หน้าจอ) ดู README การเปลี่ยนค่าด้วย CLI ไม่ถูกบันทึกลง `audit_logs`; มีผลเฉพาะ role doctor
 - **ส่งออกวิจัยไม่มีตารางของตัวเอง:** อ่านจาก `game_sessions`/`session_scores`/`clinical_assessments` ของผู้ป่วยที่มี consent `research` ที่ยังมีผล แล้วแทน ID ด้วยรหัสแฝง (HMAC ด้วย `RESEARCH_PSEUDONYM_KEY` ไม่เก็บในฐานข้อมูล) รายละเอียดคอลัมน์และข้อจำกัดดู `docs/METRICS.md` หัวข้อ "ส่งออกข้อมูลวิจัย"; การส่งออกบันทึก audit `research.export`
