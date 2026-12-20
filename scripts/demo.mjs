@@ -41,7 +41,7 @@ function start(name, cmd, argv, opts) {
   children.push(c);
   let tail = '';
   for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { tail = (tail + d).slice(-2000); });
-  c.on('error', (e) => stop(`${name}: ${e.message}`));
+  c.on('error', (e) => stop(e.code === 'ENOENT' && name === 'cloudflared' ? 'cloudflared is not installed, or this window was opened before it was. Run `winget install --id Cloudflare.cloudflared`, then open a new window.' : `${name}: ${e.message}`));
   c.on('exit', (code) => { if (!closing) stop(`${name} stopped (exit ${code}).\n${tail}`); });
   return c;
 }
