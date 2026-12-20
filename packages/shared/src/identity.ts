@@ -10,6 +10,9 @@ export const CAMERA_MIN_SAMPLES = 6;
  * set it from the iPad test with real people (docs/superpowers/plans/2026-12-10-camera-identity.md, Task 0).
  */
 export const CAMERA_MATCH_THRESHOLD = 0.5;
+/** A device this slow (several checks in a row) would make the game stutter: checking stops for the round. */
+export const CAMERA_SLOW_MS = 1000;
+export const CAMERA_SLOW_LIMIT = 3;
 /** Upper bound per count: the database columns are smallint. */
 export const CAMERA_MAX_SAMPLES = 32767;
 
@@ -29,6 +32,11 @@ export function classifySample(faces: number, similarity: number | null, thresho
   if (faces === 0) return 'none';
   if (faces > 1) return 'multiple';
   return similarity !== null && similarity >= threshold ? 'match' : 'other';
+}
+
+/** Slow checks in a row, after one that took `ms`. */
+export function nextSlowRun(run: number, ms: number): number {
+  return ms > CAMERA_SLOW_MS ? run + 1 : 0;
 }
 
 export function finalizeCounts(c: IdentityCounts | null, fallback: Exclude<IdentityStatus, 'checked'>): IdentityCounts {
@@ -62,7 +70,7 @@ export function identityProblems(c: unknown): string[] {
 export function identityView(c: IdentityCounts | null, reviewPct: number): IdentityView {
   if (!c) return { status: null, samples: 0, matchPct: null, review: false };
   if (c.status !== 'checked' || c.samples < CAMERA_MIN_SAMPLES) return { status: c.status, samples: c.samples, matchPct: null, review: false };
-  const matchPct = Math.round((c.match / c.samples) * 1000) / 10;
+  const matchPct = Math.floor((c.match * 1000) / c.samples) / 10; // down, so it never looks better than it was
   return { status: c.status, samples: c.samples, matchPct, review: (c.match / c.samples) * 100 < reviewPct || c.multiple > 0 };
 }
 
@@ -72,6 +80,12 @@ export interface FaceTemplate { patientId: string; embedding: number[]; modelVer
 export function averageEmbedding(list: number[][]): number[] {
   if (!list.length) throw new Error('no embeddings to average');
   return list[0].map((_, k) => list.reduce((sum, e) => sum + e[k], 0) / list.length);
+}
+
+/** The average of the enrolment frames, or null when they do not all look like one person (someone else came into view). */
+export function steadyTemplate(frames: number[][], similarity: (a: number[], b: number[]) => number, threshold: number): number[] | null {
+  const average = averageEmbedding(frames);
+  return frames.every((f) => similarity(f, average) >= threshold) ? average : null;
 }
 
 /** A template made by another model cannot be compared: the patient enrols again. */

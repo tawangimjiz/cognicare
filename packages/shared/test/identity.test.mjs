@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, averageEmbedding, isTemplateCurrent, classifySample, CAMERA_MATCH_THRESHOLD, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
+import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, averageEmbedding, isTemplateCurrent, classifySample, steadyTemplate, nextSlowRun, CAMERA_SLOW_MS, CAMERA_SLOW_LIMIT, CAMERA_MATCH_THRESHOLD, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
 
 const checked = (o = {}) => ({ status: 'checked', samples: 10, match: 8, other: 1, multiple: 1, none: 0, ...o });
 
 test('constants', () => {
   assert.equal(CAMERA_SAMPLE_MS, 5000);
   assert.equal(CAMERA_MIN_SAMPLES, 6);
-  assert.equal(CURRENT_CAMERA_CONSENT_VERSION, 'camera-v1');
+  assert.equal(CURRENT_CAMERA_CONSENT_VERSION, 'camera-v2');
 });
 
 test('addSample increments samples and one bucket, pure', () => {
@@ -40,7 +40,7 @@ test('identityProblems', () => {
 test('identityView', () => {
   assert.deepEqual(identityView(null, 70), { status: null, samples: 0, matchPct: null, review: false });
   assert.deepEqual(identityView({ status: 'checked', samples: 5, match: 0, other: 5, multiple: 0, none: 0 }, 70), { status: 'checked', samples: 5, matchPct: null, review: false });
-  assert.deepEqual(identityView({ status: 'checked', samples: 9, match: 6, other: 3, multiple: 0, none: 0 }, 70), { status: 'checked', samples: 9, matchPct: 66.7, review: true });
+  assert.deepEqual(identityView({ status: 'checked', samples: 9, match: 6, other: 3, multiple: 0, none: 0 }, 70), { status: 'checked', samples: 9, matchPct: 66.6, review: true });
   assert.deepEqual(identityView(checked({ match: 8, other: 2, multiple: 0 }), 70), { status: 'checked', samples: 10, matchPct: 80, review: false });
   assert.equal(identityView(checked({ match: 9, other: 0, multiple: 1 }), 70).review, true);
   assert.deepEqual(identityView({ status: 'no_consent', samples: 0, match: 0, other: 0, multiple: 0, none: 0 }, 70), { status: 'no_consent', samples: 0, matchPct: null, review: false });
@@ -48,7 +48,7 @@ test('identityView', () => {
 
 test('identityView review uses the raw ratio, not the rounded pct', () => {
   const v = identityView({ status: 'checked', samples: 2000, match: 1399, other: 601, multiple: 0, none: 0 }, 70);
-  assert.equal(v.matchPct, 70);
+  assert.equal(v.matchPct, 69.9); // rounded down, so a flagged round never shows the limit itself
   assert.equal(v.review, true);
 });
 
@@ -116,4 +116,21 @@ test('cameraStopsMidway: what was counted is kept; nothing counted is camera_una
   const none = finalizeCounts(emptyCounts(), 'camera_unavailable');
   assert.equal(none.status, 'camera_unavailable');
   assert.deepEqual(identityProblems(none), []);
+});
+
+test('steadyTemplate: the average, or null when any frame is below the threshold against it', () => {
+  const similarity = (a, b) => 1 - Math.abs(a[0] - b[0]);
+  assert.deepEqual(steadyTemplate([[1], [1.25], [0.75]], similarity, 0.5), [1]);
+  assert.deepEqual(steadyTemplate([[0], [1]], similarity, 0.5), [0.5]); // exactly on the threshold counts
+  assert.equal(steadyTemplate([[1], [1], [1], [1], [3]], similarity, 0.5), null); // someone else in one frame
+  assert.throws(() => steadyTemplate([], similarity, 0.5));
+});
+
+test('nextSlowRun counts consecutive slow checks only', () => {
+  let run = 0;
+  for (const ms of [CAMERA_SLOW_MS + 1, 5000]) run = nextSlowRun(run, ms);
+  assert.equal(run, 2);
+  assert.equal(nextSlowRun(run, CAMERA_SLOW_MS), 0);
+  assert.equal(nextSlowRun(run, 1500) >= CAMERA_SLOW_LIMIT, true);
+  assert.deepEqual([CAMERA_SLOW_MS, CAMERA_SLOW_LIMIT], [1000, 3]);
 });

@@ -226,5 +226,8 @@
   "ไม่ได้ใช้กล้อง": "Camera not used",
   "ข้อมูลกล้องไม่พอ": "Not enough camera data",
   "ควรตรวจสอบ": "Worth checking",
-  "ตัวเลขกล้องคือสัดส่วนจุดตรวจ (ทุก 5 วินาที) ที่เจอหน้าผู้ป่วย อาจต่ำเพราะแสงน้อยหรือผู้ป่วยก้มหน้า \"ควรตรวจสอบ\" ขึ้นเมื่อตัวเลขต่ำหรือมีหลายคนหน้ากล้อง ใช้ประกอบการพิจารณาเท่านั้น": "The camera figure is the share of checks (one every 5 seconds) in which the patient's face was seen. It can be low because of poor light or because the patient looked down. \"Worth checking\" appears when the figure is low or several people were in front of the camera. Use it only as supporting information."
+  "กล้องใช้ไม่ได้": "Camera did not work",
+  "ตรวจสอบผลกล้อง": "Check camera result",
+  "(ตรวจ {n} ครั้ง)": {"one": "({n} check)", "other": "({n} checks)"},
+  "ตัวเลขกล้องคือสัดส่วนจุดตรวจ (ทุก 5 วินาที) ที่ใบหน้าตรงกับที่ลงทะเบียนไว้ในเครื่อง อาจต่ำเพราะแสงน้อย มุมกล้อง แว่นตา ก้มหน้า หรือมีผู้ดูแลนั่งอยู่ด้วย ไม่ได้แปลว่ามีคนเล่นแทน ใช้ประกอบการพิจารณาเท่านั้น": "The camera figure is the share of checks (one every 5 seconds) in which the face matched the one registered on the device. It can be low because of poor light, the camera angle, glasses, looking down, or a caregiver sitting alongside. It does not mean that someone else played instead. Use it only as supporting information."
 }

@@ -7,7 +7,7 @@ import { DOMAINS, GAMES, type AlertsResponse, type BaselineTrendResponse, type P
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDate, thaiDate, toolName } from '../../lib/format';
-import { useLang } from '../../lib/i18n';
+import { msg, useLang } from '../../lib/i18n';
 import { PatientList, type Filter } from '../../components/doctor/PatientList';
 import { ReviewChip } from '../../components/doctor/CameraResult';
 import { HelpNote } from '../../components/doctor/HelpNote';
@@ -171,7 +171,7 @@ function Home() {
                             return (
                               <tr key={s.id}>
                                 <td>{formatDate(s.startedAt, lang)}</td>
-                                <td>{t(gameName(s.gameId))}{!done && <span className="cc-status">{t('ไม่จบ')}</span>}{s.identity?.review && <ReviewChip />}</td>
+                                <td>{t(gameName(s.gameId))}{!done && <span className="cc-status">{t('ไม่จบ')}</span>}{s.identity?.review && <ReviewChip label={msg('ตรวจสอบผลกล้อง')} />}</td>
                                 <td className="cc-num"><b>{Math.round(s.score)}</b></td>
                                 <td className="cc-num">{t('{n} นาที', { n: Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000)) })}</td>
                               </tr>

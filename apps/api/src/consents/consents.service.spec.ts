@@ -60,6 +60,12 @@ describe('ConsentsService.statusFor', () => {
     expect(s).toMatchObject({ gameplay: null, research: null });
     expect(s.camera).toEqual({ active, version: CURRENT_CAMERA_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });
   });
+  it.each([['camera_identity', 'camera', 'camera-v1'], ['research', 'research', 'research-v0']])('%s consent for an older text is not active', async (type, key, version) => {
+    const { svc, prisma } = setup(null);
+    prisma.consent.findFirst.mockImplementation(async ({ where }: any) => (where.type === type ? row({ type, version }) : null));
+    expect((await svc.statusFor(P) as any)[key]).toEqual({ active: false, version, consentedAt: '2026-01-01T00:00:00.000Z' });
+    expect(await svc.hasActive(P, type as any)).toBe(false);
+  });
   it('reports active flag', async () => {
     const s = await setup(row({ revokedAt: new Date() })).svc.statusFor(P);
     expect(s.gameplay).toEqual({ active: false, version: CURRENT_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });

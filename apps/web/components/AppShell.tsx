@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
 import { api, ApiError } from '../lib/api';
 import { homeFor, useAuth } from '../lib/auth';
+import { deleteTemplate } from '../lib/face/templates';
 import { msg, useLang } from '../lib/i18n';
 import { flushOutbox } from '../lib/outbox';
 import { LangSwitch } from './LangSwitch';
@@ -47,22 +48,24 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
   const [consent, setConsent] = useState<'loading' | 'yes' | 'no' | 'error'>('loading');
   const onConsentPage = pathname === CONSENT_PATH;
 
+  const userId = user?.id;
   const refreshConsent = useCallback(async () => {
     try {
       const c = await api.consentMe();
+      // consent withdrawn on another device, or given for an older text: this device may not keep the face data
+      if (userId && !c.camera?.active) void deleteTemplate(userId).catch(() => undefined);
       setConsent(c.gameplay?.active === true ? 'yes' : 'no');
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return; // session handling redirects to /login
       setConsent('error');
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (!isDoctor && allowed) { setConsent('loading'); void refreshConsent(); }
   }, [isDoctor, allowed, refreshConsent]);
 
   // Send game data left in the offline outbox by this patient (fire-and-forget).
-  const userId = user?.id;
   useEffect(() => {
     if (!isDoctor && allowed && userId) void flushOutbox(userId).catch(() => undefined);
   }, [isDoctor, allowed, userId]);
@@ -101,7 +104,12 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
     if (consent === 'no' && !onConsentPage) return <LoadingScreen />; // redirecting
   }
 
-  const doLogout = async () => { leaving.current = true; setSigningOut(true); await logout(); router.replace('/'); };
+  const doLogout = async () => {
+    leaving.current = true; setSigningOut(true);
+    await logout();
+    if (isDoctor) router.replace('/');
+    else location.replace('/'); // a full page load: nothing from the camera stays in memory for the next person
+  };
 
   if (!isDoctor && onConsentPage) {
     return (

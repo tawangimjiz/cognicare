@@ -12,7 +12,7 @@ import ComingSoon from './ComingSoon';
 import { Icon } from './Icon';
 import { CameraGate, type PlayIdentity } from './patient/CameraGate';
 import { api, ApiError } from '../lib/api';
-import { startSampler } from '../lib/face/sampler';
+import { startSampler, type Sampler } from '../lib/face/sampler';
 import { msg, useLang } from '../lib/i18n';
 import { DROPPED, enqueue, flushOutbox } from '../lib/outbox';
 
@@ -63,7 +63,8 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
 
   // null until the camera question is settled; the game is not mounted before that.
   const [identity, setIdentity] = useState<PlayIdentity | null>(null);
-  const sampler = useRef<ReturnType<typeof startSampler> | null>(null);
+  const sampler = useRef<Sampler | null>(null);
+  const starts = useRef(0); // number of the latest session:start
   const [cameraOn, setCameraOn] = useState(false);
   const mounted = useRef(true);
 
@@ -150,20 +151,30 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             post({ v: 1, source: 'cognicare-host', type: 'init', settings: h.settings, locale: 'th', idleMs: IDLE_THRESHOLD_MS });
             break;
           case 'session:start': {
+            stopSampler(); // a round that never ended
+            const mine = ++starts.current;
             setExitNote(null);
             const p = h.onStart(m.tier, h.version ?? (gameId.startsWith('mock') ? 'mock' : null));
             started.current = p.then((r) => r.sessionId, () => null); // failed start: held events are discarded
-            const r = await p;
-            stopSampler();
+            let r: StartSessionResponse;
+            try {
+              r = await p;
+            } catch (err) {
+              if (mine !== starts.current) break;
+              throw err;
+            }
+            if (mine !== starts.current) break; // the game has started another round since
             if (mounted.current && h.identity?.mode === 'sample') sampler.current = startSampler({ template: h.identity.template, onCamera: setCameraOn });
             post({ v: 1, source: 'cognicare-host', type: 'session:started', sessionId: r.sessionId });
             break;
           }
           case 'session:event': {
             const ev = toStreamEvent(m.event);
-            if (!ev || !started.current) break; // legacy events: games send them again in session:end.result.events
-            const sid = await started.current;
+            const round = started.current;
+            if (!ev || !round) break; // legacy events: games send them again in session:end.result.events
+            const sid = await round;
             if (!sid) break;
+            if (started.current === round && (ev.type === 'pause' || ev.type === 'resume')) sampler.current?.setPaused(ev.type === 'pause');
             if (buffer.current && buffer.current.sessionId !== sid) await enqueueBuffer();
             buffer.current ??= { sessionId: sid, events: [] };
             buffer.current.events.push(ev);
@@ -173,9 +184,10 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
           }
           case 'session:end': {
             const sid = started.current ? await started.current : null;
+            const counts = stopSampler();
             if (!sid) throw new Error('no active session');
             started.current = null;
-            const body: EndSessionBody = { ...m.result, identity: finalizeCounts(stopSampler(), h.identity?.mode === 'off' ? h.identity.status : 'camera_unavailable') };
+            const body: EndSessionBody = { ...m.result, identity: finalizeCounts(counts, h.identity?.mode === 'off' ? h.identity.status : 'camera_unavailable') };
             await enqueueBuffer();
             // Legacy games (One Back) put their events in result; only the camera counts are added here.
             let seq: number;

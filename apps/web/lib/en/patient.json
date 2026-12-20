@@ -203,9 +203,6 @@
   "แชมป์ CogniCare": "CogniCare champion",
   "คะแนนรวม 10,000 ขึ้นไป": "Reach a total score of 10,000 or more",
   "ใช้กล้องช่วยยืนยันว่าเป็นคุณ": "Use the camera to help confirm that it is you",
-  "ระบบจะใช้กล้องดูว่าคนที่เล่นเป็นคนเดียวกับที่ลงทะเบียนไว้ ทำในเครื่องนี้เท่านั้น": "The system will use the camera to see whether the person playing is the same person who was registered. This is done only on this device.",
-  "ไม่เก็บรูปและไม่ส่งรูปออกจากเครื่อง ส่งแค่ตัวเลขว่าเจอหน้าคุณกี่เปอร์เซ็นต์ของเวลาเล่น": "No pictures are kept, and no pictures are sent from this device. Only numbers are sent, showing for what percentage of the playing time your face was seen.",
-  "ไม่ใช้กล้องก็เล่นได้ตามปกติ": "You can play as usual without the camera.",
   "ใช้กล้อง": "Use the camera",
   "ไม่ใช้กล้อง": "Do not use the camera",
   "มองกล้อง ให้หน้าอยู่ในกรอบ": "Look at the camera and keep your face inside the frame",
@@ -232,5 +229,9 @@
   "ลงทะเบียนหน้าแล้ว": "Your face has been registered",
   "ยังลบข้อมูลใบหน้าในเครื่องนี้ไม่ได้ กรุณากดลบอีกครั้ง": "The face data on this device could not be deleted yet. Please press delete again.",
   "เปิดกล้องไม่ได้ในตอนนี้ คุณยังเล่นเกมได้ตามปกติ": "The camera cannot be opened right now. You can still play as usual.",
-  "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not save. Please try again."
+  "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not save. Please try again.",
+  "ระหว่างเล่น กล้องจะดูทุก 5 วินาทีว่าผู้เล่นตรงกับใบหน้าที่ลงทะเบียนไว้หรือไม่": "While you play, the camera checks every 5 seconds whether the player matches the face registered on this device.",
+  "เครื่องนี้จะเก็บข้อมูลใบหน้าของคุณเป็นตัวเลข จนกว่าคุณจะลบ ไม่เก็บรูป และไม่ส่งรูปหรือข้อมูลใบหน้าออกจากเครื่อง": "This device keeps your face data as numbers until you delete it. No pictures are kept. Pictures and face data never leave this device.",
+  "ระบบส่งเฉพาะจำนวนครั้งที่ตรวจ ว่าเจอหน้าคุณ หน้าคนอื่น หลายคน หรือไม่เจอใคร แพทย์และผู้ดูแลของคุณจะเห็นผลนี้": "Only counts are sent: how often the camera saw your face, another face, several people, or no one. Your doctor and caregivers can see this result.",
+  "ไม่ใช้กล้องก็เล่นได้ตามปกติ เลิกใช้และลบข้อมูลใบหน้าในเครื่องนี้ได้ที่หน้าตั้งค่า ผลที่ส่งไปแล้วจะยังอยู่": "You can play as usual without the camera. You can stop and delete the face data on this device in Settings. Results already sent will remain."
 }

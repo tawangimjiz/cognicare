@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
-import { deleteTemplate, getTemplate, rememberCameraDeclined } from '../../lib/face/templates';
+import { deleteTemplate, hasFaceData, rememberCameraDeclined } from '../../lib/face/templates';
 import { msg, useLang } from '../../lib/i18n';
 import { CameraConsent, type CameraChoice } from './CameraConsent';
 import { FaceEnroll, type EnrollResult } from './FaceEnroll';
@@ -18,7 +18,7 @@ export function CameraSettings({ patientId, active, onChanged }: { patientId: st
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => { getTemplate(patientId).then((x) => setEnrolled(!!x)).catch(() => undefined); }, [patientId]);
+  useEffect(() => { hasFaceData(patientId).then(setEnrolled).catch(() => undefined); }, [patientId]);
 
   const open = (s: typeof screen) => { setNote(''); setError(''); setScreen(s); };
 

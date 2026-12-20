@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { RESEARCH_CONSENT_TEXT, type AccessibilitySettings, type ConsentStatus } from '@cognicare/shared';
+import { RESEARCH_CONSENT_TEXT, withTimeout, type AccessibilitySettings, type ConsentStatus } from '@cognicare/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { deleteTemplate } from '../lib/face/templates';
 import { msg, useLang } from '../lib/i18n';
 import { useConsentGate } from './AppShell';
 import { CameraSettings } from './patient/CameraSettings';
@@ -48,6 +49,9 @@ export function Settings() {
     setConsentErr('');
     try {
       await api.revokeConsentMe();
+      // The camera goes with it. Neither step may stop the withdrawal: without camera consent there is nothing to revoke,
+      // and face data left behind is deleted when the app sees that camera consent is off.
+      await Promise.allSettled([withTimeout(api.revokeCameraConsentMe(), 5000), deleteTemplate(user!.id)]);
       await gate?.refresh();
       router.replace('/patient/consent');
     } catch {

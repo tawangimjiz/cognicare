@@ -1,4 +1,4 @@
-import { isTemplateCurrent } from '@cognicare/shared';
+import { isTemplateCurrent, withTimeout } from '@cognicare/shared';
 import type { FaceTemplate } from '@cognicare/shared';
 import { FACE_MODEL_VERSION } from './engine';
 
@@ -6,7 +6,14 @@ import { FACE_MODEL_VERSION } from './engine';
 const DB_NAME = 'cognicare-face';
 const STORE = 'templates';
 
-async function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+/** A blocked database must not hold up play. */
+const DB_LIMIT_MS = 5000;
+
+function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return withTimeout(transact(mode, op), DB_LIMIT_MS);
+}
+
+async function transact<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const r = indexedDB.open(DB_NAME, 1);
     r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 'patientId' });
@@ -30,6 +37,11 @@ async function run<T>(mode: IDBTransactionMode, op: (s: IDBObjectStore) => IDBRe
 export async function getTemplate(patientId: string): Promise<FaceTemplate | null> {
   const found = await run<FaceTemplate | undefined>('readonly', (s) => s.get(patientId));
   return isTemplateCurrent(found, FACE_MODEL_VERSION) ? found : null;
+}
+
+/** Any face data of this patient on this device, also from an older model version. */
+export async function hasFaceData(patientId: string): Promise<boolean> {
+  return (await run<FaceTemplate | undefined>('readonly', (s) => s.get(patientId))) !== undefined;
 }
 
 export async function saveTemplate(template: FaceTemplate): Promise<void> {

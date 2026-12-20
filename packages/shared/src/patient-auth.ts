@@ -39,4 +39,4 @@ export function cardTokenFromUrl(text: string): string | null {
   return cardTokenFromHash(url.hash);
 }
 /** Consent version for the on-device camera identity check. */
-export const CURRENT_CAMERA_CONSENT_VERSION = 'camera-v1' as const;
+export const CURRENT_CAMERA_CONSENT_VERSION = 'camera-v2' as const;
