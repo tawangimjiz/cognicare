@@ -56,3 +56,14 @@ test('no clinical jargon in patient-facing text', () => {
   }
   assert.deepEqual(hits, []);
 });
+
+// English interface text (apps/web/lib/en/*.json). "not a diagnosis" / "does not diagnose" are the only allowed uses.
+const FORBIDDEN_EN = /diagnos|severity|Alzheimer|abnormal|dementia stage|\bat risk\b/i;
+const english = (name) => Object.values(JSON.parse(readFileSync(join(ROOT, `apps/web/lib/en/${name}.json`), 'utf8')))
+  .flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v)));
+
+test('English text: no diagnosis-like wording, no clinical jargon for patients', () => {
+  const hits = ['common', 'staff', 'patient'].flatMap(english).filter((s) => FORBIDDEN_EN.test(s.replace(/not a diagnosis|does not diagnose/gi, '')));
+  assert.deepEqual(hits, []);
+  assert.deepEqual(english('patient').filter((s) => JARGON.test(s)), []);
+});

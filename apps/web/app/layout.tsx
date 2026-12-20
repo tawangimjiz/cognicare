@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { AuthProvider } from '../lib/auth';
+import { LangProvider } from '../lib/i18n';
 import { IBM_Plex_Sans_Thai_Looped, Pridi } from 'next/font/google';
 import './globals.css';
 
 const display = Pridi({ weight: ['400', '600', '700'], subsets: ['thai', 'latin'], variable: '--font-display', display: 'swap' });
 const body = IBM_Plex_Sans_Thai_Looped({ weight: ['400', '500', '600'], subsets: ['thai', 'latin'], variable: '--font-body', display: 'swap' });
 
-export const metadata = { title: 'CogniCare — แพลตฟอร์มฝึกสมองและติดตามแนวโน้ม' };
 export const viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -20,7 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <div id="app">
-          <AuthProvider>{children}</AuthProvider>
+          <LangProvider><AuthProvider>{children}</AuthProvider></LangProvider>
         </div>
       </body>
     </html>

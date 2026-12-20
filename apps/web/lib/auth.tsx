@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { AuthResponse, Role, UserDto } from '@cognicare/shared';
 import { api, tokenStore } from './api';
+import { msg } from './i18n';
 import { setOutboxUser } from './outbox';
 
 interface AuthCtx {
@@ -15,9 +16,9 @@ interface AuthCtx {
   setUser(u: UserDto | null): void;
 }
 
-/** Thrown when the account's role is not the one the login form is for; its message is Thai and safe to show. */
+/** Thrown when the account's role is not the one the login form is for; its message is safe to show through t(). */
 export class RoleMismatchError extends Error {
-  constructor() { super('บทบาทของบัญชีไม่ตรงกับที่เลือก'); }
+  constructor() { super(msg('บทบาทของบัญชีไม่ตรงกับที่เลือก')); }
 }
 
 const Ctx = createContext<AuthCtx | null>(null);

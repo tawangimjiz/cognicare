@@ -5,24 +5,26 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { Role } from '@cognicare/shared';
 import { api, ApiError } from '../lib/api';
 import { homeFor, useAuth } from '../lib/auth';
+import { msg, useLang } from '../lib/i18n';
 import { flushOutbox } from '../lib/outbox';
+import { LangSwitch } from './LangSwitch';
 
 interface Nav { label: string; href: string; match: (p: string) => boolean }
 
 const PATIENT_NAV: Nav[] = [
-  { label: 'หน้าหลัก', href: '/patient', match: (p) => p === '/patient' },
-  { label: 'เล่นเกม', href: '/patient/games', match: (p) => p.startsWith('/patient/games') },
-  { label: 'ปฏิทินและรางวัล', href: '/patient/rewards', match: (p) => p.startsWith('/patient/rewards') },
-  { label: 'ตั้งค่า', href: '/patient/settings', match: (p) => p.startsWith('/patient/settings') },
+  { label: msg('หน้าหลัก'), href: '/patient', match: (p) => p === '/patient' },
+  { label: msg('เล่นเกม'), href: '/patient/games', match: (p) => p.startsWith('/patient/games') },
+  { label: msg('ปฏิทินและรางวัล'), href: '/patient/rewards', match: (p) => p.startsWith('/patient/rewards') },
+  { label: msg('ตั้งค่า'), href: '/patient/settings', match: (p) => p.startsWith('/patient/settings') },
 ];
 const DOCTOR_NAV: Nav[] = [
-  { label: 'ภาพรวม', href: '/doctor', match: (p) => p === '/doctor' },
-  { label: 'รายงาน', href: '/doctor/report', match: (p) => p.startsWith('/doctor/report') },
-  { label: 'แจ้งเตือน', href: '/doctor/alerts', match: (p) => p.startsWith('/doctor/alerts') },
-  { label: 'ตั้งค่า', href: '/doctor/settings', match: (p) => p.startsWith('/doctor/settings') },
+  { label: msg('ภาพรวม'), href: '/doctor', match: (p) => p === '/doctor' },
+  { label: msg('รายงาน'), href: '/doctor/report', match: (p) => p.startsWith('/doctor/report') },
+  { label: msg('แจ้งเตือน'), href: '/doctor/alerts', match: (p) => p.startsWith('/doctor/alerts') },
+  { label: msg('ตั้งค่า'), href: '/doctor/settings', match: (p) => p.startsWith('/doctor/settings') },
 ];
-const RESEARCH_NAV: Nav = { label: 'ข้อมูลวิจัย', href: '/doctor/research', match: (p) => p.startsWith('/doctor/research') };
-const ROLE_LABEL: Record<Role, string> = { patient: 'ผู้ป่วย', doctor: 'แพทย์', caregiver: 'ผู้ดูแล' };
+const RESEARCH_NAV: Nav = { label: msg('ข้อมูลวิจัย'), href: '/doctor/research', match: (p) => p.startsWith('/doctor/research') };
+const ROLE_LABEL: Record<Role, string> = { patient: msg('ผู้ป่วย'), doctor: msg('แพทย์'), caregiver: msg('ผู้ดูแล') };
 
 // Patient consent gate state; pages call refresh() after granting/revoking so the gate re-reads the server.
 const ConsentGate = createContext<{ refresh: () => Promise<void> } | null>(null);
@@ -32,6 +34,7 @@ const CONSENT_PATH = '/patient/consent';
 
 export function AppShell({ group, children }: { group: 'patient' | 'doctor'; children: ReactNode }) {
   const { user, loading, logout } = useAuth();
+  const { t } = useLang();
   const router = useRouter();
   const pathname = usePathname();
   const isDoctor = group === 'doctor';
@@ -84,9 +87,9 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
       return (
         <div className="cc cc-patient" style={{ padding: 24 }}>
           <div className="cc-sheet" role="alert" style={{ margin: '0 auto' }}>
-            <h1 style={{ marginTop: 0 }}>เปิดหน้านี้ไม่สำเร็จ</h1>
-            <p>ตรวจสอบสถานะความยินยอมไม่ได้ในตอนนี้ กรุณาลองอีกครั้ง</p>
-            <button className="cc-btn cc-btn-primary" onClick={() => { setConsent('loading'); void refreshConsent(); }}>ลองอีกครั้ง</button>
+            <h1 style={{ marginTop: 0 }}>{t('เปิดหน้านี้ไม่สำเร็จ')}</h1>
+            <p>{t('ตรวจสอบสถานะความยินยอมไม่ได้ในตอนนี้ กรุณาลองอีกครั้ง')}</p>
+            <button className="cc-btn cc-btn-primary" onClick={() => { setConsent('loading'); void refreshConsent(); }}>{t('ลองอีกครั้ง')}</button>
           </div>
         </div>
       );
@@ -102,7 +105,10 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
         <div className="cc cc-patient" style={{ display: 'flex', flexDirection: 'column' }}>
           <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap', padding: '20px 24px', maxWidth: 1200, width: '100%', margin: '0 auto', boxSizing: 'border-box' }}>
             <span style={{ fontFamily: 'var(--font-display),serif', fontWeight: 700, fontSize: 22 }}>CogniCare</span>
-            <button className="cc-btn cc-btn-outline" onClick={doLogout}>ออกจากระบบ</button>
+            <div className="cc-shell-user">
+              <LangSwitch />
+              <button className="cc-btn cc-btn-outline" onClick={doLogout}>{t('ออกจากระบบ')}</button>
+            </div>
           </header>
           <main style={{ flex: 1, display: 'flex', justifyContent: 'center', padding: '8px 24px 64px' }}>{children}</main>
         </div>
@@ -117,17 +123,18 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
           <header className="cc-shell">
             <div className="cc-shell-inner">
               <Link href="/patient" className="cc-shell-brand">
-                <span className="cc-shell-mark" aria-hidden="true">ค</span>
+                <span className="cc-shell-mark" aria-hidden="true">{t('ค')}</span>
                 <span className="cc-shell-name">CogniCare</span>
               </Link>
-              <nav className="cc-nav" aria-label="เมนูหลัก">
+              <nav className="cc-nav" aria-label={t('เมนูหลัก')}>
                 {PATIENT_NAV.map((n) => (
-                  <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{n.label}</Link>
+                  <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{t(n.label)}</Link>
                 ))}
               </nav>
               <div className="cc-shell-user">
+                <LangSwitch />
                 <span className="cc-shell-username">{user.fullName}</span>
-                <button className="cc-shell-logout" onClick={doLogout}>ออกจากระบบ</button>
+                <button className="cc-shell-logout" onClick={doLogout}>{t('ออกจากระบบ')}</button>
               </div>
             </div>
           </header>
@@ -146,22 +153,23 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
         <header className="cc-shell">
           <div className="cc-shell-inner">
             <Link href="/doctor" className="cc-shell-brand">
-              <span className="cc-shell-mark" aria-hidden="true">ค</span>
+              <span className="cc-shell-mark" aria-hidden="true">{t('ค')}</span>
               <span className="cc-shell-name">CogniCare</span>
             </Link>
-            <nav className="cc-nav" aria-label="เมนูหลัก">
+            <nav className="cc-nav" aria-label={t('เมนูหลัก')}>
               {nav.map((n) => (
                 <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>
-                  {n.label}
+                  {t(n.label)}
                   {n.href === '/doctor/alerts' && alertCount > 0 && (
-                    <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {alertCount} คนมีแจ้งเตือน</span></>
+                    <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {t('{n} คนมีแจ้งเตือน', { n: alertCount })}</span></>
                   )}
                 </Link>
               ))}
             </nav>
             <div className="cc-shell-user">
-              <span className="cc-shell-username">{user.fullName} ({ROLE_LABEL[user.role]})</span>
-              <button className="cc-shell-logout" onClick={doLogout}>ออกจากระบบ</button>
+              <LangSwitch />
+              <span className="cc-shell-username">{user.fullName} ({t(ROLE_LABEL[user.role])})</span>
+              <button className="cc-shell-logout" onClick={doLogout}>{t('ออกจากระบบ')}</button>
             </div>
           </div>
         </header>

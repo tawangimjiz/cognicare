@@ -305,6 +305,14 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 }
 .cc-shell-logout:hover{border-color:var(--cc-ink);}
 @media (max-width:639px){ .cc-nav{order:3; flex-basis:100%;} }
+/* language switch: own colours, so it also works outside .cc (landing page); the ink header swaps them */
+.lang-switch{--ls-fg:#1E2B4F; --ls-bg:#FFFFFF; display:inline-flex; gap:4px; flex-shrink:0;}
+.cc-staff .cc-shell .lang-switch{--ls-fg:#FFFFFF; --ls-bg:#1E2B4F;}
+.lang-switch button{
+  font:inherit; font-size:18px; font-weight:600; min-width:48px; min-height:48px; padding:0 10px; border:2px solid var(--ls-fg); border-radius:8px;
+  background:var(--ls-bg); color:var(--ls-fg);
+}
+.lang-switch button[aria-pressed="true"]{background:var(--ls-fg); color:var(--ls-bg);}
 
 /* ---- patient shared pieces ---- */
 .cc-page{max-width:1200px; margin:0 auto; padding:32px 24px 64px; display:flex; flex-direction:column; gap:32px;}
