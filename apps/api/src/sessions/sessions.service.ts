@@ -28,6 +28,14 @@ function rowIdentity(s: any): IdentityCounts | null {
   };
 }
 
+/** Copies the six known fields only, so nothing else a client sends can reach the database. */
+function identityColumns(c: IdentityCounts) {
+  return {
+    identityStatus: c.status, identitySamples: c.samples, identityMatch: c.match, identityOther: c.other,
+    identityMultiple: c.multiple, identityNone: c.none,
+  };
+}
+
 export function toSessionDto(s: any): SessionDto {
   const scores = (s.scores as any[]).map((x) => ({
     domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore as number,
@@ -110,7 +118,10 @@ export class SessionsService {
     await this.prisma.$transaction(async (tx) => {
       await tx.gameSession.update({
         where: { id: sessionId },
-        data: { endedAt, totalDurationMs: body.totalDurationMs, status: body.status as any, ...(body.metrics ? { metrics: body.metrics as any } : {}) },
+        data: {
+          endedAt, totalDurationMs: body.totalDurationMs, status: body.status as any, ...(body.metrics ? { metrics: body.metrics as any } : {}),
+          ...(body.identity ? identityColumns(body.identity) : {}),
+        },
       });
       if (body.events?.length) {
         await tx.sessionEvent.createMany({

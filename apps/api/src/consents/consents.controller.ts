@@ -35,6 +35,11 @@ export class ConsentsController {
     await this.consents.revoke(u, u.id, 'research');
   }
 
+  @Delete('consents/me/camera_identity') @Roles('patient') @HttpCode(204)
+  async revokeCameraSelf(@CurrentUser() u: AuthUser): Promise<void> {
+    await this.consents.revoke(u, u.id, 'camera_identity');
+  }
+
   @Post('patients/:id/consents') @Roles('doctor') @HttpCode(201)
   async grantFor(@CurrentUser() u: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: GrantConsentOnBehalfDto): Promise<void> {
     await this.access.assertCanAccessPatient(u, id);

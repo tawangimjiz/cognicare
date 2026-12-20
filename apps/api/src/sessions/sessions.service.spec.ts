@@ -71,6 +71,18 @@ describe('SessionsService.end', () => {
     await svc.end(P, 's1', body({ metrics: { dPrime: 1.5 } }) as any);
     expect(tx.gameSession.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: expect.objectContaining({ metrics: { dPrime: 1.5 } }) });
   });
+  it('stores only the six identity fields; none when absent', async () => {
+    const counts = { status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1 };
+    const { svc, tx } = setup();
+    await svc.end(P, 's1', body({ identity: { ...counts, extra: 'made-up' } }) as any);
+    const { endedAt, totalDurationMs, status, ...identity } = tx.gameSession.update.mock.calls[0][0].data;
+    expect(identity).toEqual({
+      identityStatus: 'checked', identitySamples: 10, identityMatch: 8, identityOther: 1, identityMultiple: 0, identityNone: 1,
+    });
+    const plain = setup();
+    await plain.svc.end(P, 's1', body() as any);
+    expect(Object.keys(plain.tx.gameSession.update.mock.calls[0][0].data).sort()).toEqual(['endedAt', 'status', 'totalDurationMs']);
+  });
   it('400 on oversized / too deep / array metrics', async () => {
     for (const metrics of [{ big: 'x'.repeat(33 * 1024) }, { a: { b: { c: { d: { e: 1 } } } } }, [1], { a: Infinity }]) {
       const { svc, tx } = setup();

@@ -1,12 +1,21 @@
 import { Transform, Type } from 'class-transformer';
-import { ACCEPTED_DOMAIN_KEYS, CLIENT_VERSION_PATTERN, MAX_STREAM_BATCH, STREAM_EVENT_TYPES } from '@cognicare/shared';
+import { ACCEPTED_DOMAIN_KEYS, CLIENT_VERSION_PATTERN, MAX_STREAM_BATCH, STREAM_EVENT_TYPES, identityProblems, type IdentityCounts } from '@cognicare/shared';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsISO8601, IsInt, IsNumber, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateBy, ValidateIf, ValidateNested,
 } from 'class-validator';
 
 // Games compute times in floating point (e.g. One Back's mean RT over several answers); round to whole ms
 // instead of rejecting the whole session. Non-numbers pass through unchanged so @IsInt still rejects them.
 const RoundMs = () => Transform(({ value }) => (typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : value));
+
+// The shared contract decides what is valid; its messages name fields only, never the submitted values.
+const IsIdentityCounts = () => ValidateBy({
+  name: 'identityCounts',
+  validator: {
+    validate: (value) => identityProblems(value).length === 0,
+    defaultMessage: (args) => identityProblems(args?.value).join('; '),
+  },
+});
 
 export class StartSessionDto {
   @IsString() gameId!: string;
@@ -56,4 +65,6 @@ export class EndSessionDto {
   @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => SessionEventInputDto)
   events?: SessionEventInputDto[];
   @IsOptional() @IsObject() metrics?: Record<string, unknown>;
+  // not @IsOptional: an explicit null is malformed, only a missing identity is fine
+  @ValidateIf((o) => o.identity !== undefined) @IsIdentityCounts() identity?: IdentityCounts;
 }

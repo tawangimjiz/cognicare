@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CAMERA_CONSENT_VERSION, CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import { ConsentsService } from './consents.service';
 
 const P = 'p1';
@@ -119,6 +119,23 @@ describe('ConsentsService research consent', () => {
     expect(prisma.consent.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { type: 'research' }, orderBy: { consentedAt: 'desc' },
     }));
+  });
+});
+
+describe('ConsentsService camera consent', () => {
+  it('grants only the camera version and audits it separately', async () => {
+    const { svc, prisma, audit } = setup(null);
+    await expect(svc.grant(patient, P, 'camera_identity', CURRENT_CONSENT_VERSION)).rejects.toBeInstanceOf(BadRequestException);
+    await svc.grant(patient, P, 'camera_identity', CURRENT_CAMERA_CONSENT_VERSION);
+    expect(prisma.consent.create).toHaveBeenCalledWith({
+      data: { patientId: P, type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION, consentedById: P },
+    });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.camera.granted', patientId: P }));
+  });
+  it('revoke audits the camera revoke', async () => {
+    const { svc, audit } = setup(row({ type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION }));
+    await svc.revoke(patient, P, 'camera_identity');
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.camera.revoked' }));
   });
 });
 

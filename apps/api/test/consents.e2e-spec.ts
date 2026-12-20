@@ -71,6 +71,28 @@ describe('Consent API + enforcement (e2e)', () => {
     await http().post('/api/consents/me').set(auth(p.tok)).send({ type: 'other', version: 'gameplay-v1' }).expect(400);
   });
 
+  it('camera consent: own endpoints, audited, does not gate play', async () => {
+    const p = await newPatient('D');
+    const camera = { type: 'camera_identity', version: 'camera-v1' };
+    await http().post('/api/consents/me').set(auth(p.tok)).send({ type: 'gameplay_data', version: 'gameplay-v1' }).expect(201);
+    await http().post('/api/sessions').set(auth(p.tok)).send({ gameId: 'spot', tier: 1 }).expect(201);
+
+    await http().post('/api/consents/me').set(auth(p.tok)).send({ ...camera, version: 'gameplay-v1' }).expect(400);
+    await http().post('/api/consents/me').set(auth(p.tok)).send(camera).expect(201);
+    const row = () => prisma.consent.findFirstOrThrow({ where: { patientId: p.id, type: 'camera_identity' } });
+    expect(await row()).toMatchObject({ version: 'camera-v1', revokedAt: null });
+    await http().delete('/api/consents/me/camera_identity').set(auth(p.tok)).expect(204);
+    await http().delete('/api/consents/me/camera_identity').set(auth(p.tok)).expect(404);
+    expect((await row()).revokedAt).not.toBeNull();
+    const logs = await prisma.auditLog.findMany({ where: { patientId: p.id, action: { startsWith: 'consent.camera.' } }, orderBy: { id: 'asc' } });
+    expect(logs.map((l) => l.action)).toEqual(['consent.camera.granted', 'consent.camera.revoked']);
+
+    // revoked camera consent: gameplay consent is untouched and a new session still starts
+    await http().post('/api/sessions').set(auth(p.tok)).send({ gameId: 'spot', tier: 1 }).expect(201);
+    // only the patient can agree to the camera
+    await http().post(`/api/patients/${p.id}/consents`).set(auth(docTok)).send({ ...camera, paperSigned: true }).expect(400);
+  });
+
   it('doctor records on behalf with paperSigned; history shows doctor; caregiver blocked', async () => {
     const p = await newPatient('C');
     const body = { type: 'gameplay_data', version: 'gameplay-v1' };

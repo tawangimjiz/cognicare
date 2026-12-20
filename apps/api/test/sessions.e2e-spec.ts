@@ -175,6 +175,37 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     expect(spEnd.body.scores.map((x: any) => x.domain)).toEqual(['perceptual_motor']);
   });
 
+  // 'abandoned' keeps these out of the demo patient's snapshots and the leaderboard
+  describe('camera identity counts', () => {
+    const endBody = (extra: object = {}) => ({ status: 'abandoned', totalDurationMs: 1000, scores: [{ domain: 'focus', rawScore: 10 }], ...extra });
+    const identity = { status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1 };
+    const put = (sid: string, b: object) => http().put(`/api/sessions/${sid}`).set(auth('patient')).send(b);
+
+    it('end with valid identity stores the counts and returns the view', async () => {
+      const sid = await startSession('spot');
+      const end = await put(sid, endBody({ identity })).expect(200);
+      expect(end.body.identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: false });
+      expect(await prisma.gameSession.findUniqueOrThrow({ where: { id: sid } })).toMatchObject({
+        identityStatus: 'checked', identitySamples: 10, identityMatch: 8, identityOther: 1, identityMultiple: 0, identityNone: 1,
+      });
+    });
+
+    it('end without identity', async () => {
+      const sid = await startSession('spot');
+      const end = await put(sid, endBody()).expect(200);
+      expect(end.body.identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
+    });
+
+    it('malformed identity -> 400 naming the field; the session can still be ended', async () => {
+      const sid = await startSession('spot');
+      const bad = await put(sid, endBody({ identity: { ...identity, samples: 11 } })).expect(400);
+      expect(bad.body.message).toEqual(['identity counts must add up to samples']);
+      await put(sid, endBody({ identity: { ...identity, embedding: [0.123] } })).expect(400);
+      const end = await put(sid, endBody({ identity })).expect(200);
+      expect(end.body.identity.matchPct).toBe(80);
+    });
+  });
+
   describe('phase 2 event stream', () => {
     it('stores clientVersion on start', async () => {
       const sid = await startSession('spot', { clientVersion: 'abc123' });
