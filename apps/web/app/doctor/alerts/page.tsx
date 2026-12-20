@@ -11,7 +11,10 @@ export default function DoctorAlerts() {
   return (
     <div className="cc-sp-page">
       <h1 className="cc-dh-h1">การแจ้งเตือน</h1>
-      <AlertCards alerts={d.alerts} mode="all" />
+      <div className="cc-calsheet">
+        <div className="cc-calsheet-bar" aria-hidden="true" />
+        <div className="cc-as"><AlertCards alerts={d.alerts} mode="all" /></div>
+      </div>
       <h2 className="cc-dh-h2 cc-dh-h2-gap">กิจกรรมล่าสุด</h2>
       <ul className="cc-sp-activity">
         {d.activity.map((a, i) => <li key={i} className="cc-card">{activityText(a)}</li>)}

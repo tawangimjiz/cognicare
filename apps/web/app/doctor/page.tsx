@@ -182,11 +182,14 @@ function Home() {
           ) : <p className="cc-muted">ยังไม่มีผู้ป่วยในความดูแล</p>}
         </section>
 
-        <section className="cc-dh-side" aria-label="แจ้งเตือน">
+        <section className="cc-calsheet" aria-label="แจ้งเตือน">
+          <div className="cc-calsheet-bar" aria-hidden="true" />
+          <div className="cc-as">
           <HelpNote title="แจ้งเตือน" label="คำอธิบายการแจ้งเตือน" level={2}>
             {cfg && `ต่ำกว่าหรือสูงกว่าค่าฐานเกิน ${cfg.alertZ} SD ติดกัน ${cfg.alertConsecutive} รอบ ค่าฐานคือค่าเฉลี่ยของ ${cfg.baselineSessions} รอบแรกของแต่ละคน`}
           </HelpNote>
           {alerts ? <AlertCards alerts={alerts.alerts} mode="summary" /> : <p className="cc-muted" role="status">กำลังโหลด...</p>}
+          </div>
         </section>
       </div>
     </>

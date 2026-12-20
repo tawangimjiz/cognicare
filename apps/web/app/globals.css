@@ -581,23 +581,32 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-table .cc-num{text-align:right;}
 .cc-status{display:inline-block; padding:2px 12px; border-radius:999px; background:#F3F7F5; color:var(--cc-muted); font-weight:600;}
 .cc-status[data-done]{background:#fff; color:var(--cc-green); box-shadow:inset 0 0 0 1px var(--cc-green);}
-.cc-dh-side{display:flex; flex-direction:column; gap:10px; min-width:0;}
-.cc-alerts{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
-.cc-alert{padding:10px 16px 14px;}
-.cc-alert[data-critical]{box-shadow:inset 0 0 0 2px var(--cc-red);}
-.cc .cc-alert-name{display:flex; align-items:center; min-height:48px; font-weight:600; overflow-wrap:anywhere;}
-.cc-alert-lines{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px;}
-.cc-alert-lines li{padding-left:10px; border-left:4px solid var(--cc-muted); overflow-wrap:anywhere;}
-.cc-alert-lines li[data-kind="declining"]{border-left-color:var(--cc-red);}
-.cc-alert-lines li[data-kind="improving"]{border-left-color:var(--cc-green);}
-.cc-alert-head{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 12px;}
-.cc-alert-when{color:var(--cc-muted);}
-.cc-alert-more summary{min-height:48px; display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:600; list-style:none;}
-.cc-alert-more summary::-webkit-details-marker{display:none;}
-.cc-alert-more summary svg{margin-left:auto; flex-shrink:0;}
-.cc-alert-more[open] summary svg{transform:rotate(90deg);}
-.cc-alert-more ul{list-style:none; margin:0; padding:0 0 0 10px; display:grid; gap:8px; overflow-wrap:anywhere;}
-.cc-alert-more li a{display:inline-flex; align-items:center; min-height:48px;}
+/* alerts: one calendar sheet; each patient row starts with the torn-off leaf of the day it happened */
+.cc-as{padding:14px 20px 12px; display:flex; flex-direction:column;}
+.cc-as-rows{list-style:none; margin:0; padding:0;}
+.cc-as-rows > li + li{border-top:1px solid var(--cc-bg);}
+.cc .cc-as-row{display:flex; gap:14px; padding:14px 8px; margin:0 -8px; border-radius:8px; text-decoration:none; color:var(--cc-ink);}
+.cc .cc-as-row:hover{background:#E9F1ED; color:var(--cc-ink);}
+.cc-as-row:hover .cc-as-name{text-decoration:underline;}
+.cc-as-leaf{flex:0 0 58px; align-self:flex-start; text-align:center; border-radius:4px 4px 10px 10px; box-shadow:inset 0 0 0 2px var(--cc-ink); overflow:hidden;}
+.cc-as-leaf > span{display:block; background:var(--cc-ink); color:#fff; line-height:28px;}
+.cc-as-leaf > b{display:block; font-family:var(--font-display),serif; font-size:30px; line-height:42px;}
+.cc-as-leaf[data-critical]{box-shadow:inset 0 0 0 2px var(--cc-red);}
+.cc-as-leaf[data-critical] > span{background:var(--cc-red);}
+.cc-as-body{min-width:0; display:grid; gap:4px;}
+.cc-as-name{font-weight:600; font-size:20px; overflow-wrap:anywhere;}
+.cc-as-line{display:flex; gap:8px; line-height:1.45; overflow-wrap:anywhere;}
+.cc-as-arrow{color:var(--cc-green); font-size:18px;}
+.cc-as-line[data-kind="declining"] .cc-as-arrow{color:var(--cc-red);}
+.cc-as-fold{border-top:2px dashed var(--cc-soft);}
+.cc-as-fold summary{min-height:56px; display:flex; align-items:center; gap:10px; cursor:pointer; list-style:none;}
+.cc-as-fold summary::-webkit-details-marker{display:none;}
+.cc-as-fold summary svg{flex-shrink:0;}
+.cc-as-fold-label{flex:1; min-width:0;}
+.cc-as-fold[open] .cc-as-chev{transform:rotate(90deg);}
+.cc-as-fold ul{list-style:none; margin:0; padding:0 0 10px 32px;}
+.cc .cc-as-foldrow{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 12px; min-height:48px; text-decoration:none;}
+.cc-as-foldname{text-decoration:underline; overflow-wrap:anywhere;}
 .cc-dh-sel .cc-table .cc-status{margin-left:8px;}
 
 /* ---- doctor report: header, two-column rows at >=1200px (one column below), charts in cards ---- */
