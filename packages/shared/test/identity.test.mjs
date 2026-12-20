@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
+import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, averageEmbedding, isTemplateCurrent, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
 
 const checked = (o = {}) => ({ status: 'checked', samples: 10, match: 8, other: 1, multiple: 1, none: 0, ...o });
 
@@ -80,4 +80,20 @@ test('identityProblems other malformed input', () => {
     { status: 'camera_unavailable', samples: 0, match: 0, other: 0, multiple: 0, none: 2 },
   ]) assert.ok(identityProblems(bad).length > 0, String(JSON.stringify(bad)));
   assert.equal(identityProblems(null).length > 0, true);
+});
+
+test('averageEmbedding is the element-wise mean; an empty list throws', () => {
+  const list = [[1, 2, 3], [3, 4, 9]];
+  assert.deepEqual(averageEmbedding(list), [2, 3, 6]);
+  assert.deepEqual(list, [[1, 2, 3], [3, 4, 9]]);
+  assert.deepEqual(averageEmbedding([[0.5, -1]]), [0.5, -1]);
+  assert.throws(() => averageEmbedding([]));
+});
+
+test('isTemplateCurrent: only a template made by the current model', () => {
+  const t = { patientId: 'p1', embedding: [1], modelVersion: 'm1', enrolledAt: '2026-12-20T00:00:00.000Z' };
+  assert.equal(isTemplateCurrent(t, 'm1'), true);
+  assert.equal(isTemplateCurrent(t, 'm2'), false);
+  assert.equal(isTemplateCurrent(null, 'm1'), false);
+  assert.equal(isTemplateCurrent(undefined, 'm1'), false);
 });

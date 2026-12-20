@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@cognicare/shared": "*",
+    "@vladmandic/human": "3.3.6",
     "jsqr": "^1.4.0",
     "next": "^16.4.6",
     "qrcode": "^1.5.4",

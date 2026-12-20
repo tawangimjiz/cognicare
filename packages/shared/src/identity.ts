@@ -53,3 +53,16 @@ export function identityView(c: IdentityCounts | null, reviewPct: number): Ident
   const matchPct = Math.round((c.match / c.samples) * 1000) / 10;
   return { status: c.status, samples: c.samples, matchPct, review: (c.match / c.samples) * 100 < reviewPct || c.multiple > 0 };
 }
+
+/** Kept only in the browser's IndexedDB on the patient's device; never sent anywhere. */
+export interface FaceTemplate { patientId: string; embedding: number[]; modelVersion: string; enrolledAt: string }
+
+export function averageEmbedding(list: number[][]): number[] {
+  if (!list.length) throw new Error('no embeddings to average');
+  return list[0].map((_, k) => list.reduce((sum, e) => sum + e[k], 0) / list.length);
+}
+
+/** A template made by another model cannot be compared: the patient enrols again. */
+export function isTemplateCurrent(t: FaceTemplate | null | undefined, version: string): t is FaceTemplate {
+  return t?.modelVersion === version;
+}

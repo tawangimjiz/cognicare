@@ -1,4 +1,4 @@
-import { CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CAMERA_CONSENT_VERSION, CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import type {
   ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
@@ -96,6 +96,8 @@ export const api = {
   revokeConsentMe: () => req<void>('DELETE', '/consents/me/gameplay_data'),
   grantResearchConsent: () => req<void>('POST', '/consents/me', { type: 'research', version: CURRENT_RESEARCH_CONSENT_VERSION }),
   revokeResearchConsentMe: () => req<void>('DELETE', '/consents/me/research'),
+  grantCameraConsent: () => req<void>('POST', '/consents/me', { type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION }),
+  revokeCameraConsentMe: () => req<void>('DELETE', '/consents/me/camera_identity'),
   patientConsents: (id: string) => req<ConsentRecord[]>('GET', `/patients/${id}/consents`),
   recordPaperConsent: (id: string) => req<void>('POST', `/patients/${id}/consents`, { type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, paperSigned: true }),
   revokeConsentFor: (id: string) => req<void>('DELETE', `/patients/${id}/consents/gameplay_data`),

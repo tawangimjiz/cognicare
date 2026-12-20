@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { msg, useLang } from '../lib/i18n';
 import { useConsentGate } from './AppShell';
+import { CameraSettings } from './patient/CameraSettings';
 
 const DEFAULTS: AccessibilitySettings = { notif: true, sound: true, largeText: false };
 const ROWS: [string, keyof AccessibilitySettings][] = [
@@ -106,6 +107,7 @@ export function Settings() {
           )}
           {consentErr && <div className="cc-err" role="alert">{t(consentErr)}</div>}
         </section>
+        {consent && <CameraSettings patientId={user.id} active={consent.camera?.active === true} onChanged={async () => setConsent(await api.consentMe())} />}
       </div>
     );
   }

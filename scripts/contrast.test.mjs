@@ -74,6 +74,7 @@ export const PAIRS = [
   { name: 'cc switch on: green track on white', fg: cc.green, bg: L.white, usage: 'ui' },
   { name: 'cc locked badge ring on locked bg', fg: cc.line, bg: L.lockedBg, usage: 'decorative', reason: 'locked-badge ring; badge label and state are conveyed in text' },
   { name: 'cc soft hairlines on white', fg: cc.soft, bg: L.white, usage: 'decorative', reason: 'dividers/borders of buttons that carry their own text label' },
+  { name: 'camera oval on its darkened surround (60% ink over a white picture)', fg: L.white, bg: '#787F95', usage: 'ui' },
   // ---- .cc-staff (doctor home) ----
   { name: 'staff ink on selected row', fg: cc.ink, bg: L.selRow, usage: 'text' },
   { name: 'staff muted on selected row', fg: cc.muted, bg: L.selRow, usage: 'text' },
