@@ -199,6 +199,7 @@ Migrations do not load spot difficulty data: run the spots import once after the
 | `BASELINE_SESSIONS` | no | 3 | first N scored sessions per metric form the patient's own baseline |
 | `ALERT_Z` | no | 1.5 | SD below/above baseline that counts as an alert session |
 | `ALERT_CONSECUTIVE` | no | 2 | consecutive such sessions needed for an alert |
+| `CAMERA_REVIEW_PCT` | no | 70 | camera match % below which a session is marked for review |
 | `PIN_MAX_ATTEMPTS` | no | 5 | wrong PINs per HN before lockout |
 | `PIN_LOCK_MINUTES` | no | 15 | lockout length |
 | `PATIENT_LOGIN_THROTTLE_LIMIT` | no | 10 | `/auth/patient/*` requests per minute per IP |

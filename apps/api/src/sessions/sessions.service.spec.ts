@@ -170,6 +170,25 @@ describe('toSessionDto', () => {
     const d = toSessionDto({ id: 'a', game: { slug: 'maze' }, difficultyTier: 1, status: 'completed', startedAt: new Date(0), endedAt: null, scores: [] });
     expect(d).toMatchObject({ score: 0, endedAt: null, totalDurationMs: null });
   });
+
+  describe('identity', () => {
+    const base = { id: 'a', game: { slug: 'maze' }, difficultyTier: 1, status: 'completed', startedAt: new Date(0), endedAt: null, scores: [] };
+    const checked = { ...base, identityStatus: 'checked', identitySamples: 10, identityMatch: 8, identityOther: 1, identityMultiple: 0, identityNone: 1 };
+    const OLD = process.env.CAMERA_REVIEW_PCT;
+    beforeEach(() => { delete process.env.CAMERA_REVIEW_PCT; });
+    afterAll(() => { if (OLD === undefined) delete process.env.CAMERA_REVIEW_PCT; else process.env.CAMERA_REVIEW_PCT = OLD; });
+    it('NULL columns (old sessions) -> empty view', () => {
+      const none = { identityStatus: null, identitySamples: null, identityMatch: null, identityOther: null, identityMultiple: null, identityNone: null };
+      expect(toSessionDto({ ...base, ...none }).identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
+    });
+    it('checked counts -> pct; review threshold defaults to 70', () => {
+      expect(toSessionDto(checked).identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: false });
+    });
+    it('CAMERA_REVIEW_PCT changes the review flag, also when mapping a list', () => {
+      process.env.CAMERA_REVIEW_PCT = '85';
+      expect([checked].map(toSessionDto)[0].identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: true });
+    });
+  });
 });
 
 describe('SessionsService.start clientVersion', () => {

@@ -24,6 +24,14 @@ enum SessionStatus {
 enum ConsentType {
   gameplay_data
   research
+  camera_identity
+}
+
+enum IdentityStatus {
+  checked
+  no_consent
+  no_template
+  camera_unavailable
 }
 
 enum TrendDirection {
@@ -161,6 +169,13 @@ model GameSession {
   status          SessionStatus @default(in_progress) @map("session_status")
   metrics         Json?         @map("metrics")
   clientVersion   String?       @map("client_version")
+  // Camera identity check: sample counts only (never images or embeddings); NULL = session sent none
+  identityStatus   IdentityStatus? @map("identity_status")
+  identitySamples  Int?            @map("identity_samples") @db.SmallInt
+  identityMatch    Int?            @map("identity_match") @db.SmallInt
+  identityOther    Int?            @map("identity_other") @db.SmallInt
+  identityMultiple Int?            @map("identity_multiple") @db.SmallInt
+  identityNone     Int?            @map("identity_none") @db.SmallInt
   events SessionEvent[]
   scores SessionScore[]
   @@index([patientId, startedAt])

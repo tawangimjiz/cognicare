@@ -39,3 +39,8 @@ export function trendConfig(): { baselineSessions: number; alertZ: number; alert
     alertConsecutive: positiveInt(process.env.ALERT_CONSECUTIVE, 2),
   };
 }
+
+/** Camera identity match % below which a session is marked for review; read per call like trendConfig. */
+export function cameraReviewPct(): number {
+  return positiveNumber(process.env.CAMERA_REVIEW_PCT, 70);
+}

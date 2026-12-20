@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
   DOMAINS, gameDomainKey, identityView, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
-  type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
+  type GameSlug, type IdentityCounts, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
 } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
+import { cameraReviewPct } from '../env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { addDays, mean, startOfDay } from '../scoring/dates';
@@ -19,6 +20,14 @@ const domainScoresOnly = { metric: { kind: 'domain_score' } } as const;
 
 export const sessionInclude = { game: { select: { slug: true } }, scores: { where: domainScoresOnly } } as const;
 
+function rowIdentity(s: any): IdentityCounts | null {
+  if (!s.identityStatus) return null;
+  return {
+    status: s.identityStatus, samples: s.identitySamples, match: s.identityMatch, other: s.identityOther,
+    multiple: s.identityMultiple, none: s.identityNone,
+  };
+}
+
 export function toSessionDto(s: any): SessionDto {
   const scores = (s.scores as any[]).map((x) => ({
     domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore as number,
@@ -29,7 +38,7 @@ export function toSessionDto(s: any): SessionDto {
     startedAt: s.startedAt.toISOString(), endedAt: s.endedAt ? s.endedAt.toISOString() : null,
     totalDurationMs: s.totalDurationMs ?? null,
     score: round2(mean(scores.map((x) => x.normalizedScore)) ?? 0), scores,
-    identity: identityView(null, 70),
+    identity: identityView(rowIdentity(s), cameraReviewPct()),
   };
 }
 
