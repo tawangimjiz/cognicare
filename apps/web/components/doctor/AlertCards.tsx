@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { DOMAINS, GAMES, type ActivityDto, type AlertDto } from '@cognicare/shared';
 import { relativeDay } from '../../lib/format';
+import { Icon } from '../Icon';
 
 /** Line order inside a patient card: below baseline first, then above, then inactivity. */
 const KIND_ORDER: Record<AlertDto['kind'], number> = { declining: 0, improving: 1, inactive: 2 };
@@ -78,7 +79,7 @@ export function AlertCards({ alerts, mode }: { alerts: AlertDto[]; mode: 'summar
       )}
       {aboveGroups.length > 0 && (
         <details className="cc-alert-more">
-          <summary><span aria-hidden="true">▲</span> สูงกว่าค่าฐาน {aboveGroups.length} คน</summary>
+          <summary><span aria-hidden="true">▲</span> สูงกว่าค่าฐาน {aboveGroups.length} คน <Icon name="chevright" size={20} /></summary>
           <ul>
             {aboveGroups.map((g) => {
               const doms = [...new Set(g.lines.flatMap((a) => (a.domain ? [domainTh(a.domain)] : [])))];
