@@ -5,6 +5,7 @@
 //   npm run demo -- --tunnel      also prints the https address
 // Demo data only: anyone with the address can try the published demo accounts.
 import { spawn, spawnSync } from 'node:child_process';
+import { Resolver } from 'node:dns/promises';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -54,6 +55,21 @@ async function ready(name, url, ok) {
   stop(`${name} did not answer at ${url}`);
 }
 
+/**
+ * Waits until the new name exists, asking 1.1.1.1 directly: a normal lookup made too early is remembered as
+ * "no such name" by this computer, and the address would then look broken here for minutes.
+ */
+async function published(url) {
+  const dns = new Resolver({ timeout: 2000, tries: 1 });
+  dns.setServers(['1.1.1.1', '8.8.8.8']);
+  const { hostname } = new URL(url);
+  for (let i = 0; i < 45; i++) {
+    try { if ((await dns.resolve4(hostname)).length) { await sleep(3000); return; } } catch { /* not yet */ }
+    await sleep(1000);
+  }
+  console.warn('\nThe shared address is not visible on the internet yet. If it does not open in a minute, start again.');
+}
+
 function build() {
   const run = (cmd, argv, cwd, env) => {
     const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
@@ -71,12 +87,12 @@ const CLOUDFLARED = ['C:/Program Files (x86)/cloudflared/cloudflared.exe', 'C:/P
 /** Resolves to the https address once Cloudflare hands one out. */
 function tunnel() {
   return new Promise((resolve) => {
-    const c = start('cloudflared', CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', LOCAL], {});
+    const c = start('cloudflared', CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${WEB_PORT}`], {});
     let out = '';
-    const look = (d) => { out += d; const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(out); if (m) resolve(m[0]); };
+    const look = (d) => { out += d; const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(out); if (m) { clearTimeout(limit); resolve(m[0]); } };
+    const limit = setTimeout(() => stop('No address from Cloudflare after 40 s. Check the internet connection.'), 40_000);
     c.stdout.on('data', look);
     c.stderr.on('data', look);
-    setTimeout(() => stop('No address from Cloudflare after 40 s. Check the internet connection.'), 40_000).unref();
   });
 }
 
@@ -92,6 +108,7 @@ if (args.includes('--build')) {
   start('Web', process.execPath, [NEXT, 'start', '-p', String(WEB_PORT)], { cwd: WEB });
   await ready('Web', `${LOCAL}/login`, [200]);
   await ready('Web to API', `${LOCAL}/api/games`, [401]);
+  if (url !== LOCAL) await published(url);
   console.log(`\nReady:  ${LOCAL}`);
   if (url !== LOCAL) console.log(`Shared: ${url}\n\nOpen each game once on the iPad before the demo: the first load is slow.\nA new address is made on every start: faces must be registered and QR cards issued again.`);
   console.log('\nCtrl+C stops everything.');
