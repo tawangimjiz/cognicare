@@ -29,25 +29,7 @@ const PENDING_STAFF = [
 ];
 
 // Task 3: public and patient pages (English goes in en/patient.json)
-const PENDING_PUBLIC = [
-  'app/login/card/page.tsx',
-  'app/login/page.tsx',
-  'app/page.tsx',
-  'app/patient/consent/page.tsx',
-  'app/patient/games/[id]/page.tsx',
-  'app/patient/games/page.tsx',
-  'app/patient/page.tsx',
-  'app/patient/rewards/page.tsx',
-  'components/ComingSoon.tsx',
-  'components/GameEmbed.tsx',
-  'components/login/CardScanner.tsx',
-  'components/login/PatientLogin.tsx',
-  'components/login/PinPad.tsx',
-  'components/login/StaffLoginForm.tsx',
-  'components/patient/GameList.tsx',
-  'components/patient/SpotDemo.tsx',
-  'lib/rewards.ts',
-];
+const PENDING_PUBLIC = [];
 
 // Thai that is the same in both languages.
 const BOTH_LANGUAGES = {

@@ -2,8 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { cardTokenFromUrl } from '@cognicare/shared';
+import { useLang } from '../../lib/i18n';
 
 export function CardScanner({ onToken, onFallback }: { onToken(token: string): void; onFallback(): void }) {
+  const { t } = useLang();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onTokenRef = useRef(onToken);
@@ -18,7 +20,7 @@ export function CardScanner({ onToken, onFallback }: { onToken(token: string): v
     const stop = () => {
       done = true;
       cancelAnimationFrame(raf);
-      stream?.getTracks().forEach((t) => t.stop());
+      stream?.getTracks().forEach((track) => track.stop());
       stream = null;
     };
 
@@ -26,7 +28,7 @@ export function CardScanner({ onToken, onFallback }: { onToken(token: string): v
       if (!navigator.mediaDevices?.getUserMedia) { setNoCamera(true); return; }
       try {
         const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        if (done) { s.getTracks().forEach((t) => t.stop()); return; }
+        if (done) { s.getTracks().forEach((track) => track.stop()); return; }
         stream = s;
         const video = videoRef.current!;
         video.srcObject = s;
@@ -66,9 +68,9 @@ export function CardScanner({ onToken, onFallback }: { onToken(token: string): v
 
   return (
     <div className="cc-stack">
-      <h1>ส่องบัตรให้อยู่ในกรอบ</h1>
+      <h1>{t('ส่องบัตรให้อยู่ในกรอบ')}</h1>
       {noCamera ? (
-        <p role="alert" className="cc-err">เปิดแอปกล้องของเครื่อง ส่องที่ QR แล้วแตะลิงก์ที่ขึ้นมา</p>
+        <p role="alert" className="cc-err">{t('เปิดแอปกล้องของเครื่อง ส่องที่ QR แล้วแตะลิงก์ที่ขึ้นมา')}</p>
       ) : (
         <>
           <div className="cc-scanview" aria-hidden="true">
@@ -76,10 +78,10 @@ export function CardScanner({ onToken, onFallback }: { onToken(token: string): v
             <div className="cc-scanframe" />
           </div>
           <canvas ref={canvasRef} hidden />
-          <p className="cc-muted">กล้องจะอ่านบัตรเองเมื่อเห็น QR ชัด หรือเปิดแอปกล้องของเครื่องแล้วแตะลิงก์ที่ขึ้นมาก็ได้</p>
+          <p className="cc-muted">{t('กล้องจะอ่านบัตรเองเมื่อเห็น QR ชัด หรือเปิดแอปกล้องของเครื่องแล้วแตะลิงก์ที่ขึ้นมาก็ได้')}</p>
         </>
       )}
-      <button type="button" className="cc-btn cc-btn-outline" onClick={onFallback}>ใช้ HN และ PIN แทน</button>
+      <button type="button" className="cc-btn cc-btn-outline" onClick={onFallback}>{t('ใช้ HN และ PIN แทน')}</button>
     </div>
   );
 }

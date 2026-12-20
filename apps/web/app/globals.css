@@ -135,6 +135,9 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
   font-size:calc(18px * var(--font-scale));} /* Phase 5: body text >= 18px on the landing page too */
 
 /* landing nav: shared .dock + .glass, only layout here */
+.lp-nav .lang-switch{--ls-fg:var(--c-primary-dark);}
+.lp-nav .lang-switch button{border-radius:var(--r-pill);}
+.lp-nav .btn{white-space:nowrap;}
 .lp-nav-inner{max-width:1080px;margin:0 auto;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:16px;border-radius:var(--r-pill);}
 .lp-links{display:flex;gap:2px;flex:1;justify-content:center;}
 /* --c-glass-label stays >= 5.4:1 even with the blue CTA band under the glass */
@@ -221,6 +224,9 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 @media (max-width:520px){
   .lp-principles{grid-template-columns:1fr;}
   .lp-aud-btn{width:100%;}
+  /* room for the language switch: the mark stays, the name is kept for screen readers only */
+  .lp-nav-inner{gap:8px;}
+  .lp-nav .brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 }
 
 /* glass accessibility fallbacks: last, so they win over the component rules above */
@@ -476,6 +482,8 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 
 /* ---- login page (scoped under .cc-login) ---- */
 .cc-login{min-height:calc(100vh / var(--font-scale,1)); display:flex; flex-direction:column;}
+.cc-login-head{display:flex; flex-wrap:wrap; align-items:center; gap:8px;}
+.cc-login-head .lang-switch{margin:20px 24px 20px auto;}
 .cc-login-main{flex:1; display:flex; justify-content:center; padding:8px 24px 64px;}
 .cc-login .cc-sheet{align-self:flex-start;}
 .cc-login-brand{display:inline-flex; align-items:center; gap:10px; text-decoration:none; min-height:48px; font-family:var(--font-display),serif; font-weight:700; font-size:22px; padding:20px 24px;}

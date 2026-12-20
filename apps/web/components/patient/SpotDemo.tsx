@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { EndSessionBody } from '@cognicare/shared';
 import { Icon } from '../Icon';
 import { api } from '../../lib/api';
+import { msg, useLang } from '../../lib/i18n';
 
 const DIFF_SPOTS = [
   { id: 1, x: 82, y: 14 },
@@ -34,6 +35,7 @@ function Scene({ variant }: { variant: 1 | 2 }) {
 
 export default function SpotDemo() {
   const router = useRouter();
+  const { t } = useLang();
   const [phase, setPhase] = useState<'playing' | 'done'>('playing');
   const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
   const [hintsLeft, setHintsLeft] = useState(3);
@@ -60,7 +62,7 @@ export default function SpotDemo() {
       ],
     };
     if (!s.sessionId) return;
-    try { await api.endSession(s.sessionId, body); } catch (e) { setSaveError(e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ'); }
+    try { await api.endSession(s.sessionId, body); } catch (e) { setSaveError(e instanceof Error ? e.message : msg('บันทึกไม่สำเร็จ')); }
   }, []);
 
   const start = useCallback(async () => {
@@ -70,7 +72,7 @@ export default function SpotDemo() {
     try {
       const r = await api.startSession({ gameId: 'spot', tier: 1 });
       mine.sessionId = r.sessionId;
-    } catch (e) { setSaveError(e instanceof Error ? e.message : 'เริ่มเซสชันไม่สำเร็จ'); }
+    } catch (e) { setSaveError(e instanceof Error ? e.message : msg('เริ่มเซสชันไม่สำเร็จ')); }
   }, []);
 
   useEffect(() => { void start(); }, [start]);
@@ -78,8 +80,8 @@ export default function SpotDemo() {
   // countdown
   useEffect(() => {
     if (phase !== 'playing') return;
-    const t = setInterval(() => setTimeLeft((v) => v - 1), 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setTimeLeft((v) => v - 1), 1000);
+    return () => clearInterval(timer);
   }, [phase]);
 
   useEffect(() => {
@@ -122,13 +124,13 @@ export default function SpotDemo() {
     <>
       <div className="game-topbar glass">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="h2">จับผิดภาพ</div>
-          <div className="domain-chip"><Icon name="brain" size={14} /> ความจำ</div>
+          <div className="h2">{t('จับผิดภาพ')}</div>
+          <div className="domain-chip"><Icon name="brain" size={14} /> {t('ความจำ')}</div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div className="timer" style={{ color: timeLeft <= 30 ? 'var(--c-danger)' : 'var(--c-text)' }}><Icon name="clock" size={18} /> {timeLabel}</div>
-          <button className="btn btn-ghost btn-sm" onClick={useHint} disabled={hintsLeft <= 0}><Icon name="bulb" size={16} /> คำแนะนำ ({hintsLeft})</button>
-          <button className="btn btn-ghost btn-sm" onClick={exit}><Icon name="x" size={16} /> ออก</button>
+          <button className="btn btn-ghost btn-sm" onClick={useHint} disabled={hintsLeft <= 0}><Icon name="bulb" size={16} /> {t('คำแนะนำ ({left})', { left: hintsLeft })}</button>
+          <button className="btn btn-ghost btn-sm" onClick={exit}><Icon name="x" size={16} /> {t('ออก')}</button>
         </div>
       </div>
       <div className="scenes">
@@ -141,7 +143,7 @@ export default function SpotDemo() {
             const ring = isFound ? '#1E8F5E' : hinting ? '#B4690E' : 'transparent';
             const bg = isFound ? 'rgba(30,143,94,0.85)' : hinting ? 'rgba(180,105,14,0.55)' : 'transparent';
             // unfound spots stay out of tab order and the a11y tree, or focus would reveal the answer
-            const a11y = isFound ? { 'aria-label': `พบแล้ว จุดที่ ${sp.id}` } : { tabIndex: -1, 'aria-hidden': true as const };
+            const a11y = isFound ? { 'aria-label': t('พบแล้ว จุดที่ {id}', { id: sp.id }) } : { tabIndex: -1, 'aria-hidden': true as const };
             return (
               <button
                 key={sp.id}
@@ -157,21 +159,21 @@ export default function SpotDemo() {
         </div>
       </div>
       <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-        <div className="h2">คะแนน: {score}</div>
-        <div>พบแล้ว {found}/5</div>
+        <div className="h2">{t('คะแนน: {score}', { score })}</div>
+        <div>{t('พบแล้ว {found}/5', { found })}</div>
         <div className="dots-row">
           {[0, 1, 2, 3, 4].map((i) => <span key={i} className="dot" style={{ background: i < found ? 'var(--c-accent)' : 'var(--c-border)' }} />)}
         </div>
       </div>
-      {saveError && <div className="muted" role="alert">{saveError}</div>}
+      {saveError && <div className="muted" role="alert">{t(saveError)}</div>}
       {phase === 'done' && (
         <div className="win-overlay">
           <div className="win-modal glass" role="dialog" aria-modal="true" aria-labelledby="win-title">
             <div style={{ display: 'flex', justifyContent: 'center', color: 'var(--c-accent)' }}><Icon name="trophy" size={44} /></div>
-            <div className="h1" id="win-title">เยี่ยมมาก!</div>
-            <div className="h2">คะแนนของคุณ: {score}</div>
-            <button className="btn btn-primary" onClick={() => void start()}>เล่นอีกครั้ง</button>
-            <button className="btn btn-ghost" onClick={exit}>กลับไปเลือกเกม</button>
+            <div className="h1" id="win-title">{t('เยี่ยมมาก!')}</div>
+            <div className="h2">{t('คะแนนของคุณ: {score}', { score })}</div>
+            <button className="btn btn-primary" onClick={() => void start()}>{t('เล่นอีกครั้ง')}</button>
+            <button className="btn btn-ghost" onClick={exit}>{t('กลับไปเลือกเกม')}</button>
           </div>
         </div>
       )}

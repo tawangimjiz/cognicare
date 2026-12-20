@@ -9,6 +9,7 @@ import type {
 } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
 import { api, ApiError } from '../lib/api';
+import { msg, useLang } from '../lib/i18n';
 import { DROPPED, enqueue, flushOutbox } from '../lib/outbox';
 
 export interface GameEmbedProps {
@@ -45,6 +46,7 @@ function toStreamEvent(e: SessionEventInput): StreamEventInput | null {
 
 export default function GameEmbed({ gameId, settings, patientId, onStart, onExit, fallback }: GameEmbedProps) {
   const router = useRouter();
+  const { t } = useLang();
   const [state, setState] = useState<'checking' | 'ready' | 'missing'>('checking');
   // Exit bar shown when the game gets no session:saved: the end is queued offline, or the session was already ended (409).
   const [exitNote, setExitNote] = useState<string | null>(null);
@@ -167,14 +169,14 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             if (done.get(seq) === DROPPED) {
               // The API rejected the result; it is not queued, so don't promise a later send.
               post({ v: 1, source: 'cognicare-host', type: 'error', message: 'rejected' });
-              setExitNote('บันทึกผลรอบนี้ไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่');
+              setExitNote(msg('บันทึกผลรอบนี้ไม่สำเร็จ กรุณาแจ้งเจ้าหน้าที่'));
             } else if (done.has(seq)) {
               const session = done.get(seq) as SessionDto | undefined; // undefined: 409, ended earlier
               if (session) post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
-              else setExitNote('รอบนี้บันทึกไว้แล้ว');
+              else setExitNote(msg('รอบนี้บันทึกไว้แล้ว'));
             } else {
               post({ v: 1, source: 'cognicare-host', type: 'session:queued' });
-              setExitNote('บันทึกผลไว้ในเครื่องแล้ว จะส่งให้อัตโนมัติเมื่อมีอินเทอร์เน็ต');
+              setExitNote(msg('บันทึกผลไว้ในเครื่องแล้ว จะส่งให้อัตโนมัติเมื่อมีอินเทอร์เน็ต'));
             }
             break;
           }
@@ -191,23 +193,23 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     return () => window.removeEventListener('message', onMessage);
   }, [state, gameId, post, router, enqueueBuffer]);
 
-  if (state === 'checking') return <div className="cc-card cc-home-msg" role="status">กำลังโหลดเกม...</div>;
+  if (state === 'checking') return <div className="cc-card cc-home-msg" role="status">{t('กำลังโหลดเกม...')}</div>;
   if (state === 'missing') {
-    const name = GAMES.find((g) => g.id === gameId)?.name ?? gameId;
+    const name = t(GAMES.find((g) => g.id === gameId)?.name ?? gameId);
     return <>{fallback ?? <ComingSoon name={name} onBack={onExit} />}</>;
   }
   return (
     <>
       {exitNote && (
         <div className="cc-card cc-exitnote">
-          <p role="status">{exitNote}</p>
-          <button type="button" className="cc-btn cc-btn-primary" onClick={onExit}>กลับหน้าหลัก</button>
+          <p role="status">{t(exitNote)}</p>
+          <button type="button" className="cc-btn cc-btn-primary" onClick={onExit}>{t('กลับหน้าหลัก')}</button>
         </div>
       )}
       <iframe
         ref={frame}
         src={version ? `${src}?v=${version}` : src}
-        title={`เกม ${gameId}`}
+        title={t('เกม {id}', { id: gameId })}
         style={{ width: '100%', height: 'calc(75vh / var(--font-scale, 1))', border: 0 }}
         sandbox="allow-scripts allow-same-origin"
         allow="fullscreen; autoplay"

@@ -4,17 +4,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { DAILY_GOAL } from '@cognicare/shared';
 import type { CalendarResponse, LeaderboardResponse, ProgressResponse } from '@cognicare/shared';
 import { api } from '../../../lib/api';
+import { msg, useLang, type Lang } from '../../../lib/i18n';
 import { badgesFor } from '../../../lib/rewards';
 
-const WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+// One text, split where it is shown: single letters would clash with the badge marks in the translation table.
+const WEEKDAYS = msg('อา จ อ พ พฤ ศ ส');
 
-/** The current month in Asia/Bangkok: API key 'YYYY-MM', today's day, Thai month name and Buddhist-era year, and the grid shape. */
-function bangkokMonth(now = new Date()) {
+/** The current month in Asia/Bangkok: API key 'YYYY-MM', today's day, month name and year (Buddhist era in Thai, Gregorian in English), and the grid shape. */
+function bangkokMonth(lang: Lang, now = new Date()) {
   const greg = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Bangkok', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
-  const num = (t: Intl.DateTimeFormatPartTypes) => Number(greg.find((p) => p.type === t)?.value);
+  const num = (type: Intl.DateTimeFormatPartTypes) => Number(greg.find((p) => p.type === type)?.value);
   const y = num('year'), m = num('month');
-  const th = new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { timeZone: 'Asia/Bangkok', month: 'long', year: 'numeric' }).formatToParts(now);
-  const get = (t: Intl.DateTimeFormatPartTypes) => th.find((p) => p.type === t)?.value ?? '';
+  const shown = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'th-TH-u-ca-buddhist', { timeZone: 'Asia/Bangkok', month: 'long', year: 'numeric' }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes) => shown.find((p) => p.type === type)?.value ?? '';
   return {
     key: `${y}-${String(m).padStart(2, '0')}`,
     today: num('day'),
@@ -26,7 +28,8 @@ function bangkokMonth(now = new Date()) {
 }
 
 export default function Rewards() {
-  const month = bangkokMonth(); // every render, so a tablet left open past midnight moves to the new day/month
+  const { t, lang } = useLang();
+  const month = bangkokMonth(lang); // every render, so a tablet left open past midnight moves to the new day/month
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [lb, setLb] = useState<LeaderboardResponse | null>(null);
   const [cal, setCal] = useState<CalendarResponse | null>(null);
@@ -43,12 +46,12 @@ export default function Rewards() {
   if (error) {
     return (
       <div className="cc-card cc-home-msg" role="alert">
-        <p>โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง</p>
-        <button className="cc-btn cc-btn-primary" onClick={load}>ลองอีกครั้ง</button>
+        <p>{t('โหลดข้อมูลไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง')}</p>
+        <button className="cc-btn cc-btn-primary" onClick={load}>{t('ลองอีกครั้ง')}</button>
       </div>
     );
   }
-  if (!progress || !cal || cal.month !== month.key) return <div className="cc-card cc-home-msg" role="status">กำลังโหลด...</div>;
+  if (!progress || !cal || cal.month !== month.key) return <div className="cc-card cc-home-msg" role="status">{t('กำลังโหลด...')}</div>;
 
   const badges = badgesFor(progress);
   const earned = badges.filter((b) => !b.locked).length;
@@ -67,10 +70,12 @@ export default function Rewards() {
     const games = gamesOn.get(day) ?? 0;
     const full = games >= DAILY_GOAL;
     const isToday = day === month.today;
-    const played = full ? 'เล่นครบ' : games > 0 ? `เล่นแล้ว ${games} จาก ${DAILY_GOAL}` : '';
+    const date = `${day} ${month.monthName}`;
+    const count = { count: games, goal: DAILY_GOAL };
     const aria = isToday
-      ? `วันนี้ ${full ? 'เล่นครบ' : `เล่นแล้ว ${games} จาก ${DAILY_GOAL}`}`
-      : `${day} ${month.monthName}${played && ` ${played}`}`;
+      ? (full ? t('วันนี้ เล่นครบ') : t('วันนี้ เล่นแล้ว {count} จาก {goal}', count))
+      : full ? t('{date} เล่นครบ', { date })
+        : games > 0 ? t('{date} เล่นแล้ว {count} จาก {goal}', { date, ...count }) : date;
     const cls = ['cc-cal-cell', day > month.today && 'cc-cal-future', col === 0 && 'cc-cal-sun', isToday && 'cc-cal-today']
       .filter(Boolean).join(' ');
     return (
@@ -95,11 +100,11 @@ export default function Rewards() {
           <div className="cc-rw-cal-body">
             <div className="cc-rw-cal-head">
               <h1 id="month" className="cc-rw-month">{month.monthYear}</h1>
-              <span className="cc-rw-legend">ตราประทับ = วันที่เล่นครบ {DAILY_GOAL} เกม · จุด = จำนวนเกมที่เล่น</span>
+              <span className="cc-rw-legend">{t('ตราประทับ = วันที่เล่นครบ {goal} เกม · จุด = จำนวนเกมที่เล่น', { goal: DAILY_GOAL })}</span>
             </div>
-            <div role="table" aria-label={`ปฏิทินการฝึก ${month.monthYear}`} className="cc-cal">
+            <div role="table" aria-label={t('ปฏิทินการฝึก {month}', { month: month.monthYear })} className="cc-cal">
               <div role="row" className="cc-cal-row">
-                {WEEKDAYS.map((w, i) => (
+                {t(WEEKDAYS).split(' ').map((w, i) => (
                   <div key={w} role="columnheader" className={i === 0 ? 'cc-cal-head cc-cal-sun' : 'cc-cal-head'}>{w}</div>
                 ))}
               </div>
@@ -108,24 +113,26 @@ export default function Rewards() {
               ))}
             </div>
             <p className="cc-rw-today">
-              {todayGames >= DAILY_GOAL ? `วันนี้เล่นครบ ${DAILY_GOAL} เกมแล้ว` : `วันนี้เล่นแล้ว ${todayGames} จาก ${DAILY_GOAL} เกม`}
+              {todayGames >= DAILY_GOAL
+                ? t('วันนี้เล่นครบ {goal} เกมแล้ว', { goal: DAILY_GOAL })
+                : t('วันนี้เล่นแล้ว {count} จาก {goal} เกม', { count: todayGames, goal: DAILY_GOAL })}
             </p>
-            {cal.days.length === 0 && <p className="cc-rw-empty">เล่นครบ {DAILY_GOAL} เกมในวันไหน วันนั้นจะได้ตราประทับ</p>}
+            {cal.days.length === 0 && <p className="cc-rw-empty">{t('เล่นครบ {goal} เกมในวันไหน วันนั้นจะได้ตราประทับ', { goal: DAILY_GOAL })}</p>}
           </div>
         </section>
 
-        <section className="cc-rw-side" aria-label="สรุป">
+        <section className="cc-rw-side" aria-label={t('สรุป')}>
           <div className="cc-rw-streak">
-            <div className="cc-rw-streak-label">เล่นต่อเนื่อง</div>
-            <div className="cc-display cc-rw-streak-num">{progress.streakDays} วัน</div>
+            <div className="cc-rw-streak-label">{t('เล่นต่อเนื่อง')}</div>
+            <div className="cc-display cc-rw-streak-num">{t('{n} วัน', { n: progress.streakDays })}</div>
           </div>
           <dl className="cc-card cc-rw-facts">
-            <div><dt>รางวัลที่ได้</dt><dd className="cc-display">{earned} จาก {badges.length}</dd></div>
-            <div><dt>เล่นสะสม</dt><dd className="cc-display">{progress.totalSessions} ครั้ง</dd></div>
+            <div><dt>{t('รางวัลที่ได้')}</dt><dd className="cc-display">{t('{earned} จาก {total}', { earned, total: badges.length })}</dd></div>
+            <div><dt>{t('เล่นสะสม')}</dt><dd className="cc-display">{t('{n} ครั้ง', { n: progress.totalSessions })}</dd></div>
             {lb?.me && (
               <div className="cc-rw-facts-wide">
-                <dt>อันดับในเกมจับผิดภาพ</dt>
-                <dd className="cc-display">อันดับ {lb.me.rank} <span className="cc-rw-facts-sub">{Math.round(lb.me.score)} คะแนน</span></dd>
+                <dt>{t('อันดับในเกมจับผิดภาพ')}</dt>
+                <dd className="cc-display">{t('อันดับ {rank}', { rank: lb.me.rank })} <span className="cc-rw-facts-sub">{t('{n} คะแนน', { n: Math.round(lb.me.score) })}</span></dd>
               </div>
             )}
           </dl>
@@ -133,14 +140,14 @@ export default function Rewards() {
       </div>
 
       <section aria-labelledby="badges">
-        <h2 id="badges" className="cc-home-h2 cc-rw-h2">ตราที่สะสมได้</h2>
+        <h2 id="badges" className="cc-home-h2 cc-rw-h2">{t('ตราที่สะสมได้')}</h2>
         <ul className="cc-badges">
           {badges.map((b) => (
             <li key={b.label} className={b.locked ? 'cc-badge cc-badge-locked' : 'cc-badge'}>
-              <span className="cc-badge-mark" aria-hidden="true">{b.mark}</span>
-              <span className="cc-badge-label">{b.label}</span>
-              <span className="cc-badge-desc">{b.desc}</span>
-              {b.locked ? <span className="cc-badge-desc">ยังไม่ได้</span> : <span className="sr-only">ได้แล้ว</span>}
+              <span className="cc-badge-mark" aria-hidden="true">{t(b.mark)}</span>
+              <span className="cc-badge-label">{t(b.label)}</span>
+              <span className="cc-badge-desc">{t(b.desc)}</span>
+              {b.locked ? <span className="cc-badge-desc">{t('ยังไม่ได้')}</span> : <span className="sr-only">{t('ได้แล้ว')}</span>}
             </li>
           ))}
         </ul>
