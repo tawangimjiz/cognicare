@@ -7,7 +7,8 @@ import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { TOOL_TH, formatDate, thaiDate } from '../../lib/format';
 import { PatientList, type Filter } from '../../components/doctor/PatientList';
-import { AlertCards, activityText } from '../../components/doctor/AlertCards';
+import { HelpNote } from '../../components/doctor/HelpNote';
+import { AlertCards } from '../../components/doctor/AlertCards';
 
 type TrendConfig = BaselineTrendResponse['config'];
 const DAY = 86_400_000;
@@ -117,10 +118,7 @@ function Home() {
       <div className="cc-dh-head">
         <div>
           <h1 className="cc-dh-h1">{headline}</h1>
-          <p className="cc-muted">
-            ผู้ป่วย {patients.length} คน เล่นวันนี้ {today} รอบ
-            {cfg && ` ค่าฐานคือค่าเฉลี่ยของ ${cfg.baselineSessions} รอบแรกของแต่ละคน`}
-          </p>
+          <p className="cc-muted">ผู้ป่วย {patients.length} คน เล่นวันนี้ {today} รอบ</p>
         </div>
         {!readOnly && <Link href="/doctor/patients/new" className="cc-btn cc-btn-accent">เพิ่มผู้ป่วย</Link>}
       </div>
@@ -144,11 +142,10 @@ function Home() {
               </div>
 
               <div>
-                <h3 className="cc-dh-h3">เทียบกับค่าฐานของตัวเอง</h3>
-                <p className="cc-muted cc-dh-note">
+                <HelpNote title="เทียบกับค่าฐานของตัวเอง" label="คำอธิบายกราฟเทียบกับค่าฐาน">
                   จุดคือรอบล่าสุด แถบเขียวคือช่วงที่แกว่งตามปกติของคนนี้ (±1 SD) เส้นแดงคือเกณฑ์แจ้งเตือน (−{myBt?.data?.config.alertZ ?? cfg?.alertZ ?? ''} SD)
                   {' '}SD คือหน่วยที่บอกว่าห่างจากค่าฐานเท่าไร เทียบกับความแกว่งปกติของคนนี้
-                </p>
+                </HelpNote>
                 {!myBt ? <p className="cc-muted" role="status">กำลังโหลด...</p>
                   : myBt.err || !myBt.data ? <p className="cc-muted">โหลดข้อมูลค่าฐานไม่สำเร็จ</p>
                   : <BaselineBars bt={myBt.data} />}
@@ -161,17 +158,16 @@ function Home() {
                   : (
                     <div className="cc-table-wrap" role="region" aria-label="ตารางรอบล่าสุด" tabIndex={0}>
                       <table className="cc-table">
-                        <thead><tr><th scope="col">วันที่</th><th scope="col">เกม</th><th scope="col" className="cc-num">คะแนน</th><th scope="col" className="cc-num">เวลา</th><th scope="col">สถานะ</th></tr></thead>
+                        <thead><tr><th scope="col">วันที่</th><th scope="col">เกม</th><th scope="col" className="cc-num">คะแนน</th><th scope="col" className="cc-num">เวลา</th></tr></thead>
                         <tbody>
                           {myRows.map((s) => {
                             const done = s.status === 'completed';
                             return (
                               <tr key={s.id}>
                                 <td>{formatDate(s.startedAt)}</td>
-                                <td>{gameName(s.gameId)}</td>
+                                <td>{gameName(s.gameId)}{!done && <span className="cc-status">ไม่จบ</span>}</td>
                                 <td className="cc-num"><b>{Math.round(s.score)}</b></td>
                                 <td className="cc-num">{Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000))} นาที</td>
-                                <td><span className="cc-status" data-done={done || undefined}>{done ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์'}</span></td>
                               </tr>
                             );
                           })}
@@ -186,14 +182,11 @@ function Home() {
           ) : <p className="cc-muted">ยังไม่มีผู้ป่วยในความดูแล</p>}
         </section>
 
-        <section className="cc-dh-side" aria-labelledby="dh-alerts">
-          <h2 id="dh-alerts" className="cc-dh-h2">แจ้งเตือน</h2>
-          {alerts ? <AlertCards alerts={alerts.alerts} /> : <p className="cc-muted" role="status">กำลังโหลด...</p>}
-          <h2 className="cc-dh-h2 cc-dh-h2-gap">กิจกรรมล่าสุด</h2>
-          {alerts && alerts.activity.length === 0 && <p className="cc-muted">ยังไม่มีการเล่น</p>}
-          <ul className="cc-dh-activity">
-            {(alerts?.activity ?? []).map((a, i) => <li key={i}>{activityText(a)}</li>)}
-          </ul>
+        <section className="cc-dh-side" aria-label="แจ้งเตือน">
+          <HelpNote title="แจ้งเตือน" label="คำอธิบายการแจ้งเตือน" level={2}>
+            {cfg && `ต่ำกว่าหรือสูงกว่าค่าฐานเกิน ${cfg.alertZ} SD ติดกัน ${cfg.alertConsecutive} รอบ ค่าฐานคือค่าเฉลี่ยของ ${cfg.baselineSessions} รอบแรกของแต่ละคน`}
+          </HelpNote>
+          {alerts ? <AlertCards alerts={alerts.alerts} mode="summary" /> : <p className="cc-muted" role="status">กำลังโหลด...</p>}
         </section>
       </div>
     </>

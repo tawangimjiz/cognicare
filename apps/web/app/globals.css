@@ -545,7 +545,12 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-dh-sel{padding:20px 24px; gap:18px;}
 .cc-dh-sel-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:8px 16px;}
 .cc-dh-name{font-size:28px; line-height:1.2; margin:0; overflow-wrap:anywhere;}
-.cc-dh-note{margin:2px 0 12px;}
+.cc-help-head{display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.cc-help-head > *:first-child{margin:0;}
+.cc-help-btn{font:inherit; font-weight:700; width:48px; height:48px; flex-shrink:0; border-radius:50%; border:2px solid var(--cc-ink); background:#fff; color:var(--cc-ink); cursor:pointer;}
+.cc-help-btn[aria-expanded="true"]{background:var(--cc-ink); color:#fff;}
+.cc-help-body{margin:2px 0 12px;}
+.cc-help-body[hidden]{display:none;}
 .cc-zbars{list-style:none; margin:0; padding:0; display:grid; gap:14px;}
 .cc-zrow{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 120px; align-items:center; gap:12px; --tone:var(--cc-ink);}
 .cc-zrow[data-tone="below"]{--tone:var(--cc-red);}
@@ -585,8 +590,12 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-alert-lines li{padding-left:10px; border-left:4px solid var(--cc-muted); overflow-wrap:anywhere;}
 .cc-alert-lines li[data-kind="declining"]{border-left-color:var(--cc-red);}
 .cc-alert-lines li[data-kind="improving"]{border-left-color:var(--cc-green);}
-.cc-alert-when{display:block; color:var(--cc-muted);}
-.cc-dh-activity{list-style:none; margin:0; padding:0; display:grid; gap:8px; overflow-wrap:anywhere;}
+.cc-alert-head{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0 12px;}
+.cc-alert-when{color:var(--cc-muted);}
+.cc-alert-more summary{min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600;}
+.cc-alert-more ul{list-style:none; margin:0; padding:0 0 0 10px; display:grid; gap:8px; overflow-wrap:anywhere;}
+.cc-alert-more li a{display:inline-flex; align-items:center; min-height:48px;}
+.cc-table .cc-status{margin-left:8px;}
 
 /* ---- doctor report: header, two-column rows at >=1200px (one column below), charts in cards ---- */
 @media print{ .no-print{display:none !important;} }

@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { GAMES, type ActivityDto, type AlertDto } from '@cognicare/shared';
+import { DOMAINS, GAMES, type ActivityDto, type AlertDto } from '@cognicare/shared';
 import { relativeDay } from '../../lib/format';
 
 /** Line order inside a patient card: below baseline first, then above, then inactivity. */
@@ -35,23 +35,63 @@ export function groupAlerts(alerts: AlertDto[]): AlertGroup[] {
   return groups.sort((a, b) => Number(b.critical) - Number(a.critical) || b.latest.localeCompare(a.latest));
 }
 
-export function AlertCards({ alerts }: { alerts: AlertDto[] }) {
-  if (alerts.length === 0) return <p className="cc-muted">ไม่มีแจ้งเตือนในตอนนี้</p>;
+const domainTh = (key: string) => DOMAINS.find((d) => d.key === key)?.th ?? key;
+const gameName = (id: string) => GAMES.find((g) => g.id === id)?.name ?? id;
+
+/** Short line; an alert from an older API (no structured fields) falls back to its full text. */
+function AlertLine({ a }: { a: AlertDto }) {
+  if (a.kind === 'inactive') return <>{a.days != null ? `ไม่ได้เล่น ${a.days} วัน` : a.text}</>;
+  if (!a.domain || !a.game) return <>{a.text}</>;
+  const below = a.kind === 'declining';
   return (
-    <ul className="cc-alerts">
-      {groupAlerts(alerts).map((g) => (
-        <li key={g.patientId} className="cc-card cc-alert" data-critical={g.critical || undefined}>
-          <Link href={`/doctor?p=${g.patientId}`} className="cc-alert-name">{g.patientName}</Link>
-          <ul className="cc-alert-lines">
-            {g.lines.map((a) => (
-              <li key={a.id} data-kind={a.kind}>
-                {a.text}
-                <span className="cc-alert-when">{ago(a.at)}</span>
-              </li>
-            ))}
+    <>
+      <span aria-hidden="true">{below ? '▼' : '▲'}</span>
+      <span className="sr-only">{below ? 'ต่ำกว่าค่าฐาน ' : 'สูงกว่าค่าฐาน '}</span>
+      {' '}{domainTh(a.domain)} · {gameName(a.game)}
+    </>
+  );
+}
+
+/** summary: cards hold below-baseline and inactive lines; above-baseline patients collapse into one row. all: every line in the cards. */
+export function AlertCards({ alerts, mode }: { alerts: AlertDto[]; mode: 'summary' | 'all' }) {
+  const above = mode === 'summary' ? alerts.filter((a) => a.kind === 'improving') : [];
+  const shown = mode === 'summary' ? alerts.filter((a) => a.kind !== 'improving') : alerts;
+  if (alerts.length === 0) return <p className="cc-muted">ไม่มีแจ้งเตือนในตอนนี้</p>;
+  const aboveGroups = groupAlerts(above);
+  return (
+    <>
+      {shown.length === 0 && <p className="cc-muted">ไม่มีใครต่ำกว่าค่าฐาน</p>}
+      {shown.length > 0 && (
+        <ul className="cc-alerts">
+          {groupAlerts(shown).map((g) => (
+            <li key={g.patientId} className="cc-card cc-alert" data-critical={g.critical || undefined}>
+              <div className="cc-alert-head">
+                <Link href={`/doctor?p=${g.patientId}`} className="cc-alert-name">{g.patientName}</Link>
+                <span className="cc-alert-when">{ago(g.latest)}</span>
+              </div>
+              <ul className="cc-alert-lines">
+                {g.lines.map((a) => <li key={a.id} data-kind={a.kind}><AlertLine a={a} /></li>)}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+      {aboveGroups.length > 0 && (
+        <details className="cc-alert-more">
+          <summary><span aria-hidden="true">▲</span> สูงกว่าค่าฐาน {aboveGroups.length} คน</summary>
+          <ul>
+            {aboveGroups.map((g) => {
+              const doms = [...new Set(g.lines.flatMap((a) => (a.domain ? [domainTh(a.domain)] : [])))];
+              return (
+                <li key={g.patientId}>
+                  <Link href={`/doctor?p=${g.patientId}`}>{g.patientName}</Link>
+                  {doms.length > 0 && <span className="cc-muted"> · {doms.join(', ')}</span>}
+                </li>
+              );
+            })}
           </ul>
-        </li>
-      ))}
-    </ul>
+        </details>
+      )}
+    </>
   );
 }
