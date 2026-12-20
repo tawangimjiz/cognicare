@@ -1,5 +1,6 @@
 'use client';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Icon } from '../Icon';
 import { Loading } from '../Loading';
 import { ASSESSMENT_MAX_SCORE, ASSESSMENT_NOTE_MAX, ASSESSMENT_TOOLS, type AssessmentDto, type AssessmentTool } from '@cognicare/shared';
 import { api, ApiError } from '../../lib/api';
@@ -15,6 +16,8 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
   patientId: string; items: AssessmentDto[] | null; error: string; canEdit: boolean; onChange(): void;
 }) {
   const { t, lang } = useLang();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [tool, setTool] = useState<AssessmentTool>('MoCA-Thai');
   const [score, setScore] = useState('');
   const [maxScore, setMaxScore] = useState('');
@@ -38,6 +41,8 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
         tool, score: s, assessedAt: date, ...(fixedMax === null ? { maxScore: m } : {}), ...(note.trim() ? { note: note.trim() } : {}),
       });
       setScore(''); setMaxScore(''); setNote('');
+      setOpen(false);
+      toggle.current?.focus();
       onChange();
     } catch (err) {
       setFormErr({ text: err instanceof ApiError ? err.message : msg('บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง') });
@@ -55,6 +60,11 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
   return (
     <>
       {canEdit && (
+        <button ref={toggle} type="button" className="cc-btn cc-btn-outline cc-rp-add no-print" aria-expanded={open} onClick={() => { setOpen(!open); setFormErr({ text: '' }); }}>
+          <Icon name={open ? 'x' : 'plus'} size={20} /> {t(open ? 'ปิดฟอร์ม' : 'บันทึกผล')}
+        </button>
+      )}
+      {canEdit && open && (
         <form className="no-print cc-rp-form" onSubmit={submit}>
           <div className="cc-field"><label htmlFor="as-tool">{t('แบบประเมิน')}</label>
             <select id="as-tool" className="cc-input" value={tool} onChange={(e) => setTool(e.target.value as AssessmentTool)}>
@@ -77,10 +87,10 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
           </div>
           <div className="cc-rp-form-wide cc-rp-form-actions">
             <button className="cc-btn cc-btn-primary" type="submit" disabled={busy}>{t('บันทึกผลแบบประเมิน')}</button>
-            {formErr.text && <span role="alert" className="cc-err">{t(formErr.text, { max: formErr.max ?? '' })}</span>}
           </div>
         </form>
       )}
+      {formErr.text && <p role="alert" className="cc-err">{t(formErr.text, { max: formErr.max ?? '' })}</p>}
       {error ? <p className="cc-muted">{t(error)}</p>
         : !items ? <Loading />
         : !items.length ? <p className="cc-muted">{t('ยังไม่มีผลแบบประเมินที่บันทึกไว้')}</p>

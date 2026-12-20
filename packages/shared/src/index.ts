@@ -8,3 +8,4 @@ export * from './spot-difficulty';
 export * from './baseline';
 export * from './identity';
 export * from './timeout';
+export * from './report-view';

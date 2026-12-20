@@ -93,7 +93,7 @@ CogniCare เป็นแพลตฟอร์มเกมฝึกสมอง�
 | FR-7.1 | แพทย์กรอกผลแบบประเมินที่ทำนอกระบบ (MoCA-Thai, TMSE, MMSE-Thai ล็อกคะแนนเต็ม 30 และ `other` ระบุคะแนนเต็มเอง) ระบบไม่แปลผล ไม่ใช้ตัดสินสถานะหรือแจ้งเตือน | ทำได้แล้ว | `apps/api/src/assessments/assessments.service.ts`, `apps/web/components/doctor/AssessmentsPanel.tsx`, `docs/METRICS.md` (แบบประเมินทางคลินิก) |
 | FR-7.2 | ตรวจคะแนนไม่ติดลบและไม่เกินคะแนนเต็ม วันที่ไม่เป็นอนาคต หมายเหตุไม่เกิน 500 ตัวอักษร | ทำได้แล้ว | `apps/api/src/assessments/dto/`, `apps/api/src/assessments/assessments.service.spec.ts` |
 | FR-7.3 | เพิ่มได้เฉพาะแพทย์ที่ดูแลผู้ป่วย ผู้ดูแลดูได้อย่างเดียว แพทย์ผู้บันทึกลบได้ภายใน 24 ชั่วโมง ไม่มีการแก้ไขรายการ | ทำได้แล้ว | `apps/api/src/assessments/assessments.controller.ts`, `apps/api/test/assessments.e2e-spec.ts` |
-| FR-7.4 | รายงานแสดงกราฟคะแนนเกมซ้อนผลแบบประเมิน | ทำได้แล้ว | `apps/web/components/doctor/ReportView.tsx`, `apps/web/components/charts.tsx` (`ScoreMocaChart`) |
+| FR-7.4 | รายงานแสดงวันที่ทำแบบประเมินเป็นหมุดบนกราฟคะแนนเกม | ทำได้แล้ว | `apps/web/components/doctor/report/ScoreTrend.tsx`, `apps/web/components/charts.tsx` (`TrendChart`) |
 
 ### FR-8 ส่งออกข้อมูลวิจัย
 
@@ -132,7 +132,7 @@ CogniCare เป็นแพลตฟอร์มเกมฝึกสมอง�
 | FR-11.1 | บทบาท 3 แบบ: ผู้ป่วย แพทย์ ผู้ดูแล แพทย์และผู้ดูแลเห็นเฉพาะผู้ป่วยที่ผูกกันไว้ ผู้ป่วยเห็นเฉพาะข้อมูลตัวเอง หน้าเว็บส่งผู้ใช้กลับหน้าของบทบาทตัวเอง | ทำได้แล้ว | `apps/api/src/auth/roles.guard.ts`, `apps/api/src/users/access.service.ts`, `apps/web/components/AppShell.tsx` |
 | FR-11.2 | หน้าหลักแพทย์: รายชื่อผู้ป่วยพร้อมป้ายสถานะ และรายละเอียดผู้ป่วยที่เลือก | ทำได้แล้ว | `apps/web/app/doctor/page.tsx`, `apps/web/components/doctor/PatientList.tsx` |
 | FR-11.3 | หน้าแจ้งเตือนจัดกลุ่มตามผู้ป่วย ในการ์ดของผู้ป่วยแต่ละคนแสดงรายการต่ำกว่าค่าฐานก่อน แล้วตามด้วยสูงกว่าค่าฐาน | ทำได้แล้ว | `apps/web/components/doctor/AlertCards.tsx`, `apps/web/app/doctor/alerts/page.tsx` |
-| FR-11.4 | รายงานรายผู้ป่วย: แนวโน้ม z รายด้าน ตัวชี้วัดย่อย เกณฑ์ความยาก คะแนนเกมซ้อนผลแบบประเมิน และแบบประเมิน ศัพท์เฉพาะ (SD, z, MoCA) มีคำอธิบายสั้น ๆ กำกับ | ทำได้แล้ว | `apps/web/components/doctor/ReportView.tsx`, `apps/web/app/doctor/report/[patientId]/page.tsx` |
+| FR-11.4 | รายงานรายผู้ป่วย: ประโยคสรุป สถานะและตัวเลขรายด้านเทียบกับตัวเอง กราฟคะแนนพร้อมหมุดแบบประเมิน แบบประเมิน และส่วนงานวิจัย (แนวโน้ม z ตัวชี้วัดย่อย เกณฑ์ความยาก) ศัพท์เฉพาะ (SD, z, MoCA) มีคำอธิบายสั้น ๆ กำกับ | ทำได้แล้ว | `apps/web/components/doctor/ReportView.tsx`, `apps/web/app/doctor/report/[patientId]/page.tsx` |
 | FR-11.5 | ป้ายสถานะรอบเล่น "ยังไม่สมบูรณ์" ใช้สีกลาง ไม่ใช้สีเตือน | ทำได้แล้ว | `apps/web/app/doctor/page.tsx`, `apps/web/components/doctor/ReportView.tsx` (`cc-status` ใน `apps/web/app/globals.css`) |
 | FR-11.6 | หน้าส่งออกวิจัยแสดงในเมนูเฉพาะแพทย์ที่มีสิทธิ์ | ทำได้แล้ว | `apps/web/app/doctor/research/page.tsx`, `apps/web/components/AppShell.tsx` |
 | FR-11.7 | แจ้งเตือน "ไม่ได้เล่นเกม N วัน" เมื่อ N ตั้งแต่ 3 | ทำได้แล้ว | `apps/api/src/patients/patients.service.ts`, `docs/METRICS.md` |
