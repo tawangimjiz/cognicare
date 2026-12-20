@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
+import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
 
 const checked = (o = {}) => ({ status: 'checked', samples: 10, match: 8, other: 1, multiple: 1, none: 0, ...o });
 
@@ -44,4 +44,39 @@ test('identityView', () => {
   assert.deepEqual(identityView(checked({ match: 8, other: 2, multiple: 0 }), 70), { status: 'checked', samples: 10, matchPct: 80, review: false });
   assert.equal(identityView(checked({ match: 9, other: 0, multiple: 1 }), 70).review, true);
   assert.deepEqual(identityView({ status: 'no_consent', samples: 0, match: 0, other: 0, multiple: 0, none: 0 }, 70), { status: 'no_consent', samples: 0, matchPct: null, review: false });
+});
+
+test('identityView review uses the raw ratio, not the rounded pct', () => {
+  const v = identityView({ status: 'checked', samples: 2000, match: 1399, other: 601, multiple: 0, none: 0 }, 70);
+  assert.equal(v.matchPct, 70);
+  assert.equal(v.review, true);
+});
+
+test('identityProblems limit of CAMERA_MAX_SAMPLES', () => {
+  assert.equal(CAMERA_MAX_SAMPLES, 32767);
+  assert.deepEqual(identityProblems({ status: 'checked', samples: 32767, match: 32767, other: 0, multiple: 0, none: 0 }), []);
+  assert.ok(identityProblems({ status: 'checked', samples: 32768, match: 32768, other: 0, multiple: 0, none: 0 }).length > 0);
+});
+
+test('identityProblems rejects unknown keys without echoing values', () => {
+  const p = identityProblems({ ...checked(), face: [0.1, 0.2] });
+  assert.ok(p.length > 0);
+  assert.ok(p.some((m) => m.includes('face')));
+  assert.ok(!p.join(' ').includes('0.1'));
+});
+
+test('identityProblems other malformed input', () => {
+  const { match, ...missing } = checked();
+  for (const bad of [
+    missing,
+    checked({ samples: NaN }),
+    checked({ samples: Infinity }),
+    checked({ samples: '10' }),
+    checked({ match: '5' }),
+    [checked()],
+    undefined,
+    { status: 'no_template', samples: 1, match: 1, other: 0, multiple: 0, none: 0 },
+    { status: 'camera_unavailable', samples: 0, match: 0, other: 0, multiple: 0, none: 2 },
+  ]) assert.ok(identityProblems(bad).length > 0, String(JSON.stringify(bad)));
+  assert.equal(identityProblems(null).length > 0, true);
 });

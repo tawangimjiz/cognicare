@@ -5,6 +5,8 @@ export interface IdentityView { status: IdentityStatus | null; samples: number; 
 
 export const CAMERA_SAMPLE_MS = 5000;
 export const CAMERA_MIN_SAMPLES = 6;
+/** Upper bound per count: the database columns are smallint. */
+export const CAMERA_MAX_SAMPLES = 32767;
 
 const STATUSES: readonly string[] = ['checked', 'no_consent', 'no_template', 'camera_unavailable'];
 const BUCKETS = ['match', 'other', 'multiple', 'none'] as const;
@@ -30,7 +32,10 @@ export function identityProblems(c: unknown): string[] {
   if (typeof o.status !== 'string' || !STATUSES.includes(o.status)) problems.push('identity.status is not valid');
   for (const k of ['samples', ...BUCKETS]) {
     const v = o[k];
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) problems.push(`identity.${k} must be an integer >= 0`);
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > CAMERA_MAX_SAMPLES) problems.push(`identity.${k} must be an integer between 0 and ${CAMERA_MAX_SAMPLES}`);
+  }
+  for (const k of Object.keys(o)) {
+    if (k !== 'status' && k !== 'samples' && !(BUCKETS as readonly string[]).includes(k)) problems.push(`identity.${k} is not allowed`);
   }
   if (problems.length) return problems;
   const n = o as unknown as IdentityCounts;
@@ -45,5 +50,5 @@ export function identityView(c: IdentityCounts | null, reviewPct: number): Ident
   if (!c) return { status: null, samples: 0, matchPct: null, review: false };
   if (c.status !== 'checked' || c.samples < CAMERA_MIN_SAMPLES) return { status: c.status, samples: c.samples, matchPct: null, review: false };
   const matchPct = Math.round((c.match / c.samples) * 1000) / 10;
-  return { status: c.status, samples: c.samples, matchPct, review: matchPct < reviewPct || c.multiple > 0 };
+  return { status: c.status, samples: c.samples, matchPct, review: (c.match / c.samples) * 100 < reviewPct || c.multiple > 0 };
 }
