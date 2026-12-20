@@ -95,7 +95,7 @@ export class PatientsService {
           id: `${p.patientId}:${dir}:${m.game}:${m.domain}`, patientId: p.patientId, patientName: name,
           kind: dir === 'below' ? 'declining' : 'improving', critical: dir === 'below',
           text: `${domainTh} ในเกม${/^[A-Za-z]/.test(gameName) ? ' ' : ''}${gameName} ${side}ค่าฐานของตัวเอง ${alertZ} SD ติดต่อกัน ${alertConsecutive} รอบ`,
-          at: point.at,
+          at: point.at, domain: m.domain, game: m.game,
         });
       }
       const last = (await this.progress.get(p.patientId)).lastSessionAt;
@@ -104,7 +104,7 @@ export class PatientsService {
         if (days >= 3) {
           alerts.push({
             id: `${p.patientId}:inactive`, patientId: p.patientId, patientName: name, kind: 'inactive', critical: false,
-            text: `ไม่ได้เล่นเกม ${days} วัน`, at: last,
+            text: `ไม่ได้เล่นเกม ${days} วัน`, at: last, days,
           });
         }
       }

@@ -116,11 +116,15 @@ describe('PatientsService.alerts', () => {
     expect(byId['a:below:spot:complex_attention']).toEqual({
       id: 'a:below:spot:complex_attention', patientId: 'a', patientName: 'A', kind: 'declining', critical: true,
       text: 'สมาธิและความใส่ใจ ในเกมจับผิดภาพ ต่ำกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ', at: day(0).toISOString(),
+      domain: 'complex_attention', game: 'spot',
     });
+    expect(byId['a:below:spot:complex_attention']).not.toHaveProperty('days');
     expect(byId['b:above:oneback:executive_function']).toMatchObject({
       kind: 'improving', critical: false, text: 'การคิดวางแผนและความจำขณะทำงาน ในเกม One Back Task สูงกว่าค่าฐานของตัวเอง 1.5 SD ติดต่อกัน 2 รอบ',
     });
-    expect(byId['c:inactive']).toMatchObject({ kind: 'inactive', text: 'ไม่ได้เล่นเกม 5 วัน' });
+    expect(byId['c:inactive']).toMatchObject({ kind: 'inactive', text: 'ไม่ได้เล่นเกม 5 วัน', days: 5 });
+    expect(byId['c:inactive']).not.toHaveProperty('domain');
+    expect(byId['c:inactive']).not.toHaveProperty('game');
     expect(Object.keys(byId).sort()).toEqual(['a:below:spot:complex_attention', 'b:above:oneback:executive_function', 'c:inactive']);
     expect(r.alerts[0].id).toBe('a:below:spot:complex_attention');
     expect(r.activity).toEqual([{ patientName: 'A', gameId: 'spot', score: 70, at: day(0).toISOString() }]);

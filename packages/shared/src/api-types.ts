@@ -91,7 +91,7 @@ export interface LatestAssessment { tool: AssessmentTool; score: number; maxScor
 export interface CreateAssessmentBody { tool: AssessmentTool; score: number; maxScore?: number; assessedAt: string /*YYYY-MM-DD, not after today (Bangkok)*/; note?: string }
 /** canDelete: the viewer created it less than 24 h ago */
 export interface AssessmentDto extends LatestAssessment { id: string; note: string | null; assessorName: string | null; createdAt: string; canDelete: boolean }
-export interface AlertDto { id: string; patientId: string; patientName: string; kind: 'declining' | 'inactive' | 'improving'; critical: boolean; text: string; at: string }
+export interface AlertDto { id: string; patientId: string; patientName: string; kind: 'declining' | 'inactive' | 'improving'; critical: boolean; text: string; at: string; domain?: DomainKey; game?: GameSlug; days?: number }
 export interface ActivityDto { patientName: string; gameId: GameSlug; score: number; at: string }
 export interface AlertsResponse { alerts: AlertDto[]; activity: ActivityDto[] /*latest 10 completed sessions*/ }
 export interface ReportResponse { patient: PatientSummary; from: string; to: string; progress: ProgressResponse; sessions: SessionDto[] }
