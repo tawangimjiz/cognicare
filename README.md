@@ -96,7 +96,7 @@ if `JWT_SECRET` is missing, `change-me`, or shorter than 32 characters.
 
 | Email | Role | Notes |
 |---|---|---|
-| `patient@cognicare.test` | patient | คุณสมชาย, goal 2/4 today after a fresh seed |
+| `patient@cognicare.test` | patient | คุณสมชาย, goal 2/3 today after a fresh seed |
 | `patient1@` … `patient8@cognicare.test` (not 4) | patient | the other 7 seeded patients |
 | `doctor@cognicare.test` | doctor | sees all 8 patients, 3 on watch |
 | `caregiver@cognicare.test` | caregiver | sees 1 patient (คุณสมชาย), read-only |

@@ -69,4 +69,4 @@ export const STATUS_META: Record<PatientStatus, StatusMeta> = {
   new: { color: '#52697A', bg: '#EEF2F3', icon: 'userplus', label: 'ยังไม่มีค่าฐาน' },
 };
 
-export const DAILY_GOAL = 4;
+export const DAILY_GOAL = 3;

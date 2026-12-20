@@ -167,7 +167,7 @@ async function main() {
     for (const ago of [1, 3, 6]) {
       addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), { executive_function: clamp(daily[ago][1] - 2) });
     }
-    // patient4: second session today -> goal 2/4
+    // patient4: second session today -> goal 2/3
     if (i === 3) {
       addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { executive_function: 70 });
     }
