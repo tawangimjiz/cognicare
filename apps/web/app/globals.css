@@ -595,7 +595,7 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-alert-more summary{min-height:48px; display:flex; align-items:center; cursor:pointer; font-weight:600;}
 .cc-alert-more ul{list-style:none; margin:0; padding:0 0 0 10px; display:grid; gap:8px; overflow-wrap:anywhere;}
 .cc-alert-more li a{display:inline-flex; align-items:center; min-height:48px;}
-.cc-table .cc-status{margin-left:8px;}
+.cc-dh-sel .cc-table .cc-status{margin-left:8px;}
 
 /* ---- doctor report: header, two-column rows at >=1200px (one column below), charts in cards ---- */
 @media print{ .no-print{display:none !important;} }
