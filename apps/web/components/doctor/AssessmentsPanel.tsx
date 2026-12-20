@@ -117,7 +117,7 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
             </table>
           </div>
         )}
-      {canEdit && <p className="cc-muted">{t('ลบได้เฉพาะรายการที่ตัวเองบันทึก ภายใน 24 ชั่วโมงหลังบันทึก')}</p>}
+      {canEdit && <p className="cc-muted no-print">{t('ลบได้เฉพาะรายการที่ตัวเองบันทึก ภายใน 24 ชั่วโมงหลังบันทึก')}</p>}
     </>
   );
 }

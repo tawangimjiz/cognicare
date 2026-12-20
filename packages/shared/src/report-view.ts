@@ -4,9 +4,9 @@ import { DOMAINS } from './domain';
 
 /** Against the patient's own first rounds; `none` = nothing to compare yet. */
 export type DomainState = 'below' | 'near' | 'above' | 'none';
-export type DetailKey = 'tap_accuracy' | 'differences_found' | 'mean_find_ms' | 'idle_count' | 'oneback_accuracy' | 'oneback_mean_rt_ms';
+export type DetailKey = 'tap_accuracy' | 'differences_found' | 'mean_find_ms' | 'idle_count' | 'game_score' | 'oneback_accuracy' | 'oneback_mean_rt_ms';
 export interface DetailRow {
-  key: DetailKey; game: GameSlug; unit: 'pct' | 'sec' | 'count';
+  key: DetailKey; game: GameSlug; unit: 'pct' | 'sec' | 'count' | 'score';
   first: number | null; recent: number | null; change: 'better' | 'worse' | 'same' | null;
 }
 export interface ScoredValue { at: string; value: number }
@@ -31,6 +31,7 @@ const DETAILS: Partial<Record<GameSlug, Partial<Record<DomainKey, DetailDef[]>>>
   },
   oneback: {
     executive_function: [
+      { key: 'game_score', metric: 'domain_score', unit: 'score', scale: 1 }, // what the state is judged on
       { key: 'oneback_accuracy', unit: 'pct', scale: 100 },
       { key: 'oneback_mean_rt_ms', unit: 'sec', scale: 1 / 1000 },
     ],

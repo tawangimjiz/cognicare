@@ -88,7 +88,7 @@ test('details: units, first and recent means, and the word for the change', () =
     { key: 'mean_find_ms', game: 'spot', unit: 'sec', first: 8, recent: 13, change: 'worse' }, // a rise in time is worse
     { key: 'idle_count', game: 'spot', unit: 'count', first: 2, recent: 0, change: 'better' },
   ]);
-  assert.deepEqual(rows[1].details.map((d) => [d.key, d.unit, d.change]), [['oneback_accuracy', 'pct', 'same'], ['oneback_mean_rt_ms', 'sec', 'better']]);
+  assert.deepEqual(rows[1].details.map((d) => [d.key, d.unit, d.change]), [['game_score', 'score', 'same'], ['oneback_accuracy', 'pct', 'same'], ['oneback_mean_rt_ms', 'sec', 'better']]);
   assert.equal(detail(rows, 'oneback_mean_rt_ms', 1).recent, 1.2);
   assert.ok(Math.abs(detail(rows, 'oneback_accuracy', 1).recent - 82) < 1e-9);
   assert.deepEqual(rows[2].details, [{ key: 'differences_found', game: 'spot', unit: 'pct', first: 50, recent: 70, change: 'better' }]);

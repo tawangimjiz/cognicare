@@ -7,8 +7,8 @@ import { HelpNote } from '../HelpNote';
 import { DETAIL, STATE, domainTh, fmt1, gameName } from './labels';
 
 const MINI_DAYS = 30;
-const UNIT: Record<DetailRow['unit'], string | null> = { pct: null, sec: msg('วินาที'), count: msg('ครั้ง') };
-const SHOW: Record<DetailRow['unit'], (n: number) => string> = { pct: (n) => `${Math.round(n)}%`, sec: (n) => n.toFixed(1), count: fmt1 };
+const UNIT: Record<DetailRow['unit'], string | null> = { pct: null, score: null, sec: msg('วินาที'), count: msg('ครั้ง') };
+const SHOW: Record<DetailRow['unit'], (n: number) => string> = { pct: (n) => `${Math.round(n)}%`, sec: (n) => n.toFixed(1), count: fmt1, score: (n) => String(Math.round(n)) };
 const CHANGE = {
   better: { icon: 'check', label: msg('ดีขึ้น') },
   worse: { icon: 'alert', label: msg('แย่ลง') },

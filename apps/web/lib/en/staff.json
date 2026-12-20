@@ -207,6 +207,7 @@
   "ยังไม่มีค่าเทียบ {n} ด้าน": {"one": "Nothing to compare yet in {n} domain", "other": "Nothing to compare yet in {n} domains"},
   "ไม่ได้เล่นมา {n} วัน": {"one": "Not played for {n} day", "other": "Not played for {n} days"},
   "ความแม่นยำการแตะ": "Tap accuracy",
+  "คะแนนเกม (เต็ม 100)": "Game score (out of 100)",
   "จุดต่างที่หาเจอ": "Differences found",
   "เวลาหาเจอต่อจุด": "Time to find each difference",
   "หยุดนิ่งนานระหว่างเล่น": "Long pauses during play",

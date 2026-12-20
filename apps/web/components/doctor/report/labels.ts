@@ -23,6 +23,7 @@ export const DETAIL: Record<DetailKey, string> = {
   differences_found: msg('จุดต่างที่หาเจอ'),
   mean_find_ms: msg('เวลาหาเจอต่อจุด'),
   idle_count: msg('หยุดนิ่งนานระหว่างเล่น'),
+  game_score: msg('คะแนนเกม (เต็ม 100)'),
   oneback_accuracy: msg('ตอบถูก'),
   oneback_mean_rt_ms: msg('เวลาตอบเฉลี่ย'),
 };
