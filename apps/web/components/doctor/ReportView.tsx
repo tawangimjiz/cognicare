@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Loading } from '../Loading';
 import { useEffect, useRef, useState } from 'react';
 import { DOMAINS, GAMES, INDICATOR_TH, type AssessmentDto, type DomainKey, type BaselineTrendResponse, type DifficultyThresholdResponse, type ReportResponse } from '@cognicare/shared';
 import { api } from '../../lib/api';
@@ -93,7 +94,7 @@ export function ReportView({ patientId }: { patientId: string }) {
   }, [patientId]);
 
   if (err) return <div className="cc-card cc-dh-msg" role="alert"><p>{t(err)}</p></div>;
-  if (!r) return <div className="cc-card cc-dh-msg" role="status">{t('กำลังโหลด...')}</div>;
+  if (!r) return <Loading card />;
 
   const to = new Date(r.to), from = new Date(r.from);
   const total = Math.max(1, Math.ceil(r.sessions.length / PAGE_SIZE));
@@ -131,7 +132,7 @@ export function ReportView({ patientId }: { patientId: string }) {
         <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-z">
           <h2 id="rp-z" className="cc-dh-h2">{t('แนวโน้มเทียบกับค่าฐานของตัวเอง')}</h2>
           {btErr ? <p className="cc-muted">{t(btErr)}</p>
-            : !bt ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>
+            : !bt ? <Loading />
             : !bt.metrics.some((m) => m.baseline) ? <p className="cc-muted">{t('ยังไม่มีค่าฐาน (ต้องเล่นอย่างน้อย {n} รอบ)', { n: bt.config.baselineSessions })}</p>
             : (() => {
               const series = zSeries(bt, t);
@@ -211,7 +212,7 @@ export function ReportView({ patientId }: { patientId: string }) {
         <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-dom">
           <h2 id="rp-dom" className="cc-dh-h2">{t('รายด้าน')}</h2>
           <p className="cc-muted">{t('ตัวเลขใหญ่คือคะแนนเฉลี่ย 7 วันล่าสุด (0–100) เปอร์เซ็นต์คือการเปลี่ยนแปลงเทียบกับ 7 วันแรก')}</p>
-          {domainsLoading ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p> : (<>
+          {domainsLoading ? <Loading /> : (<>
           <ul className="cc-rp-domains">
             {r.progress.domains.map((dp, i) => {
               const d = DOMAINS[i], ch = Math.round(dp.changePct);
@@ -256,7 +257,7 @@ export function ReportView({ patientId }: { patientId: string }) {
           <h2 id="rp-dt" className="cc-dh-h2">{t('ระดับความยากที่หาเจอได้สม่ำเสมอ')}</h2>
           <p className="cc-muted">{t('ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย')}</p>
           {dtErr ? <p className="cc-muted">{t(dtErr)}</p>
-            : !dt ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>
+            : !dt ? <Loading />
             : dt.points.every((q) => q.threshold === null) ? <p className="cc-muted">{t(dt.points.some((q) => q.sessions >= 3) ? 'ยังไม่มีช่วงความยากที่หาเจอได้อย่างน้อย 80% จาก 10 รอบล่าสุด' : 'ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ')}</p>
             : <ThresholdLine points={dt.points.map((q) => { const [, m, d] = q.weekStart.split('-').map(Number); return { label: `${d} ${t(MONTHS[m - 1])}`, value: q.threshold }; })} />}
         </section>

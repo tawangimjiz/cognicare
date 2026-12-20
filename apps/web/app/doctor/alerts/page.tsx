@@ -3,13 +3,24 @@ import { useEffect, useState } from 'react';
 import type { AlertsResponse } from '@cognicare/shared';
 import { api } from '../../../lib/api';
 import { useLang } from '../../../lib/i18n';
+import { Loading } from '../../../components/Loading';
 import { AlertCards, activityText } from '../../../components/doctor/AlertCards';
 
 export default function DoctorAlerts() {
   const { t, lang } = useLang();
   const [d, setD] = useState<AlertsResponse | null>(null);
-  useEffect(() => { api.alerts().then(setD).catch(() => undefined); }, []);
-  if (!d) return null;
+  const [failed, setFailed] = useState(false);
+  const load = () => { setFailed(false); api.alerts().then(setD).catch(() => setFailed(true)); };
+  useEffect(load, []);
+  if (failed) {
+    return (
+      <div className="cc-card cc-dh-msg" role="alert">
+        <p>{t('โหลดข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง')}</p>
+        <button className="cc-btn cc-btn-primary" onClick={load}>{t('ลองอีกครั้ง')}</button>
+      </div>
+    );
+  }
+  if (!d) return <Loading card />;
   return (
     <div className="cc-sp-page">
       <h1 className="cc-dh-h1">{t('การแจ้งเตือน')}</h1>

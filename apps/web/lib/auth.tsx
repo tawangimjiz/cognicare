@@ -8,6 +8,8 @@ import { setOutboxUser } from './outbox';
 interface AuthCtx {
   user: UserDto | null;
   loading: boolean;
+  /** Just signed in: the loading screen stays briefly so the change of page does not feel like a jump. */
+  entering: boolean;
   /** Logs in; if the account's role is not in `allowed`, the session is revoked and an Error is thrown. */
   login(email: string, password: string, allowed?: Role[]): Promise<UserDto>;
   loginWithPin(hn: string, pin: string): Promise<UserDto>;
@@ -21,6 +23,9 @@ export class RoleMismatchError extends Error {
   constructor() { super(msg('บทบาทของบัญชีไม่ตรงกับที่เลือก')); }
 }
 
+/** Long enough to read the message, short enough not to slow anyone down. */
+const ENTER_MS = 900;
+
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -29,6 +34,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Set synchronously, not in an effect: AppShell's flush effect (a child) runs before this provider's effects.
   const setUser = useCallback((u: UserDto | null) => { setOutboxUser(u?.id ?? null); setUserState(u); }, []);
   const [loading, setLoading] = useState(true);
+  const [entering, setEntering] = useState(false);
+  const enter = useCallback((u: UserDto) => { setEntering(true); setUser(u); }, [setUser]);
+  useEffect(() => {
+    if (!entering) return;
+    const id = setTimeout(() => setEntering(false), ENTER_MS);
+    return () => clearTimeout(id);
+  }, [entering]);
 
   useEffect(() => {
     if (!tokenStore.get()) { setLoading(false); return; }
@@ -57,9 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       tokenStore.clear();
       throw new RoleMismatchError();
     }
-    setUser(r.user);
+    enter(r.user);
     return r.user;
-  }, [setUser]);
+  }, [enter]);
 
   const acceptPatient = useCallback(async (r: AuthResponse) => {
     setOutboxUser(null); // before the token changes
@@ -69,9 +81,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       tokenStore.clear();
       throw new RoleMismatchError();
     }
-    setUser(r.user);
+    enter(r.user);
     return r.user;
-  }, [setUser]);
+  }, [enter]);
 
   const loginWithPin = useCallback(async (hn: string, pin: string) => acceptPatient(await api.patientPinLogin(hn, pin)), [acceptPatient]);
   const loginWithCard = useCallback(async (token: string) => acceptPatient(await api.patientCardLogin(token)), [acceptPatient]);
@@ -83,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, [setUser]);
 
-  return <Ctx.Provider value={{ user, loading, login, loginWithPin, loginWithCard, logout, setUser }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, entering, login, loginWithPin, loginWithCard, logout, setUser }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth(): AuthCtx {

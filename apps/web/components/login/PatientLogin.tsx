@@ -5,6 +5,7 @@ import { PIN_LENGTH, normalizeHnInput } from '@cognicare/shared';
 import { ApiError } from '../../lib/api';
 import { RoleMismatchError, useAuth } from '../../lib/auth';
 import { msg, useLang } from '../../lib/i18n';
+import { Loading } from '../Loading';
 import { CardScanner } from './CardScanner';
 import { PinPad } from './PinPad';
 
@@ -52,14 +53,16 @@ export function PatientLogin() {
   }, [hn, loginWithPin, router]);
 
   const submitCard = useCallback(async (token: string) => {
+    setBusy(true);
     try {
       await loginWithCard(token);
       router.replace('/patient');
-    } catch (e) { setErr(fail(e)); setStep('hn'); }
+    } catch (e) { setErr(fail(e)); setStep('hn'); setBusy(false); }
   }, [loginWithCard, router]);
 
   const backToHn = () => { setErr(''); setStep('hn'); };
 
+  if (step === 'scan' && busy) return <Loading label={msg('กำลังเข้าสู่ระบบ...')} />;
   if (step === 'scan') return <CardScanner onToken={submitCard} onFallback={backToHn} />;
 
   if (step === 'locked') {
@@ -82,7 +85,7 @@ export function PatientLogin() {
         <button type="button" className="cc-link" onClick={backToHn}>{t('HN: {hn} (เปลี่ยน)', { hn })}</button>
         <h1 style={{ alignSelf: 'flex-start' }}>{t('ใส่ PIN 4 หลัก')}</h1>
         <PinPad key={padKey} length={PIN_LENGTH as 4} onComplete={submitPin} disabled={busy} />
-        <p role="alert" className="cc-err" style={{ textAlign: 'center' }}>{t(err)}</p>
+        {busy ? <Loading label={msg('กำลังตรวจสอบ PIN...')} /> : <p role="alert" className="cc-err" style={{ textAlign: 'center' }}>{t(err)}</p>}
         <p className="cc-muted" style={{ textAlign: 'center' }}>{t('ลืม PIN ให้ผู้ดูแลตั้งใหม่ให้ได้')}</p>
       </div>
     );

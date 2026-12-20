@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Loading } from '../../../components/Loading';
 import { DAILY_GOAL } from '@cognicare/shared';
 import type { CalendarResponse, LeaderboardResponse, ProgressResponse } from '@cognicare/shared';
 import { api } from '../../../lib/api';
@@ -51,7 +52,7 @@ export default function Rewards() {
       </div>
     );
   }
-  if (!progress || !cal || cal.month !== month.key) return <div className="cc-card cc-home-msg" role="status">{t('กำลังโหลด...')}</div>;
+  if (!progress || !cal || cal.month !== month.key) return <Loading card />;
 
   const badges = badgesFor(progress);
   const earned = badges.filter((b) => !b.locked).length;

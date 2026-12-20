@@ -48,7 +48,7 @@ export function StaffLoginForm() {
         <button type="button" className="cc-link" onClick={() => setPwVisible((v) => !v)}>{t(pwVisible ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน')}</button>
       </div>
       {error && <p role="alert" className="cc-err">{t(error)}</p>}
-      <button type="submit" className="cc-btn cc-btn-primary" disabled={busy}>{t('เข้าสู่ระบบ')}</button>
+      <button type="submit" className="cc-btn cc-btn-primary" disabled={busy} aria-busy={busy}>{busy && <span className="cc-spin" aria-hidden="true" />}{t(busy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ')}</button>
       <p className="cc-muted">{t('บัญชีแพทย์สร้างโดยผู้ดูแลระบบของคลินิก ผู้ดูแลจะเห็นเฉพาะผู้ป่วยที่เชื่อมไว้กับบัญชีของตน')}</p>
     </form>
   );

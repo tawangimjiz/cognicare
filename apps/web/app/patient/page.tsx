@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Loading } from '../../components/Loading';
 import { DAILY_GOAL, DOMAINS, GAMES } from '@cognicare/shared';
 import type { GameDto, ProgressResponse, SessionDto } from '@cognicare/shared';
 import { GameList } from '../../components/patient/GameList';
@@ -46,7 +47,7 @@ export default function PatientHome() {
       </div>
     );
   }
-  if (!progress) return <div className="cc-card cc-home-msg" role="status">{t('กำลังโหลด...')}</div>;
+  if (!progress) return <Loading card />;
 
   const played = progress.today;
   const today = bangkokToday(lang);

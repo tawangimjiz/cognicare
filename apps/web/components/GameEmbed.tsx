@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Loading } from './Loading';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { GAMES, IDLE_THRESHOLD_MS, STREAM_EVENT_TYPES, parseGameMessage } from '@cognicare/shared';
@@ -193,7 +194,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     return () => window.removeEventListener('message', onMessage);
   }, [state, gameId, post, router, enqueueBuffer]);
 
-  if (state === 'checking') return <div className="cc-card cc-home-msg" role="status">{t('กำลังโหลดเกม...')}</div>;
+  if (state === 'checking') return <Loading card label={msg('กำลังโหลดเกม...')} />;
   if (state === 'missing') {
     const name = t(GAMES.find((g) => g.id === gameId)?.name ?? gameId);
     return <>{fallback ?? <ComingSoon name={name} onBack={onExit} />}</>;

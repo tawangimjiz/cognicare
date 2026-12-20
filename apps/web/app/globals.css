@@ -699,3 +699,22 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-sp-activity{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
 .cc-sp-activity li{padding:14px 20px; overflow-wrap:anywhere;}
 .cc-sp-sub{display:flex; flex-direction:column; gap:12px;}
+
+/* ---- loading: spinner, between-pages calendar, link progress ---- */
+@keyframes cc-spin{to{transform:rotate(360deg);}}
+@keyframes cc-appear{from{opacity:0;}to{opacity:1;}}
+@keyframes cc-flip{0%,15%{transform:rotateX(0);} 60%,100%{transform:rotateX(-180deg);}}
+@keyframes cc-progress{0%{transform:scaleX(0);} 60%{transform:scaleX(.7);} 100%{transform:scaleX(.92);}}
+.cc-spin{display:inline-block; width:1.2em; height:1.2em; flex-shrink:0; border-radius:50%; border:3px solid currentColor; border-right-color:transparent; animation:cc-spin .8s linear infinite;}
+.cc-loading{display:flex; align-items:center; gap:12px; min-height:48px; color:var(--cc-muted); animation:cc-appear .2s ease .15s both;} /* short waits show nothing, so no flicker */
+.cc-loading-card{padding:20px 24px;}
+.cc-btn .cc-spin{margin-right:10px;}
+.cc-btn[aria-busy="true"]:disabled{opacity:1; cursor:progress;}
+.cc-loadscreen{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; animation:cc-appear .2s ease both;}
+.cc-loadscreen p{margin:0; font-size:22px; font-weight:600;}
+.cc-flip{position:relative; width:84px; height:92px; perspective:320px;}
+.cc-flip-page{position:absolute; inset:20px 0 0; background:#fff; border-radius:0 0 12px 12px; box-shadow:inset 0 0 0 2px var(--cc-red);}
+.cc-flip-top{transform-origin:top; backface-visibility:hidden; animation:cc-flip 1.1s ease-in infinite;}
+.cc-flip-bar{position:absolute; inset:0 0 auto; height:22px; background:var(--cc-red); border-radius:5px 5px 0 0;}
+.cc-progress{position:fixed; top:0; left:0; right:0; height:4px; z-index:50; background:var(--cc-red); transform-origin:left; animation:cc-progress 2.5s ease-out both;}
+@media (prefers-reduced-motion:reduce){ .cc-spin,.cc-flip-top,.cc-progress{animation:none !important;} }

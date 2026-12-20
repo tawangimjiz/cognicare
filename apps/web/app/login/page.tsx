@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { homeFor, useAuth } from '../../lib/auth';
 import { msg, useLang } from '../../lib/i18n';
 import { LangSwitch } from '../../components/LangSwitch';
+import { LoadingScreen } from '../../components/Loading';
 import { PatientLogin } from '../../components/login/PatientLogin';
 import { StaffLoginForm } from '../../components/login/StaffLoginForm';
 
@@ -20,6 +21,8 @@ function LoginTabs() {
   useEffect(() => {
     if (!loading && user) router.replace(homeFor(user.role));
   }, [loading, user, router]);
+
+  if (loading || user) return <LoadingScreen label={user ? msg('กำลังเข้าสู่ระบบ...') : undefined} />;
 
   const tabs: [Tab, string][] = [['patient', msg('ผู้ป่วย')], ['staff', msg('แพทย์หรือผู้ดูแล')]];
   return (

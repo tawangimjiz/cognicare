@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { Loading } from '../../components/Loading';
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { DOMAINS, GAMES, type AlertsResponse, type BaselineTrendResponse, type PatientSummary, type SessionDto } from '@cognicare/shared';
@@ -105,7 +106,7 @@ function Home() {
       </div>
     );
   }
-  if (!patients) return <div className="cc-card cc-dh-msg" role="status">{t('กำลังโหลด...')}</div>;
+  if (!patients) return <Loading card />;
 
   const readOnly = user?.role === 'caregiver';
   const watch = patients.filter((p) => p.status === 'watch').length;
@@ -150,14 +151,14 @@ function Home() {
                 <HelpNote title={t('เทียบกับค่าฐานของตัวเอง')} label={t('คำอธิบายกราฟเทียบกับค่าฐาน')}>
                   {t('จุดคือรอบล่าสุด แถบเขียวคือช่วงที่แกว่งตามปกติของคนนี้ (±1 SD) เส้นแดงคือเกณฑ์แจ้งเตือน (−{z} SD) SD คือหน่วยที่บอกว่าห่างจากค่าฐานเท่าไร เทียบกับความแกว่งปกติของคนนี้', { z: myBt?.data?.config.alertZ ?? cfg?.alertZ ?? '' })}
                 </HelpNote>
-                {!myBt ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>
+                {!myBt ? <Loading />
                   : myBt.err || !myBt.data ? <p className="cc-muted">{t('โหลดข้อมูลค่าฐานไม่สำเร็จ')}</p>
                   : <BaselineBars bt={myBt.data} />}
               </div>
 
               <div>
                 <h3 className="cc-dh-h3">{t('รอบล่าสุด')}</h3>
-                {!myRows ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>
+                {!myRows ? <Loading />
                   : myRows.length === 0 ? <p className="cc-muted">{t('ยังไม่มีข้อมูลการเล่น')}</p>
                   : (
                     <div className="cc-table-wrap" role="region" aria-label={t('ตารางรอบล่าสุด')} tabIndex={0}>
@@ -192,7 +193,7 @@ function Home() {
           <HelpNote title={t('แจ้งเตือน')} label={t('คำอธิบายการแจ้งเตือน')} level={2}>
             {cfg && t('ต่ำกว่าหรือสูงกว่าค่าฐานเกิน {z} SD ติดกัน {runs} รอบ ค่าฐานคือค่าเฉลี่ยของ {n} รอบแรกของแต่ละคน', { z: cfg.alertZ, runs: cfg.alertConsecutive, n: cfg.baselineSessions })}
           </HelpNote>
-          {alerts ? <AlertCards alerts={alerts.alerts} mode="summary" /> : <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>}
+          {alerts ? <AlertCards alerts={alerts.alerts} mode="summary" /> : <Loading />}
           </div>
         </section>
       </div>

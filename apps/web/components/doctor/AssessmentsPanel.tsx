@@ -1,5 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { Loading } from '../Loading';
 import { ASSESSMENT_MAX_SCORE, ASSESSMENT_NOTE_MAX, ASSESSMENT_TOOLS, type AssessmentDto, type AssessmentTool } from '@cognicare/shared';
 import { api, ApiError } from '../../lib/api';
 import { thaiDate, toolName } from '../../lib/format';
@@ -81,7 +82,7 @@ export function AssessmentsPanel({ patientId, items, error, canEdit, onChange }:
         </form>
       )}
       {error ? <p className="cc-muted">{t(error)}</p>
-        : !items ? <p className="cc-muted" role="status">{t('กำลังโหลด...')}</p>
+        : !items ? <Loading />
         : !items.length ? <p className="cc-muted">{t('ยังไม่มีผลแบบประเมินที่บันทึกไว้')}</p>
         : (
           <div className="cc-table-wrap" role="region" aria-label={t('ตารางผลแบบประเมิน')} tabIndex={0}>

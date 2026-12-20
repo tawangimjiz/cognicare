@@ -101,5 +101,7 @@
   "เพิ่มผู้ป่วย": "Add patient",
   "บันทึกผลแบบประเมิน": "Save assessment result",
   "ดูผลแบบประเมิน": "View assessment results",
-  "ลบผลแบบประเมิน": "Delete assessment result"
+  "ลบผลแบบประเมิน": "Delete assessment result",
+  "กำลังออกจากระบบ...": "Logging out...",
+  "กำลังตรวจสอบ PIN...": "Checking your PIN..."
 }

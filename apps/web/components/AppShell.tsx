@@ -8,6 +8,7 @@ import { homeFor, useAuth } from '../lib/auth';
 import { msg, useLang } from '../lib/i18n';
 import { flushOutbox } from '../lib/outbox';
 import { LangSwitch } from './LangSwitch';
+import { LinkProgress, LoadingScreen } from './Loading';
 
 interface Nav { label: string; href: string; match: (p: string) => boolean }
 
@@ -33,7 +34,8 @@ export const useConsentGate = () => useContext(ConsentGate);
 const CONSENT_PATH = '/patient/consent';
 
 export function AppShell({ group, children }: { group: 'patient' | 'doctor'; children: ReactNode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, entering, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
   const { t } = useLang();
   const router = useRouter();
   const pathname = usePathname();
@@ -79,10 +81,12 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
     if (isDoctor && allowed) api.alerts().then((r) => setAlertCount(new Set(r.alerts.map((a) => a.patientId)).size)).catch(() => undefined);
   }, [isDoctor, allowed, pathname]);
 
-  if (loading || !user || !allowed) return null;
+  if (signingOut) return <LoadingScreen label={msg('กำลังออกจากระบบ...')} />;
+  if (entering) return <LoadingScreen label={msg('กำลังเข้าสู่ระบบ...')} />;
+  if (loading || !user || !allowed) return <LoadingScreen />;
 
   if (!isDoctor) {
-    if (consent === 'loading') return null;
+    if (consent === 'loading') return <LoadingScreen />;
     if (consent === 'error') {
       return (
         <div className="cc cc-patient" style={{ padding: 24 }}>
@@ -94,10 +98,10 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
         </div>
       );
     }
-    if (consent === 'no' && !onConsentPage) return null; // redirecting
+    if (consent === 'no' && !onConsentPage) return <LoadingScreen />; // redirecting
   }
 
-  const doLogout = async () => { leaving.current = true; await logout(); router.replace('/'); };
+  const doLogout = async () => { leaving.current = true; setSigningOut(true); await logout(); router.replace('/'); };
 
   if (!isDoctor && onConsentPage) {
     return (
@@ -128,7 +132,7 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
               </Link>
               <nav className="cc-nav" aria-label={t('เมนูหลัก')}>
                 {PATIENT_NAV.map((n) => (
-                  <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{t(n.label)}</Link>
+                  <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>{t(n.label)}<LinkProgress /></Link>
                 ))}
               </nav>
               <div className="cc-shell-user">
@@ -159,7 +163,7 @@ export function AppShell({ group, children }: { group: 'patient' | 'doctor'; chi
             <nav className="cc-nav" aria-label={t('เมนูหลัก')}>
               {nav.map((n) => (
                 <Link key={n.href} href={n.href} aria-current={n.match(pathname) ? 'page' : undefined}>
-                  {t(n.label)}
+                  {t(n.label)}<LinkProgress />
                   {n.href === '/doctor/alerts' && alertCount > 0 && (
                     <><span className="cc-nav-badge" aria-hidden="true">{alertCount}</span><span className="sr-only"> {t('{n} คนมีแจ้งเตือน', { n: alertCount })}</span></>
                   )}
