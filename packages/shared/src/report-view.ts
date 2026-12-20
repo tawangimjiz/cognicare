@@ -75,6 +75,14 @@ export function domainRows(bt: BaselineTrendResponse): DomainRow[] {
   });
 }
 
+/** The domain to show first: the one furthest below its own first rounds, else the first measured one. */
+export function focusDomain(bt: BaselineTrendResponse, rows: DomainRow[]): DomainKey | null {
+  const below = rows.filter((r) => r.state === 'below').map((r) => r.domain);
+  const lows = bt.metrics.filter((m) => m.kind === 'domain_score' && below.includes(m.domain))
+    .map((m) => ({ domain: m.domain, z: m.points.at(-1)?.z ?? 0 })).sort((a, b) => a.z - b.z);
+  return lows[0]?.domain ?? rows[0]?.domain ?? null;
+}
+
 const DAY = 86_400_000;
 /** UTC-midnight timestamp of the Bangkok calendar day. */
 export const bangkokDay = (d: Date | string): number => Math.floor((new Date(d).getTime() + 7 * 3_600_000) / DAY) * DAY;

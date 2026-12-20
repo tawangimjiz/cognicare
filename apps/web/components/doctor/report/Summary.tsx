@@ -7,8 +7,8 @@ import { STATE, type T } from './labels';
 function words({ kind, n = 0 }: SummaryPart, t: T): string {
   switch (kind) {
     case 'empty': return t('ยังไม่มีข้อมูลการเล่น');
-    case 'below': return t('ต่ำกว่าปกติของตัวเอง {n} ด้าน', { n });
-    case 'above': return t('สูงกว่าปกติของตัวเอง {n} ด้าน', { n });
+    case 'below': return t('ลดลง {n} ด้าน', { n });
+    case 'above': return t('ดีขึ้น {n} ด้าน', { n });
     case 'allNear': return t('ใกล้เคียงเดิมทุกด้านที่วัด');
     case 'near': return t('ใกล้เคียงเดิม {n} ด้าน', { n });
     case 'none': return t('ยังไม่มีค่าเทียบ {n} ด้าน', { n });

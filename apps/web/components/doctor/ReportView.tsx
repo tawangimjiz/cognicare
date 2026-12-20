@@ -57,7 +57,7 @@ export function ReportView({ patientId }: { patientId: string }) {
     <>
       <div className="cc-rp-head">
         <div>
-          <Link href={`/doctor?p=${patientId}`} className="cc-rp-back no-print">{t('กลับไปภาพรวม')}</Link>
+          <Link href="/doctor" className="cc-rp-back no-print">{t('กลับไปภาพรวม')}</Link>
           <h1 className="cc-dh-h1">{t('รายงานความก้าวหน้า {name}', { name: p.fullName })}</h1>
           {rows && <Summary rows={rows} lastSessionAt={r.progress.lastSessionAt} />}
           <p className="cc-muted">
@@ -65,7 +65,10 @@ export function ReportView({ patientId }: { patientId: string }) {
             {la ? t('{tool} ล่าสุด {score}/{max} คะแนน ({date})', { tool: toolName(la.tool, lang), score: fmt1(la.score), max: fmt1(la.maxScore), date: thaiDate(la.assessedAt, lang) }) : t('ยังไม่มีผลแบบประเมิน')}
           </p>
         </div>
-        <button className="cc-btn cc-btn-outline no-print" onClick={() => window.print()}><Icon name="download" size={20} /> {t('บันทึกเป็น PDF')}</button>
+        <div className="cc-rp-actions no-print">
+          <Link href={`/doctor/patients/${patientId}/access`} className="cc-btn cc-btn-outline">{t('การเข้าระบบและความยินยอม')}</Link>
+          <button className="cc-btn cc-btn-outline" onClick={() => window.print()}><Icon name="download" size={20} /> {t('บันทึกเป็น PDF')}</button>
+        </div>
       </div>
 
       {btErr ? <div className="cc-card cc-dh-msg" role="alert"><p>{t(btErr)}</p></div>

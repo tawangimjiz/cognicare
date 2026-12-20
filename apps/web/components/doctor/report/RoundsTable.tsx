@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import type { SessionDto } from '@cognicare/shared';
+import { bangkokDay, type SessionDto } from '@cognicare/shared';
 import { formatDate } from '../../../lib/format';
-import { useLang } from '../../../lib/i18n';
+import { msg, useLang } from '../../../lib/i18n';
 import { Icon } from '../../Icon';
-import { CAMERA_NOTE, CameraResult } from '../CameraResult';
+import { CAMERA_NOTE, CameraResult, ReviewChip } from '../CameraResult';
 import { gameName, short } from './labels';
 
 const PAGE_SIZE = 10;
@@ -15,8 +15,12 @@ export function RoundsTable({ sessions, from, to }: { sessions: SessionDto[]; fr
   const cur = Math.min(page, total - 1);
   const rows = sessions.slice(cur * PAGE_SIZE, cur * PAGE_SIZE + PAGE_SIZE);
   return (
-    <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-sessions">
-      <h2 id="rp-sessions" className="cc-dh-h2">{t('รอบที่เล่น')}</h2>
+    <details className="cc-card cc-dh-panel cc-rp-card cc-rp-details">
+      <summary>
+        <Icon name="chevright" size={20} /> <h2 className="cc-dh-h2">{t('รอบที่เล่น')}</h2>
+        <span className="cc-muted">{t('{days} วันที่ผ่านมา เล่น {n} รอบ', { days: (bangkokDay(to) - bangkokDay(from)) / 86_400_000 + 1, n: sessions.length })}</span>
+        {sessions.some((s) => s.identity?.review) && <ReviewChip label={msg('ตรวจสอบผลกล้อง')} />}
+      </summary>
       <p className="cc-muted">{t('ช่วงข้อมูล {from} – {to}', { from: short(new Date(from), t), to: formatDate(to, lang) })}</p>
       {sessions.length === 0 ? <p className="cc-muted">{t('ไม่มีรอบที่เล่นในช่วงนี้')}</p> : (
         <div className="cc-table-wrap" role="region" aria-label={t('ตารางรอบที่เล่น')} tabIndex={0}>
@@ -46,6 +50,6 @@ export function RoundsTable({ sessions, from, to }: { sessions: SessionDto[]; fr
         <span>{t('หน้า {page} จาก {total}', { page: cur + 1, total })}</span>
         <button className="cc-btn cc-btn-outline" disabled={cur >= total - 1} onClick={() => setPage(cur + 1)} aria-label={t('หน้าถัดไป')}><Icon name="chevright" size={20} /></button>
       </div>
-    </section>
+    </details>
   );
 }

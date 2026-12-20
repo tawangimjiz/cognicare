@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { chartSegments, type AssessmentDto, type BaselineTrendResponse, type DomainKey, type DomainRow } from '@cognicare/shared';
+import { chartSegments, focusDomain, type AssessmentDto, type BaselineTrendResponse, type DomainKey, type DomainRow } from '@cognicare/shared';
 import { thaiDate, toolName } from '../../../lib/format';
 import { msg, useLang } from '../../../lib/i18n';
 import { PinMark, SeriesMark, TrendChart, trendStyle, trendWindow } from '../../charts';
@@ -18,7 +18,7 @@ function ownRange(bt: BaselineTrendResponse, domain: DomainKey): { lo: number; h
 export function ScoreTrend({ rows, bt, assessments }: { rows: DomainRow[]; bt: BaselineTrendResponse; assessments: AssessmentDto[] }) {
   const { t, lang } = useLang();
   const [days, setDays] = useState(30);
-  const [picked, setPicked] = useState<DomainKey | null>(null);
+  const [picked, setPicked] = useState<DomainKey | null>(() => focusDomain(bt, rows));
   const one = rows.length === 1 ? rows[0].domain : picked;
   const now = new Date();
   const win = trendWindow(days, now);

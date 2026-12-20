@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chartSegments, computeBaseline, daysSince, domainRows, reportSummary, sdFloorFor, zScore } from '../dist/index.js';
+import { chartSegments, computeBaseline, daysSince, domainRows, focusDomain, reportSummary, sdFloorFor, zScore } from '../dist/index.js';
 
 const DAY = 86_400_000;
 const T0 = Date.parse('2026-12-01T03:00:00Z'); // 10:00 in Bangkok
@@ -145,4 +145,12 @@ test('reportSummary: every combination', () => {
   assert.deepEqual(s(['below', 'below'], 12), ['below:2', 'idle:12']);
   assert.deepEqual(s(['near'], 3), ['allNear', 'idle:3']);
   assert.deepEqual(s(['near'], 2), ['allNear']);
+});
+
+test('focusDomain: the domain furthest below its own first rounds, else the first measured one', () => {
+  const bt = trend(score('spot', 'complex_attention', [...FLAT, 50, 50]), score('spot', 'perceptual_motor', [...FLAT, 30, 30]));
+  assert.equal(focusDomain(bt, domainRows(bt)), 'perceptual_motor');
+  const up = trend(score('spot', 'complex_attention', [...FLAT, 62, 61]), score('spot', 'perceptual_motor', [...FLAT, 90, 90]));
+  assert.equal(focusDomain(up, domainRows(up)), 'complex_attention');
+  assert.equal(focusDomain(trend(), []), null);
 });

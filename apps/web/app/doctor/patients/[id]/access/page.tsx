@@ -112,7 +112,7 @@ export default function PatientAccessPage() {
   return (
     <div className="cc-sp-page cc-sp-wide">
       <div>
-        <Link href={id ? `/doctor?p=${id}` : '/doctor'} className="cc-rp-back">{t('กลับไปภาพรวม')}</Link>
+        <Link href={id ? `/doctor/report/${id}` : '/doctor'} className="cc-rp-back">{t('กลับไปรายงาน')}</Link>
         <h1 className="cc-dh-h1">{t('การเข้าระบบของ{name}', { name })}</h1>
         {isDoc && cred?.hasHn && cred.hnLast4 && <p className="cc-muted">{t('HN ••••{last4} (แสดงเฉพาะ 4 ตัวท้าย)', { last4: cred.hnLast4 })}</p>}
       </div>

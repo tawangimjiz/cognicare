@@ -50,17 +50,28 @@ function Details({ rows }: { rows: DetailRow[] }) {
   );
 }
 
-function Row({ row, bt, defaultOpen }: { row: DomainRow; bt: BaselineTrendResponse; defaultOpen: boolean }) {
+/** The number that shows the row's state without opening it: a real measure first, the game score if nothing else moved. */
+function reason(row: DomainRow): DetailRow | undefined {
+  const want = row.state === 'below' ? 'worse' : row.state === 'above' ? 'better' : null;
+  const moved = row.details.filter((d) => d.change === want);
+  return moved.find((d) => d.key !== 'game_score') ?? moved[0];
+}
+
+function Row({ row, bt }: { row: DomainRow; bt: BaselineTrendResponse }) {
   const { t } = useLang();
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(false);
   const id = useId();
   const state = STATE[row.state];
+  const why = reason(row);
   const hasBaseline = bt.metrics.some((m) => m.kind === 'domain_score' && m.domain === row.domain && m.baseline);
   return (
     <li className="cc-rp-dom">
       <h3>
         <button type="button" className="cc-rp-dom-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-          <span className="cc-rp-dom-name">{t(domainTh(row.domain))}</span>
+          <span>
+            <span className="cc-rp-dom-name">{t(domainTh(row.domain))}</span>
+            {why && <span className="cc-rp-dom-why no-print">{t(DETAIL[why.key])} {SHOW[why.unit](why.first!)} → <b>{SHOW[why.unit](why.recent!)}</b>{UNIT[why.unit] && ` ${t(UNIT[why.unit]!)}`}</span>}
+          </span>
           <span className="cc-rp-state cc-rp-dom-state" data-state={row.state}><span aria-hidden="true">{state.mark} </span>{t(state.label)}</span>
           <span className="cc-rp-dom-trend"><MiniTrend segments={chartSegments(row.values, MINI_DAYS, new Date())} days={MINI_DAYS} /></span>
           <Icon name="chevright" size={20} className="cc-rp-dom-chev" />
@@ -76,18 +87,17 @@ function Row({ row, bt, defaultOpen }: { row: DomainRow; bt: BaselineTrendRespon
   );
 }
 
-/** One row per measured domain; the first one below its own baseline starts open. */
+/** One row per measured domain. */
 export function DomainRows({ rows, bt }: { rows: DomainRow[]; bt: BaselineTrendResponse }) {
   const { t } = useLang();
   const { baselineSessions: n, alertZ: z, alertConsecutive: runs } = bt.config;
-  const first = rows.find((r) => r.state === 'below');
   return (
     <section className="cc-card cc-dh-panel cc-rp-card">
       <HelpNote level={2} title={t('รายด้าน')} label={t('คำอธิบายรายด้าน')}>
-        {t('เทียบกับ {n} รอบแรกของผู้ป่วยเองเท่านั้น ไม่ได้เทียบกับคนอื่น และไม่ใช่การวินิจฉัย จะขึ้นว่าต่ำกว่าหรือสูงกว่าเมื่อห่างจากช่วงแรกเกิน {z} SD ติดกัน {runs} รอบล่าสุด ในตาราง "ช่วงแรก" คือค่าเฉลี่ย {n} รอบแรก "ล่าสุด" คือค่าเฉลี่ยไม่เกิน {recent} รอบหลังสุดที่มีข้อมูล', { n, z, runs, recent: RECENT_ROUNDS })}
+        {t('เทียบกับ {n} รอบแรกของผู้ป่วยเองเท่านั้น ไม่ได้เทียบกับคนอื่น และไม่ใช่การวินิจฉัย จะขึ้นว่าลดลงหรือดีขึ้นเมื่อห่างจากช่วงแรกเกิน {z} SD ติดกัน {runs} รอบล่าสุด ในตาราง "ช่วงแรก" คือค่าเฉลี่ย {n} รอบแรก "ล่าสุด" คือค่าเฉลี่ยไม่เกิน {recent} รอบหลังสุดที่มีข้อมูล', { n, z, runs, recent: RECENT_ROUNDS })}
       </HelpNote>
       {rows.length === 0 ? <p className="cc-muted">{t('ยังไม่มีข้อมูลการเล่น')}</p>
-        : <ul className="cc-rp-doms">{rows.map((r) => <Row key={r.domain} row={r} bt={bt} defaultOpen={r === first} />)}</ul>}
+        : <ul className="cc-rp-doms">{rows.map((r) => <Row key={r.domain} row={r} bt={bt} />)}</ul>}
     </section>
   );
 }

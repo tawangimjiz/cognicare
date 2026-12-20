@@ -64,7 +64,7 @@ const PROBE = `(() => {
     if (fs < 18) small.push({ tag: el.tagName.toLowerCase(), cls: (el.className || '').toString().slice(0, 40), text: t.textContent.trim().slice(0, 40), fs: Math.round(fs * 10) / 10 });
   }
   const sw = document.documentElement.scrollWidth, iw = window.innerWidth;
-  return JSON.stringify({ overflow: sw > iw + 1 ? sw - iw : 0, targets, small });
+  return JSON.stringify({ width: sw, overflow: sw > iw + 1 ? sw - iw : 0, targets, small });
 })()`;
 
 const prof = path.join(out, '.profile');
@@ -99,6 +99,8 @@ for (const { role, pages } of ROLES) {
       const r = await send('Runtime.evaluate', { expression: PROBE, returnByValue: true });
       const loc = await send('Runtime.evaluate', { expression: 'location.pathname', returnByValue: true });
       const data = JSON.parse(r.result.result.value);
+      // a phone view grows to fit content that is too wide, so innerWidth hides the overflow: compare with the width asked for
+      data.overflow = Math.max(data.overflow, data.width - w > 1 ? data.width - w : 0);
       results.push({ role, page: '/' + p, at: loc.result.result.value, view: `${w}x${h}`, ...data });
       if (process.env.AUDIT_SHOTS) {
         const s = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });

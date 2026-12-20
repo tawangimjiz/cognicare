@@ -2,7 +2,6 @@ import type { DomainKey, LegacyDomainKey, GameSlug, PatientStatus } from './api-
 
 export interface DomainDef { key: DomainKey; th: string; color: string; icon: string }
 export interface GameDef { id: GameSlug; name: string; domainIdx: number; icon: string; ready: boolean; ai: boolean }
-export interface StatusMeta { color: string; bg: string; icon: string; label: string }
 
 /** Order matters: DB domain_id = index + 1. */
 export const DOMAINS: DomainDef[] = [
@@ -61,13 +60,6 @@ export const INDICATOR_TH: Record<string, string> = {
   oneback_hit_rate: 'อัตราตอบถูกเมื่อเป็นภาพซ้ำ',
   oneback_false_alarm_rate: 'อัตราตอบผิดเมื่อไม่ใช่ภาพซ้ำ',
   oneback_d_prime: 'ค่า d′ (ความไวในการแยกแยะ)',
-};
-
-export const STATUS_META: Record<PatientStatus, StatusMeta> = {
-  watch: { color: '#C0392B', bg: '#FDECEA', icon: 'alert', label: 'ต่ำกว่าค่าฐาน ควรติดตาม' },
-  improving: { color: '#1E8F5E', bg: '#E9F8F0', icon: 'trendup', label: 'สูงกว่าค่าฐาน' },
-  stable: { color: '#B4690E', bg: '#FDF3E4', icon: 'minuscircle', label: 'ใกล้เคียงค่าฐาน' },
-  new: { color: '#52697A', bg: '#EEF2F3', icon: 'userplus', label: 'ยังไม่มีค่าฐาน' },
 };
 
 export const DAILY_GOAL = 3;

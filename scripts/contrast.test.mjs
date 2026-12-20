@@ -34,8 +34,8 @@ const LITERALS = {
   streakLabel: '#D5DCEA', // .cc-rw-streak-label on ink
   white: '#FFFFFF',
   blueLabel: '#DCE7FC', // .lp-aud-btn.primary small, .lp-cta p on --c-primary
-  selRow: '#E9F1ED', // .cc-dh-prow[aria-current] (selected patient row)
-  band: '#D7EADF', // .cc-zbar-band (±1 SD band)
+  selRow: '#E9F1ED', // .cc-ov-row:hover, .cc-as-row:hover
+  band: '#D7EADF', // BAND in charts.tsx, .cc-rp-band (±1 SD band)
   warnBg: '#FDF3E4', // .cc-status[data-warn]
   warnText: '#7A4A06', // .cc-status[data-warn]
   switchInk: '#1E2B4F', // .lang-switch --ls-fg
@@ -86,10 +86,8 @@ export const PAIRS = [
   { name: 'staff red status on hover row', fg: cc.red, bg: L.futureBg, usage: 'text' },
   { name: 'staff green status on hover row', fg: cc.green, bg: L.futureBg, usage: 'text' },
   { name: 'staff header focus outline white vs ink', fg: L.white, bg: cc.ink, usage: 'ui' },
-  { name: 'staff play-strip played day (ink) on white', fg: cc.ink, bg: L.white, usage: 'ui' },
-  { name: 'staff z-bar dot ink/green/red/muted on band', fg: cc.muted, bg: L.band, usage: 'ui' },
   { name: 'staff z-bar red alert line on white', fg: cc.red, bg: L.white, usage: 'ui' },
-  { name: 'staff ±1 SD band on white', fg: L.band, bg: L.white, usage: 'decorative', reason: 'the band is explained in text and the value is printed beside each bar' },
+  { name: 'staff ±1 SD band on white', fg: L.band, bg: L.white, usage: 'decorative', reason: 'the band is explained in text' },
   { name: 'staff unplayed day (bg) on white', fg: cc.bg, bg: L.white, usage: 'decorative', reason: 'played days are the ink squares; the count is in the aria-label' },
   { name: 'staff logout border on ink', fg: L.staffLogout, bg: cc.ink, usage: 'decorative', reason: 'border of a button that carries its own text label' },
   // ---- .cc-staff (doctor report charts) ----

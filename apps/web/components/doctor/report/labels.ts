@@ -12,8 +12,8 @@ export const domainTh = (key: DomainKey) => DOMAINS.find((d) => d.key === key)?.
 
 /** Same arrows as the alerts; the word is always beside the mark. */
 export const STATE: Record<DomainState, { mark: string; label: string }> = {
-  below: { mark: '▼', label: msg('ต่ำกว่าปกติของตัวเอง') },
-  above: { mark: '▲', label: msg('สูงกว่าปกติของตัวเอง') },
+  below: { mark: '▼', label: msg('ลดลง') },
+  above: { mark: '▲', label: msg('ดีขึ้น') },
   near: { mark: '●', label: msg('ใกล้เคียงเดิม') },
   none: { mark: '○', label: msg('ยังไม่มีค่าเทียบ') },
 };

@@ -7,7 +7,7 @@ import { useLang } from '../lib/i18n';
 const GRID = 'var(--cc-bg)';
 const AXIS = 'var(--cc-muted)';
 const FS = 15;
-/** ±1 SD band, same literal as .cc-zbar-band on the doctor home. */
+/** ±1 SD band, same literal as .cc-rp-band. */
 const BAND = '#D7EADF';
 /** First tick starts at its x, last ends at its x, so long date labels stay inside the viewBox. */
 const anchor = (i: number, n: number) => (n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle');
