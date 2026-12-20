@@ -154,6 +154,8 @@ describe('PatientsService.report', () => {
     expect(r.from).toBe('2026-03-25T00:00:00.000Z');
     expect(r.to).toBe('2026-03-31T00:00:00.000Z');
     expect(r.sessions).toHaveLength(1);
+    // timed-out, out-of-mistakes and abandoned rounds are listed too
+    expect(prisma.gameSession.findMany.mock.calls.some((c: any[]) => c[0].where.patientId === 'a' && c[0].where.status?.not === 'in_progress')).toBe(true);
     expect(r.sessions[0].identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
     expect(r.patient.id).toBe('a');
     expect(r.progress.status).toBe('stable');

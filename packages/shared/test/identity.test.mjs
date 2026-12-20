@@ -41,8 +41,11 @@ test('identityView', () => {
   assert.deepEqual(identityView(null, 70), { status: null, samples: 0, matchPct: null, review: false });
   assert.deepEqual(identityView({ status: 'checked', samples: 5, match: 0, other: 5, multiple: 0, none: 0 }, 70), { status: 'checked', samples: 5, matchPct: null, review: false });
   assert.deepEqual(identityView({ status: 'checked', samples: 9, match: 6, other: 3, multiple: 0, none: 0 }, 70), { status: 'checked', samples: 9, matchPct: 66.6, review: true });
+  // a caregiver beside the patient now and then is fine; more than a fifth of the checks is flagged
+  assert.equal(identityView({ status: 'checked', samples: 10, match: 8, other: 0, multiple: 2, none: 0 }, 70).review, false);
+  assert.equal(identityView({ status: 'checked', samples: 10, match: 7, other: 0, multiple: 3, none: 0 }, 70).review, true);
   assert.deepEqual(identityView(checked({ match: 8, other: 2, multiple: 0 }), 70), { status: 'checked', samples: 10, matchPct: 80, review: false });
-  assert.equal(identityView(checked({ match: 9, other: 0, multiple: 1 }), 70).review, true);
+  assert.equal(identityView(checked({ match: 9, other: 0, multiple: 1 }), 70).review, false);
   assert.deepEqual(identityView({ status: 'no_consent', samples: 0, match: 0, other: 0, multiple: 0, none: 0 }, 70), { status: 'no_consent', samples: 0, matchPct: null, review: false });
 });
 

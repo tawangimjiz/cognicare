@@ -179,7 +179,8 @@ export class SessionsService {
   async results(patientId: string, limit = 20, forStaff = false): Promise<{ items: SessionDto[] }> {
     const take = Math.min(100, Math.max(1, Math.trunc(limit) || 20));
     const rows = await this.prisma.gameSession.findMany({
-      where: { patientId, status: 'completed', endedAt: { not: null } },
+      // staff also see rounds that ended without finishing (time up, too many mistakes, left early)
+      where: { patientId, status: forStaff ? { not: 'in_progress' } : 'completed', endedAt: { not: null } },
       orderBy: { endedAt: 'desc' }, take, include: sessionInclude,
     });
     return { items: rows.map(forStaff ? toStaffSessionDto : toSessionDto) };

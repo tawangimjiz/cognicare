@@ -279,7 +279,7 @@ export function ReportView({ patientId }: { patientId: string }) {
                       <td>{t(gameName(s.gameId))}</td>
                       <td className="cc-num"><b>{Math.round(s.score)}</b></td>
                       <td className="cc-num">{t('{n} นาที', { n: Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000)) })}</td>
-                      <td><span className="cc-status" data-done={done || undefined}>{t(done ? 'เสร็จสมบูรณ์' : 'ยังไม่สมบูรณ์')}</span></td>
+                      <td><span className="cc-status" data-done={done || undefined}>{t(done ? 'เสร็จสมบูรณ์' : 'ไม่จบ')}</span></td>
                       <td><CameraResult identity={s.identity} /></td>
                     </tr>
                   );

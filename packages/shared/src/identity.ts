@@ -5,6 +5,8 @@ export interface IdentityView { status: IdentityStatus | null; samples: number; 
 
 export const CAMERA_SAMPLE_MS = 5000;
 export const CAMERA_MIN_SAMPLES = 6;
+/** Several faces in more than this share of the checks is flagged; a caregiver often sits beside the patient. */
+export const CAMERA_MULTIPLE_SHARE = 0.2;
 /**
  * Similarity (0..1) from which a face counts as the enrolled patient. Provisional: this is Human's recommended value;
  * set it from the iPad test with real people (docs/superpowers/plans/2026-12-10-camera-identity.md, Task 0).
@@ -71,7 +73,7 @@ export function identityView(c: IdentityCounts | null, reviewPct: number): Ident
   if (!c) return { status: null, samples: 0, matchPct: null, review: false };
   if (c.status !== 'checked' || c.samples < CAMERA_MIN_SAMPLES) return { status: c.status, samples: c.samples, matchPct: null, review: false };
   const matchPct = Math.floor((c.match * 1000) / c.samples) / 10; // down, so it never looks better than it was
-  return { status: c.status, samples: c.samples, matchPct, review: (c.match / c.samples) * 100 < reviewPct || c.multiple > 0 };
+  return { status: c.status, samples: c.samples, matchPct, review: (c.match / c.samples) * 100 < reviewPct || c.multiple / c.samples > CAMERA_MULTIPLE_SHARE };
 }
 
 /** Kept only in the browser's IndexedDB on the patient's device; never sent anywhere. */

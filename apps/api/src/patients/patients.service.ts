@@ -132,7 +132,8 @@ export class PatientsService {
     const profile = await this.prisma.patientProfile.findUnique({ where: { patientId }, include: profileInclude });
     if (!profile) throw new NotFoundException('patient not found');
     const rows = await this.prisma.gameSession.findMany({
-      where: { patientId, status: 'completed', startedAt: { gte: start, lt: addDays(end, 1) } },
+      // every ended round, finished or not
+      where: { patientId, status: { not: 'in_progress' }, startedAt: { gte: start, lt: addDays(end, 1) } },
       orderBy: { startedAt: 'desc' }, include: sessionInclude,
     });
     // from/to are calendar dates (Bangkok day) labelled at UTC midnight

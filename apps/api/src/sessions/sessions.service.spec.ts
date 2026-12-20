@@ -191,6 +191,17 @@ describe('SessionsService.results', () => {
   });
 });
 
+describe('SessionsService.results unfinished rounds', () => {
+  it('staff see every ended round, patients only completed ones', async () => {
+    const { svc, prisma } = setup();
+    prisma.gameSession.findMany.mockResolvedValue([]);
+    await svc.results(P, 20, true);
+    await svc.results(P, 20);
+    const where = prisma.gameSession.findMany.mock.calls.map((c: any[]) => c[0].where.status);
+    expect(where).toEqual([{ not: 'in_progress' }, 'completed']);
+  });
+});
+
 describe('SessionsService.results identity', () => {
   it('is returned only when the caller asks for the staff view', async () => {
     const { svc, prisma } = setup();
