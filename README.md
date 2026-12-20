@@ -184,6 +184,20 @@ secret, not an arg: `GAME_FETCH_TOKEN=... docker compose -f docker-compose.prod.
 
 **CI** does not fetch games: tests and `next build` pass with only the manifests checked out.
 
+## Demo from one laptop
+
+Runs the API and the web app together, on one address. Docker (postgres, redis) must be up.
+
+```bash
+npm run demo:build            # after each code change
+npm run demo                  # http://localhost:3001 only
+npm run demo -- --tunnel      # also a temporary https address, which the iPad camera needs
+```
+
+`--tunnel` uses a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
+and needs `cloudflared` (Windows: `winget install --id Cloudflare.cloudflared`), but no account. The address changes on every start, so
+faces must be registered and QR cards issued again. Anyone with the address can use the demo accounts: demo data only.
+
 ## Deploy
 
 Docker (postgres, redis, api, web; db/redis not exposed to the host). The API runs `prisma migrate deploy` on start.

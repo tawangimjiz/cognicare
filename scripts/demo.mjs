@@ -1,0 +1,98 @@
+// Runs the whole demo from one window: API + web, and with --tunnel a temporary public https address
+// (Cloudflare quick tunnel), which the iPad camera needs. Ctrl+C stops everything.
+//   npm run demo:build            once after each code change
+//   npm run demo                  http://localhost:3001 only
+//   npm run demo -- --tunnel      also prints the https address
+// Demo data only: anyone with the address can try the published demo accounts.
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const API = path.join(ROOT, 'apps/api');
+const WEB = path.join(ROOT, 'apps/web');
+const NEXT = [path.join(ROOT, 'node_modules/next'), path.join(WEB, 'node_modules/next')].map((p) => path.join(p, 'dist/bin/next')).find((p) => fs.existsSync(p));
+const [API_PORT, WEB_PORT] = [4000, 3001]; // 3000 is often taken by Grafana
+const LOCAL = `http://localhost:${WEB_PORT}`;
+const args = process.argv.slice(2);
+
+const stop = (msg) => { console.error(`\n${msg}`); shutdown(1); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const inUse = (port) => new Promise((r) => {
+  const s = net.connect(port, '127.0.0.1');
+  s.once('connect', () => { s.destroy(); r(true); });
+  s.once('error', () => r(false));
+});
+
+const children = [];
+let closing = false;
+function shutdown(code = 0) {
+  closing = true;
+  for (const c of children) c.kill();
+  process.exit(code);
+}
+process.on('SIGINT', () => shutdown());
+process.on('SIGTERM', () => shutdown());
+
+function start(name, cmd, argv, opts) {
+  const c = spawn(cmd, argv, { stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+  children.push(c);
+  let tail = '';
+  for (const s of [c.stdout, c.stderr]) s.on('data', (d) => { tail = (tail + d).slice(-2000); });
+  c.on('error', (e) => stop(`${name}: ${e.message}`));
+  c.on('exit', (code) => { if (!closing) stop(`${name} stopped (exit ${code}).\n${tail}`); });
+  return c;
+}
+
+async function ready(name, url, ok) {
+  for (let i = 0; i < 60; i++) {
+    try { if (ok.includes((await fetch(url, { redirect: 'manual' })).status)) return; } catch { /* not up yet */ }
+    await sleep(500);
+  }
+  stop(`${name} did not answer at ${url}`);
+}
+
+function build() {
+  const run = (cmd, argv, cwd, env) => {
+    const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
+    if (r.status !== 0) process.exit(r.status ?? 1);
+  };
+  const npm = process.env.npm_execpath; // set by `npm run`; npm itself is a .cmd on Windows, which spawn cannot start
+  if (!npm) stop('Use `npm run demo:build`.');
+  run(process.execPath, [npm, 'run', 'build', '-w', 'packages/shared'], ROOT);
+  run(process.execPath, [npm, 'run', 'build', '-w', 'apps/api'], ROOT);
+  run(process.execPath, [NEXT, 'build'], WEB, { NEXT_PUBLIC_API_URL: '/api' });
+}
+
+const CLOUDFLARED = ['C:/Program Files (x86)/cloudflared/cloudflared.exe', 'C:/Program Files/cloudflared/cloudflared.exe'].find((p) => fs.existsSync(p)) ?? 'cloudflared';
+
+/** Resolves to the https address once Cloudflare hands one out. */
+function tunnel() {
+  return new Promise((resolve) => {
+    const c = start('cloudflared', CLOUDFLARED, ['tunnel', '--no-autoupdate', '--url', LOCAL], {});
+    let out = '';
+    const look = (d) => { out += d; const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(out); if (m) resolve(m[0]); };
+    c.stdout.on('data', look);
+    c.stderr.on('data', look);
+    setTimeout(() => stop('No address from Cloudflare after 40 s. Check the internet connection.'), 40_000).unref();
+  });
+}
+
+if (args.includes('--build')) {
+  build();
+} else {
+  if (!fs.existsSync(path.join(WEB, '.next/BUILD_ID')) || !fs.existsSync(path.join(API, 'dist/main.js'))) stop('Not built yet: run `npm run demo:build` first.');
+  for (const p of [API_PORT, WEB_PORT]) if (await inUse(p)) stop(`Port ${p} is in use. Close the other API or web window first.`);
+  const url = args.includes('--tunnel') ? await tunnel() : LOCAL;
+  // WEB_ORIGIN: the address printed into patient QR cards
+  start('API', process.execPath, ['dist/main.js'], { cwd: API, env: { ...process.env, WEB_ORIGIN: url, PORT: String(API_PORT) } });
+  await ready('API (is Docker running?)', `http://localhost:${API_PORT}/api/games`, [401]);
+  start('Web', process.execPath, [NEXT, 'start', '-p', String(WEB_PORT)], { cwd: WEB });
+  await ready('Web', `${LOCAL}/login`, [200]);
+  await ready('Web to API', `${LOCAL}/api/games`, [401]);
+  console.log(`\nReady:  ${LOCAL}`);
+  if (url !== LOCAL) console.log(`Shared: ${url}\n\nOpen each game once on the iPad before the demo: the first load is slow.\nA new address is made on every start: faces must be registered and QR cards issued again.`);
+  console.log('\nCtrl+C stops everything.');
+}
