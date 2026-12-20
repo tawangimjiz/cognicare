@@ -1,0 +1,6 @@
+{
+  "ดูแนวโน้มคะแนนรายด้านเทียบกับค่าฐาน (Baseline) ของผู้ป่วยแต่ละคนเอง": "See score trends for each domain against each patient's own baseline",
+  "รับการแจ้งเตือนเมื่อผลต่ำกว่าค่าฐานของตัวเองต่อเนื่องหลายรอบ": "Get an alert when results stay below the patient's own baseline for several rounds in a row",
+  "6 ด้านของการรู้คิดตาม DSM-5 ที่ CogniCare ใช้จัดกลุ่มผลการเล่น": "The 6 DSM-5 cognitive domains that CogniCare uses to group game results",
+  "ผลของแต่ละเกมถูกจัดเข้ากับด้านที่เกมนั้นฝึก เพื่อดูแนวโน้มรายด้านเทียบกับค่าฐานของตัวเอง": "Each game's results go under the domain it trains, to show the trend for each domain against the player's own usual score."
+}

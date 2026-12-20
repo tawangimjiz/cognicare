@@ -74,8 +74,8 @@ function files(p) {
 const scan = (dir) => files(join(ROOT, dir)).map((f) => ({ file: relative(ROOT, f).replaceAll('\\', '/'), texts: thaiTexts(readFileSync(f, 'utf8'), f) }));
 
 const web = ['app', 'components', 'lib'].flatMap((d) => scan(`apps/web/${d}`)).map((f) => ({ ...f, file: f.file.slice('apps/web/'.length) }));
-const tables = Object.fromEntries(['common', 'staff', 'patient'].map((n) => [n, JSON.parse(readFileSync(join(ROOT, `apps/web/lib/en/${n}.json`), 'utf8'))]));
-const EN = { ...tables.common, ...tables.staff, ...tables.patient };
+const tables = Object.fromEntries(['common', 'staff', 'patient', 'public'].map((n) => [n, JSON.parse(readFileSync(join(ROOT, `apps/web/lib/en/${n}.json`), 'utf8'))]));
+const EN = Object.assign({}, ...Object.values(tables));
 const entries = Object.entries(tables).flatMap(([table, t]) => Object.entries(t).map(([key, value]) => ({ table, key, value })));
 const forms = (v) => (typeof v === 'string' ? [v] : Object.values(v));
 

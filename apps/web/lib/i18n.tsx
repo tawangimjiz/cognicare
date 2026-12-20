@@ -2,13 +2,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import common from './en/common.json';
 import patient from './en/patient.json';
+// landing page terms (DSM-5, baseline) that the patient tables may not use
+import publicPage from './en/public.json';
 import staff from './en/staff.json';
 import { LANG_KEY, readLang, translate, type Entry, type Lang, type Vars } from './translate.mjs';
 
 export { msg } from './translate.mjs';
 export type { Lang } from './translate.mjs';
 
-const EN: Record<string, Entry> = { ...common, ...staff, ...patient };
+const EN: Record<string, Entry> = { ...common, ...staff, ...patient, ...publicPage };
 
 interface LangCtx { lang: Lang; setLang(l: Lang): void; t(text: string, vars?: Vars): string }
 const Ctx = createContext<LangCtx | null>(null);

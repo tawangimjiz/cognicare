@@ -2,7 +2,7 @@
 // For each role's pages at tablet portrait/landscape and phone: targets < 48px, text < 18px, horizontal overflow.
 // Needs: web on :3001, API on :4000, the seeded demo DB (fake accounts), Chrome at CHROME.
 // Overrides: CHROME_PATH, WEB_URL, API_URL (defaults below). Report pages use the first patient of each role's own GET /patients list.
-// Usage: node --experimental-websocket scripts/a11y-audit.mjs <outDir>   (AUDIT_ROLES=anon,patient  AUDIT_SHOTS=1  AUDIT_WAIT=ms)
+// Usage: node --experimental-websocket scripts/a11y-audit.mjs <outDir>   (AUDIT_ROLES=anon,patient  AUDIT_SHOTS=1  AUDIT_WAIT=ms  AUDIT_LANG=th|en  AUDIT_WIDTHS=360,1280  AUDIT_PORT=9334)
 // Not a node --test file: it drives a real browser against running servers.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,7 +12,10 @@ const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Applic
 const WEB = process.env.WEB_URL || 'http://localhost:3001';
 const API = process.env.API_URL || 'http://localhost:4000/api';
 const out = process.argv[2];
-const VIEWS = [[768, 1024], [1024, 768], [360, 780]];
+const PORT = process.env.AUDIT_PORT ?? '9334';
+const LANG = process.env.AUDIT_LANG === 'en' ? 'en' : 'th';
+const WIDTHS = process.env.AUDIT_WIDTHS?.split(',').map(Number);
+const VIEWS = [[1280, 900], [768, 1024], [1024, 768], [360, 780]].filter(([w]) => !WIDTHS || WIDTHS.includes(w));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.mkdirSync(out, { recursive: true });
 
@@ -65,9 +68,9 @@ const PROBE = `(() => {
 })()`;
 
 const prof = path.join(out, '.profile');
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=9334', '--user-data-dir=' + prof, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=' + PORT, '--user-data-dir=' + prof, '--no-first-run', '--hide-scrollbars', 'about:blank'], { stdio: 'ignore' });
 let wsUrl;
-for (let i = 0; i < 50 && !wsUrl; i++) { await sleep(200); try { const t = await (await fetch('http://127.0.0.1:9334/json')).json(); wsUrl = t.find((x) => x.type === 'page')?.webSocketDebuggerUrl; } catch {} }
+for (let i = 0; i < 50 && !wsUrl; i++) { await sleep(200); try { const t = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json(); wsUrl = t.find((x) => x.type === 'page')?.webSocketDebuggerUrl; } catch {} }
 const ws = new WebSocket(wsUrl);
 await new Promise((r) => ws.addEventListener('open', r));
 let id = 0; const pending = new Map();
@@ -86,6 +89,7 @@ for (const { role, pages } of ROLES) {
     pid = Array.isArray(list) ? list[0]?.id : '';
     if (!pid) throw new Error(role + ': GET /patients returned no patient');
   }
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('cognicare.lang', '${LANG}')` });
   await send('Runtime.evaluate', { expression: tok ? `localStorage.setItem('cognicare.token', ${JSON.stringify(tok)})` : `localStorage.removeItem('cognicare.token')` });
   for (const p of pages.map((x) => x.replace('{P}', pid))) {
     for (const [w, h] of VIEWS) {

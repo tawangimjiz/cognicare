@@ -204,7 +204,7 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .lp-cta p{margin:0 auto 26px;color:#DCE7FC;max-width:520px;line-height:1.7;}
 .lp-cta .btn{background:#fff;color:var(--c-primary-dark);}
 .lp-cta .btn:hover{background:var(--c-primary-light);}
-.lp-footer{padding:32px 0 48px;color:var(--c-muted);font-size:1.125rem;line-height:1.7;}
+.lp-footer{padding-top:32px;padding-bottom:48px;color:var(--c-muted);font-size:1.125rem;line-height:1.7;}
 
 @media (max-width:860px){
   .lp-links{display:none;}
