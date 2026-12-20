@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, averageEmbedding, isTemplateCurrent, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
+import { emptyCounts, addSample, finalizeCounts, identityProblems, identityView, averageEmbedding, isTemplateCurrent, classifySample, CAMERA_MATCH_THRESHOLD, CAMERA_SAMPLE_MS, CAMERA_MIN_SAMPLES, CAMERA_MAX_SAMPLES, CURRENT_CAMERA_CONSENT_VERSION } from '../dist/index.js';
 
 const checked = (o = {}) => ({ status: 'checked', samples: 10, match: 8, other: 1, multiple: 1, none: 0, ...o });
 
@@ -96,4 +96,24 @@ test('isTemplateCurrent: only a template made by the current model', () => {
   assert.equal(isTemplateCurrent(t, 'm2'), false);
   assert.equal(isTemplateCurrent(null, 'm1'), false);
   assert.equal(isTemplateCurrent(undefined, 'm1'), false);
+});
+
+test('classifySample', () => {
+  assert.equal(classifySample(0, null, 0.5), 'none');
+  assert.equal(classifySample(2, null, 0.5), 'multiple');
+  assert.equal(classifySample(2, 0.9, 0.5), 'multiple');
+  assert.equal(classifySample(1, 0.5, 0.5), 'match');
+  assert.equal(classifySample(1, 0.49, 0.5), 'other');
+  assert.ok(CAMERA_MATCH_THRESHOLD > 0 && CAMERA_MATCH_THRESHOLD < 1);
+});
+
+test('cameraStopsMidway: what was counted is kept; nothing counted is camera_unavailable', () => {
+  let c = emptyCounts();
+  for (const r of ['match', 'none', 'match']) c = addSample(c, r);
+  const end = finalizeCounts(c, 'camera_unavailable');
+  assert.deepEqual(end, { status: 'checked', samples: 3, match: 2, other: 0, multiple: 0, none: 1 });
+  assert.deepEqual(identityProblems(end), []);
+  const none = finalizeCounts(emptyCounts(), 'camera_unavailable');
+  assert.equal(none.status, 'camera_unavailable');
+  assert.deepEqual(identityProblems(none), []);
 });

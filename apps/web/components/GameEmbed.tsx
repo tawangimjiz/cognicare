@@ -4,12 +4,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Loading } from './Loading';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { GAMES, IDLE_THRESHOLD_MS, STREAM_EVENT_TYPES, parseGameMessage } from '@cognicare/shared';
+import { GAMES, IDLE_THRESHOLD_MS, STREAM_EVENT_TYPES, finalizeCounts, parseGameMessage } from '@cognicare/shared';
 import type {
-  Tier, AccessibilitySettings, GameSlug, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
+  Tier, AccessibilitySettings, EndSessionBody, GameSlug, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
 } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
+import { Icon } from './Icon';
+import { CameraGate, type PlayIdentity } from './patient/CameraGate';
 import { api, ApiError } from '../lib/api';
+import { startSampler } from '../lib/face/sampler';
 import { msg, useLang } from '../lib/i18n';
 import { DROPPED, enqueue, flushOutbox } from '../lib/outbox';
 
@@ -58,10 +61,16 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
   const buffer = useRef<{ sessionId: string; events: StreamEventInput[] } | null>(null);
   const batchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
+  // null until the camera question is settled; the game is not mounted before that.
+  const [identity, setIdentity] = useState<PlayIdentity | null>(null);
+  const sampler = useRef<ReturnType<typeof startSampler> | null>(null);
+  const [cameraOn, setCameraOn] = useState(false);
+  const mounted = useRef(true);
+
   const [version, setVersion] = useState<string | null>(null);
   // Keep latest props without re-subscribing the message listener.
-  const latest = useRef({ settings, patientId, onStart, onExit, version });
-  latest.current = { settings, patientId, onStart, onExit, version };
+  const latest = useRef({ settings, patientId, onStart, onExit, version, identity });
+  latest.current = { settings, patientId, onStart, onExit, version, identity };
 
   const src = gameId === 'mock-oneback' ? '/games/mock/index.html?mode=oneback' : `/games/${gameId}/index.html`;
 
@@ -117,6 +126,16 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
   // Leaving the page (exit button, navigation) must not lose buffered events.
   useEffect(() => () => void enqueueBuffer(), [enqueueBuffer]);
 
+  const stopSampler = useCallback(() => {
+    const counts = sampler.current?.stop() ?? null;
+    sampler.current = null;
+    return counts;
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; stopSampler(); };
+  }, [stopSampler]);
+
   useEffect(() => {
     if (state !== 'ready') return;
     const onMessage = async (e: MessageEvent) => {
@@ -135,6 +154,8 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             const p = h.onStart(m.tier, h.version ?? (gameId.startsWith('mock') ? 'mock' : null));
             started.current = p.then((r) => r.sessionId, () => null); // failed start: held events are discarded
             const r = await p;
+            stopSampler();
+            if (mounted.current && h.identity?.mode === 'sample') sampler.current = startSampler({ template: h.identity.template, onCamera: setCameraOn });
             post({ v: 1, source: 'cognicare-host', type: 'session:started', sessionId: r.sessionId });
             break;
           }
@@ -154,15 +175,16 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             const sid = started.current ? await started.current : null;
             if (!sid) throw new Error('no active session');
             started.current = null;
+            const body: EndSessionBody = { ...m.result, identity: finalizeCounts(stopSampler(), h.identity?.mode === 'off' ? h.identity.status : 'camera_unavailable') };
             await enqueueBuffer();
-            // Legacy games (One Back) put their events in result; the body goes to the API unchanged.
+            // Legacy games (One Back) put their events in result; only the camera counts are added here.
             let seq: number;
             try {
-              seq = await enqueue({ patientId: h.patientId, sessionId: sid, kind: 'end', body: m.result });
+              seq = await enqueue({ patientId: h.patientId, sessionId: sid, kind: 'end', body });
             } catch (err) {
               // No IndexedDB (private mode, storage full): end directly as before the outbox; API errors go to the catch below.
               console.warn('outbox unavailable; ending session directly', err);
-              const session = await api.endSession(sid, m.result);
+              const session = await api.endSession(sid, body);
               post({ v: 1, source: 'cognicare-host', type: 'session:saved', session });
               break;
             }
@@ -192,19 +214,26 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [state, gameId, post, router, enqueueBuffer]);
+  }, [state, gameId, post, router, enqueueBuffer, stopSampler]);
 
   if (state === 'checking') return <Loading card label={msg('กำลังโหลดเกม...')} />;
   if (state === 'missing') {
     const name = t(GAMES.find((g) => g.id === gameId)?.name ?? gameId);
     return <>{fallback ?? <ComingSoon name={name} onBack={onExit} />}</>;
   }
+  if (!identity) return <CameraGate patientId={patientId} onDone={setIdentity} />;
   return (
     <>
       {exitNote && (
         <div className="cc-card cc-exitnote">
           <p role="status">{t(exitNote)}</p>
           <button type="button" className="cc-btn cc-btn-primary" onClick={onExit}>{t('กลับหน้าหลัก')}</button>
+        </div>
+      )}
+      {/* above the game, so it never covers the game's buttons; the space is kept while the camera is off */}
+      {identity.mode === 'sample' && (
+        <div className="cc-cam-slot" role="status">
+          {cameraOn && <span className="cc-cam-on"><Icon name="camera" size={24} />{t('กล้องเปิดอยู่')}</span>}
         </div>
       )}
       <iframe

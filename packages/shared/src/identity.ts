@@ -5,6 +5,11 @@ export interface IdentityView { status: IdentityStatus | null; samples: number; 
 
 export const CAMERA_SAMPLE_MS = 5000;
 export const CAMERA_MIN_SAMPLES = 6;
+/**
+ * Similarity (0..1) from which a face counts as the enrolled patient. Provisional: this is Human's recommended value;
+ * set it from the iPad test with real people (docs/superpowers/plans/2026-12-10-camera-identity.md, Task 0).
+ */
+export const CAMERA_MATCH_THRESHOLD = 0.5;
 /** Upper bound per count: the database columns are smallint. */
 export const CAMERA_MAX_SAMPLES = 32767;
 
@@ -17,6 +22,13 @@ export function emptyCounts(): IdentityCounts {
 
 export function addSample(c: IdentityCounts, r: SampleResult): IdentityCounts {
   return { ...c, samples: c.samples + 1, [r]: c[r] + 1 };
+}
+
+/** `similarity` is compared only when exactly one face is in view. */
+export function classifySample(faces: number, similarity: number | null, threshold: number): SampleResult {
+  if (faces === 0) return 'none';
+  if (faces > 1) return 'multiple';
+  return similarity !== null && similarity >= threshold ? 'match' : 'other';
 }
 
 export function finalizeCounts(c: IdentityCounts | null, fallback: Exclude<IdentityStatus, 'checked'>): IdentityCounts {
