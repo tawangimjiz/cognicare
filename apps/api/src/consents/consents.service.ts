@@ -37,6 +37,8 @@ export class ConsentsService {
       currentVersion: CURRENT_CONSENT_VERSION,
       research: await this.state(patientId, 'research'),
       researchVersion: CURRENT_RESEARCH_CONSENT_VERSION,
+      camera: await this.state(patientId, 'camera_identity'),
+      cameraVersion: CURRENT_CAMERA_CONSENT_VERSION,
     };
   }
 

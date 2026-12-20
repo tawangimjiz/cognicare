@@ -56,7 +56,9 @@ describe('EndSessionDto', () => {
       ['above smallint', counts({ samples: 40000 }), 'identity.samples must be an integer between 0 and 32767'],
       ['missing count', counts({ none: undefined }), 'identity.none must be an integer between 0 and 32767'],
       ['unknown status', counts({ status: 'weird' }), 'identity.status is not valid'],
-      ['unknown key', counts({ embedding: [0.123] }), 'identity.embedding is not allowed'],
+      ['unknown key', counts({ embedding: [0.123] }), 'identity contains an unknown field'],
+      ['unknown key with a newline', counts({ 'made-up\nkey': 1 }), 'identity contains an unknown field'],
+      ['10,000-character unknown key', counts({ ['made-up'.padEnd(10000, 'k')]: 1 }), 'identity contains an unknown field'],
       ['null', null, 'identity must be an object'],
       ['string', 'made-up', 'identity must be an object'],
       ['array', [0.123], 'identity must be an object'],
@@ -65,7 +67,7 @@ describe('EndSessionDto', () => {
       expect(errs.map((e) => e.property)).toEqual(['identity']);
       const text = Object.values(errs[0].constraints!).join();
       expect(text).toContain(message);
-      expect(text).not.toMatch(/weird|made-up|0\.123|40000|2\.5/);
+      expect(text).not.toMatch(/weird|made-up|embedding|0\.123|40000|2\.5/);
     });
   });
 });

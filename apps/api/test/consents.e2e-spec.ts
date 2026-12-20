@@ -74,6 +74,8 @@ describe('Consent API + enforcement (e2e)', () => {
   it('camera consent: own endpoints, audited, does not gate play', async () => {
     const p = await newPatient('D');
     const camera = { type: 'camera_identity', version: 'camera-v1' };
+    const status = async () => (await http().get('/api/consents/me').set(auth(p.tok)).expect(200)).body;
+    expect(await status()).toMatchObject({ camera: null, cameraVersion: 'camera-v1' });
     await http().post('/api/consents/me').set(auth(p.tok)).send({ type: 'gameplay_data', version: 'gameplay-v1' }).expect(201);
     await http().post('/api/sessions').set(auth(p.tok)).send({ gameId: 'spot', tier: 1 }).expect(201);
 
@@ -81,7 +83,9 @@ describe('Consent API + enforcement (e2e)', () => {
     await http().post('/api/consents/me').set(auth(p.tok)).send(camera).expect(201);
     const row = () => prisma.consent.findFirstOrThrow({ where: { patientId: p.id, type: 'camera_identity' } });
     expect(await row()).toMatchObject({ version: 'camera-v1', revokedAt: null });
+    expect((await status()).camera).toMatchObject({ active: true, version: 'camera-v1' });
     await http().delete('/api/consents/me/camera_identity').set(auth(p.tok)).expect(204);
+    expect(await status()).toMatchObject({ gameplay: { active: true }, camera: { active: false } });
     await http().delete('/api/consents/me/camera_identity').set(auth(p.tok)).expect(404);
     expect((await row()).revokedAt).not.toBeNull();
     const logs = await prisma.auditLog.findMany({ where: { patientId: p.id, action: { startsWith: 'consent.camera.' } }, orderBy: { id: 'asc' } });

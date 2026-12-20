@@ -34,8 +34,9 @@ export function identityProblems(c: unknown): string[] {
     const v = o[k];
     if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > CAMERA_MAX_SAMPLES) problems.push(`identity.${k} must be an integer between 0 and ${CAMERA_MAX_SAMPLES}`);
   }
-  for (const k of Object.keys(o)) {
-    if (k !== 'status' && k !== 'samples' && !(BUCKETS as readonly string[]).includes(k)) problems.push(`identity.${k} is not allowed`);
+  // one fixed message: the client chooses key names, so they must not reach responses or logs
+  if (Object.keys(o).some((k) => k !== 'status' && k !== 'samples' && !(BUCKETS as readonly string[]).includes(k))) {
+    problems.push('identity contains an unknown field');
   }
   if (problems.length) return problems;
   const n = o as unknown as IdentityCounts;

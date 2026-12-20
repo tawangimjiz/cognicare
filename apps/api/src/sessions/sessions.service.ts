@@ -36,6 +36,7 @@ function identityColumns(c: IdentityCounts) {
   };
 }
 
+/** Safe for every role: leaves the camera result out. Staff routes use toStaffSessionDto. */
 export function toSessionDto(s: any): SessionDto {
   const scores = (s.scores as any[]).map((x) => ({
     domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore as number,
@@ -46,8 +47,12 @@ export function toSessionDto(s: any): SessionDto {
     startedAt: s.startedAt.toISOString(), endedAt: s.endedAt ? s.endedAt.toISOString() : null,
     totalDurationMs: s.totalDurationMs ?? null,
     score: round2(mean(scores.map((x) => x.normalizedScore)) ?? 0), scores,
-    identity: identityView(rowIdentity(s), cameraReviewPct()),
   };
+}
+
+/** Doctor/caregiver only: adds the camera result, which a patient must never receive. */
+export function toStaffSessionDto(s: any): SessionDto {
+  return { ...toSessionDto(s), identity: identityView(rowIdentity(s), cameraReviewPct()) };
 }
 
 @Injectable()
@@ -116,13 +121,15 @@ export class SessionsService {
 
     const endedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.gameSession.update({
-        where: { id: sessionId },
+      // conditional claim: of two simultaneous ends only one finds the row still in_progress
+      const claimed = await tx.gameSession.updateMany({
+        where: { id: sessionId, status: 'in_progress' },
         data: {
           endedAt, totalDurationMs: body.totalDurationMs, status: body.status as any, ...(body.metrics ? { metrics: body.metrics as any } : {}),
           ...(body.identity ? identityColumns(body.identity) : {}),
         },
       });
+      if (claimed.count === 0) throw new ConflictException('session already ended');
       if (body.events?.length) {
         await tx.sessionEvent.createMany({
           data: body.events.map((e) => ({
@@ -169,13 +176,13 @@ export class SessionsService {
     return dto;
   }
 
-  async results(patientId: string, limit = 20): Promise<{ items: SessionDto[] }> {
+  async results(patientId: string, limit = 20, forStaff = false): Promise<{ items: SessionDto[] }> {
     const take = Math.min(100, Math.max(1, Math.trunc(limit) || 20));
     const rows = await this.prisma.gameSession.findMany({
       where: { patientId, status: 'completed', endedAt: { not: null } },
       orderBy: { endedAt: 'desc' }, take, include: sessionInclude,
     });
-    return { items: rows.map(toSessionDto) };
+    return { items: rows.map(forStaff ? toStaffSessionDto : toSessionDto) };
   }
 
   /** Rolling 7-day snapshot (today-6..today) vs previous 7 days, upserted per scored domain. */

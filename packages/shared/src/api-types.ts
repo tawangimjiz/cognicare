@@ -27,8 +27,8 @@ export interface IssueCardResponse { cardUrl: string; issuedAt: string }
 
 export type ConsentType = 'gameplay_data' | 'research' | 'camera_identity';
 export interface ConsentState { active: boolean; version: string; consentedAt: string }
-/** research is optional and independent of gameplay; it never gates play */
-export interface ConsentStatus { gameplay: ConsentState | null; currentVersion: string; research: ConsentState | null; researchVersion: string }
+/** research and camera are optional and independent of gameplay; they never gate play */
+export interface ConsentStatus { gameplay: ConsentState | null; currentVersion: string; research: ConsentState | null; researchVersion: string; camera: ConsentState | null; cameraVersion: string }
 export type ResearchDataset = 'sessions' | 'assessments';
 export interface ConsentRecord {
   id: string; type: ConsentType; version: string; consentedAt: string;
@@ -51,7 +51,7 @@ export interface SessionEventsBody { events: StreamEventInput[] }
 export interface SessionEventsResponse { accepted: number }
 export interface EndSessionBody { status: Exclude<SessionStatus, 'in_progress'>; totalDurationMs: number; scores: ScoreInput[] /*1..6*/; events?: SessionEventInput[] /*<=500*/; metrics?: Record<string, unknown> /*object, <=32KB, depth<=4*/; identity?: IdentityCounts }
 export interface SessionScoreDto { domain: DomainKey; rawScore: number; normalizedScore: number; errorRate: number | null; meanReactionTimeMs: number | null }
-export interface SessionDto { id: string; gameId: GameSlug; tier: number; status: SessionStatus; startedAt: string; endedAt: string | null; totalDurationMs: number | null; score: number /*mean normalized, 0 if none*/; scores: SessionScoreDto[]; identity: IdentityView }
+export interface SessionDto { id: string; gameId: GameSlug; tier: number; status: SessionStatus; startedAt: string; endedAt: string | null; totalDurationMs: number | null; score: number /*mean normalized, 0 if none*/; scores: SessionScoreDto[]; /** camera check result: doctor/caregiver responses only, never sent to the patient */ identity?: IdentityView }
 export interface ResultsResponse { items: SessionDto[] }
 
 export interface DomainProgress { domain: DomainKey; current: number /*avg last 7d*/; baseline: number /*avg first 7d of history*/; changePct: number; series: number[] /*30 daily values, carry-forward*/; trend: TrendDirection | null }

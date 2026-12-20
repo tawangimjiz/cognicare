@@ -150,6 +150,7 @@ describe('PatientsService.report', () => {
     expect(r.from).toBe('2026-03-25T00:00:00.000Z');
     expect(r.to).toBe('2026-03-31T00:00:00.000Z');
     expect(r.sessions).toHaveLength(1);
+    expect(r.sessions[0].identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
     expect(r.patient.id).toBe('a');
     expect(r.progress.status).toBe('stable');
   });

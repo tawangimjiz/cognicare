@@ -58,11 +58,12 @@ test('identityProblems limit of CAMERA_MAX_SAMPLES', () => {
   assert.ok(identityProblems({ status: 'checked', samples: 32768, match: 32768, other: 0, multiple: 0, none: 0 }).length > 0);
 });
 
-test('identityProblems rejects unknown keys without echoing values', () => {
-  const p = identityProblems({ ...checked(), face: [0.1, 0.2] });
-  assert.ok(p.length > 0);
-  assert.ok(p.some((m) => m.includes('face')));
-  assert.ok(!p.join(' ').includes('0.1'));
+test('identityProblems reports unknown keys once, echoing neither names nor values', () => {
+  const unknown = ['identity contains an unknown field'];
+  assert.deepEqual(identityProblems({ ...checked(), face: [0.1, 0.2] }), unknown);
+  assert.deepEqual(identityProblems({ ...checked(), a: 1, b: 2, c: 3 }), unknown);
+  assert.deepEqual(identityProblems({ ...checked(), 'line\nbreak': 1 }), unknown);
+  assert.deepEqual(identityProblems({ ...checked(), ['k'.repeat(10000)]: 1 }), unknown);
 });
 
 test('identityProblems other malformed input', () => {

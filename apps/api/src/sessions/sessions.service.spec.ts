@@ -1,10 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { SessionsService, toSessionDto } from './sessions.service';
+import { SessionsService, toSessionDto, toStaffSessionDto } from './sessions.service';
 
 const P = 'p1';
 function setup(over: any = {}) {
   const tx: any = {
-    gameSession: { update: jest.fn() },
+    gameSession: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     sessionEvent: { createMany: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     sessionScore: { createMany: jest.fn() },
   };
@@ -69,25 +69,39 @@ describe('SessionsService.end', () => {
   it('stores metrics', async () => {
     const { svc, tx } = setup();
     await svc.end(P, 's1', body({ metrics: { dPrime: 1.5 } }) as any);
-    expect(tx.gameSession.update).toHaveBeenCalledWith({ where: { id: 's1' }, data: expect.objectContaining({ metrics: { dPrime: 1.5 } }) });
+    expect(tx.gameSession.updateMany).toHaveBeenCalledWith({ where: { id: 's1', status: 'in_progress' }, data: expect.objectContaining({ metrics: { dPrime: 1.5 } }) });
   });
   it('stores only the six identity fields; none when absent', async () => {
     const counts = { status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1 };
     const { svc, tx } = setup();
     await svc.end(P, 's1', body({ identity: { ...counts, extra: 'made-up' } }) as any);
-    const { endedAt, totalDurationMs, status, ...identity } = tx.gameSession.update.mock.calls[0][0].data;
+    const { endedAt, totalDurationMs, status, ...identity } = tx.gameSession.updateMany.mock.calls[0][0].data;
     expect(identity).toEqual({
       identityStatus: 'checked', identitySamples: 10, identityMatch: 8, identityOther: 1, identityMultiple: 0, identityNone: 1,
     });
     const plain = setup();
     await plain.svc.end(P, 's1', body() as any);
-    expect(Object.keys(plain.tx.gameSession.update.mock.calls[0][0].data).sort()).toEqual(['endedAt', 'status', 'totalDurationMs']);
+    expect(Object.keys(plain.tx.gameSession.updateMany.mock.calls[0][0].data).sort()).toEqual(['endedAt', 'status', 'totalDurationMs']);
+  });
+  it('409 when a concurrent end already claimed the session; writes nothing else', async () => {
+    const { svc, tx, redis, prisma } = setup();
+    tx.gameSession.updateMany.mockResolvedValue({ count: 0 });
+    await expect(svc.end(P, 's1', body({ events: [{ type: 'click', at: '2026-01-01T00:00:01Z' }] }) as any)).rejects.toBeInstanceOf(ConflictException);
+    expect(tx.sessionEvent.createMany).not.toHaveBeenCalled();
+    expect(tx.sessionScore.createMany).not.toHaveBeenCalled();
+    expect(prisma.cognitiveTrendSnapshot.upsert).not.toHaveBeenCalled();
+    expect(redis.client.zadd).not.toHaveBeenCalled();
+  });
+  it('the response (a patient reads it) has no identity', async () => {
+    const { svc } = setup();
+    const dto = await svc.end(P, 's1', body({ identity: { status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1 } }) as any);
+    expect(dto).not.toHaveProperty('identity');
   });
   it('400 on oversized / too deep / array metrics', async () => {
     for (const metrics of [{ big: 'x'.repeat(33 * 1024) }, { a: { b: { c: { d: { e: 1 } } } } }, [1], { a: Infinity }]) {
       const { svc, tx } = setup();
       await expect(svc.end(P, 's1', body({ metrics }) as any)).rejects.toBeInstanceOf(BadRequestException);
-      expect(tx.gameSession.update).not.toHaveBeenCalled();
+      expect(tx.gameSession.updateMany).not.toHaveBeenCalled();
     }
   });
   it('404 / 403 / 409', async () => {
@@ -177,6 +191,15 @@ describe('SessionsService.results', () => {
   });
 });
 
+describe('SessionsService.results identity', () => {
+  it('is returned only when the caller asks for the staff view', async () => {
+    const { svc, prisma } = setup();
+    prisma.gameSession.findMany.mockResolvedValue([await prisma.gameSession.findUniqueOrThrow()]);
+    expect((await svc.results(P)).items[0]).not.toHaveProperty('identity');
+    expect((await svc.results(P, 20, true)).items[0].identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
+  });
+});
+
 describe('toSessionDto', () => {
   it('score is 0 with no scores and nulls pass through', () => {
     const d = toSessionDto({ id: 'a', game: { slug: 'maze' }, difficultyTier: 1, status: 'completed', startedAt: new Date(0), endedAt: null, scores: [] });
@@ -189,16 +212,17 @@ describe('toSessionDto', () => {
     const OLD = process.env.CAMERA_REVIEW_PCT;
     beforeEach(() => { delete process.env.CAMERA_REVIEW_PCT; });
     afterAll(() => { if (OLD === undefined) delete process.env.CAMERA_REVIEW_PCT; else process.env.CAMERA_REVIEW_PCT = OLD; });
+    it('is left out of the default dto', () => expect(toSessionDto(checked)).not.toHaveProperty('identity'));
     it('NULL columns (old sessions) -> empty view', () => {
       const none = { identityStatus: null, identitySamples: null, identityMatch: null, identityOther: null, identityMultiple: null, identityNone: null };
-      expect(toSessionDto({ ...base, ...none }).identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
+      expect(toStaffSessionDto({ ...base, ...none }).identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
     });
     it('checked counts -> pct; review threshold defaults to 70', () => {
-      expect(toSessionDto(checked).identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: false });
+      expect(toStaffSessionDto(checked).identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: false });
     });
     it('CAMERA_REVIEW_PCT changes the review flag, also when mapping a list', () => {
       process.env.CAMERA_REVIEW_PCT = '85';
-      expect([checked].map(toSessionDto)[0].identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: true });
+      expect([checked].map(toStaffSessionDto)[0].identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: true });
     });
   });
 });

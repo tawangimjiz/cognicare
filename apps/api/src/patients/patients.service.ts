@@ -10,7 +10,7 @@ import { ProgressService } from '../progress/progress.service';
 import { DAY, addDays, dayIndex, mean, startOfDay } from '../scoring/dates';
 import { round2 } from '../scoring/scoring';
 import { baselineSignals } from '../scoring/status';
-import { sessionInclude, toSessionDto } from '../sessions/sessions.service';
+import { sessionInclude, toSessionDto, toStaffSessionDto } from '../sessions/sessions.service';
 
 const profileInclude = {
   user: { select: { fullName: true } },
@@ -139,7 +139,7 @@ export class PatientsService {
     const label = (d: Date) => new Date(dayIndex(d) * DAY).toISOString();
     return {
       patient: await this.summary(profile, (await this.playDays14([patientId], now)).get(patientId) ?? [], now), from: label(start), to: label(end),
-      progress: await this.progress.get(patientId), sessions: rows.map(toSessionDto),
+      progress: await this.progress.get(patientId), sessions: rows.map(toStaffSessionDto),
     };
   }
 }

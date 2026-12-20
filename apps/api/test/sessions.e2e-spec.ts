@@ -4,6 +4,7 @@ import request from 'supertest';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { AppModule } from '../src/app.module';
+import { RedisService } from '../src/redis/redis.service';
 
 describe('Sessions / progress / patients (e2e, seeded DB)', () => {
   let app: INestApplication;
@@ -181,10 +182,10 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     const identity = { status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1 };
     const put = (sid: string, b: object) => http().put(`/api/sessions/${sid}`).set(auth('patient')).send(b);
 
-    it('end with valid identity stores the counts and returns the view', async () => {
+    it('end with valid identity stores the counts; the patient response has no identity', async () => {
       const sid = await startSession('spot');
       const end = await put(sid, endBody({ identity })).expect(200);
-      expect(end.body.identity).toEqual({ status: 'checked', samples: 10, matchPct: 80, review: false });
+      expect(end.body).not.toHaveProperty('identity');
       expect(await prisma.gameSession.findUniqueOrThrow({ where: { id: sid } })).toMatchObject({
         identityStatus: 'checked', identitySamples: 10, identityMatch: 8, identityOther: 1, identityMultiple: 0, identityNone: 1,
       });
@@ -193,7 +194,62 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     it('end without identity', async () => {
       const sid = await startSession('spot');
       const end = await put(sid, endBody()).expect(200);
-      expect(end.body.identity).toEqual({ status: null, samples: 0, matchPct: null, review: false });
+      expect(end.body).not.toHaveProperty('identity');
+      expect((await prisma.gameSession.findUniqueOrThrow({ where: { id: sid } })).identityStatus).toBeNull();
+    });
+
+    // results list completed sessions only, so this uses its own fictional patient instead of the demo one
+    it('doctor and caregiver see the result of a session, its patient never does', async () => {
+      const hn = `E2EID${Date.now()}`;
+      const id = (await http().post('/api/patients').set(auth('doctor')).send({ fullName: 'ทดสอบกล้อง', hn }).expect(201)).body.patientId as string;
+      try {
+        const caregiver = await prisma.user.findUniqueOrThrow({ where: { email: 'caregiver@cognicare.test' } });
+        await prisma.caregiverLink.create({ data: { caregiverId: caregiver.id, patientId: id } });
+        await http().put(`/api/patients/${id}/pin`).set(auth('doctor')).send({ pin: '1357' }).expect(204);
+        tokens.own = (await http().post('/api/auth/patient/pin').send({ hn, pin: '1357' }).expect(200)).body.accessToken;
+        await http().post('/api/consents/me').set(auth('own')).send({ type: 'gameplay_data', version: 'gameplay-v1' }).expect(201);
+        const sid = (await http().post('/api/sessions').set(auth('own')).send({ gameId: 'spot', tier: 1 }).expect(201)).body.sessionId;
+        const end = await http().put(`/api/sessions/${sid}`).set(auth('own')).send(endBody({ status: 'completed', identity })).expect(200);
+        expect(end.body).not.toHaveProperty('identity');
+
+        const view = { status: 'checked', samples: 10, matchPct: 80, review: false };
+        for (const who of ['doctor', 'caregiver']) {
+          const results = await http().get(`/api/results/${id}`).set(auth(who)).expect(200);
+          expect(results.body.items).toEqual([expect.objectContaining({ id: sid, identity: view })]);
+          const report = await http().get(`/api/report/${id}`).set(auth(who)).expect(200);
+          expect(report.body.sessions[0].identity).toEqual(view);
+          await http().get(`/api/progress/${id}`).set(auth(who)).expect(200);
+        }
+        // after the staff reads, so a response cached for them would show up here
+        const month = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 7);
+        for (const path of [
+          'results/me', `results/${id}`, 'progress/me', 'progress/me/baseline-trend', 'progress/me/difficulty-threshold',
+          `progress/me/calendar?month=${month}`, 'leaderboard/spot', 'users/me', 'auth/me',
+        ]) {
+          const r = await http().get(`/api/${path}`).set(auth('own')).expect(200);
+          expect(JSON.stringify(r.body)).not.toMatch(/identity|matchPct/i);
+        }
+        await http().get(`/api/report/${id}`).set(auth('own')).expect(403);
+      } finally {
+        await prisma.consent.deleteMany({ where: { patientId: id } });
+        await prisma.user.delete({ where: { id } });
+        await app.get(RedisService).client.zrem('lb:spot', id);
+      }
+    });
+
+    it('two simultaneous ends: one 200, one 409, scores stored once', async () => {
+      const sid = await startSession('spot');
+      // hold the row lock until both requests have read the session as in_progress, so they really overlap
+      const ends = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM game_sessions WHERE session_id = ${sid}::uuid FOR UPDATE`;
+        const both = Promise.all([put(sid, endBody({ identity })), put(sid, endBody({ identity: { ...identity, match: 1, other: 8 } }))]);
+        await new Promise((r) => setTimeout(r, 1000));
+        return { both };
+      }).then((x) => x.both);
+      expect(ends.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(await prisma.sessionScore.count({ where: { sessionId: sid, metric: { kind: 'domain_score' } } })).toBe(1);
+      const row = await prisma.gameSession.findUniqueOrThrow({ where: { id: sid } });
+      expect(row.identityMatch).toBe(ends[0].status === 200 ? 8 : 1);
     });
 
     it('malformed identity -> 400 naming the field; the session can still be ended', async () => {
@@ -201,8 +257,8 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       const bad = await put(sid, endBody({ identity: { ...identity, samples: 11 } })).expect(400);
       expect(bad.body.message).toEqual(['identity counts must add up to samples']);
       await put(sid, endBody({ identity: { ...identity, embedding: [0.123] } })).expect(400);
-      const end = await put(sid, endBody({ identity })).expect(200);
-      expect(end.body.identity.matchPct).toBe(80);
+      await put(sid, endBody({ identity })).expect(200);
+      expect(await prisma.gameSession.findUniqueOrThrow({ where: { id: sid } })).toMatchObject({ identityStatus: 'checked', identityMatch: 8 });
     });
   });
 
