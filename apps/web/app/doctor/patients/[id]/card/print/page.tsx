@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { api } from '../../../../../../lib/api';
 import { useAuth } from '../../../../../../lib/auth';
 import { cardStore } from '../../../../../../lib/card-store';
+import { useLang } from '../../../../../../lib/i18n';
 
 const PRINT_CSS = `
 @page { size: 85.6mm 54mm; margin: 0 }
@@ -27,6 +28,7 @@ const PRINT_CSS = `
 export default function PrintCardPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { t } = useLang();
   const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [svg, setSvg] = useState('');
   const [name, setName] = useState('');
@@ -49,15 +51,15 @@ export default function PrintCardPage() {
     return () => { live = false; };
   }, [url]);
 
-  const back = <Link href={`/doctor/patients/${id}/access`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 48 }}>กลับไปหน้าการเข้าระบบ</Link>;
+  const back = <Link href={`/doctor/patients/${id}/access`} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 48 }}>{t('กลับไปหน้าการเข้าระบบ')}</Link>;
   const shell = { minHeight: 0, background: 'transparent' } as const;
 
   if (url === undefined) return null;
   if (!url) {
     return (
       <div className="cc" style={shell}>
-        <h1 style={{ fontSize: 28 }}>ออกบัตรใหม่ก่อนพิมพ์</h1>
-        <p>บัตรพิมพ์ได้เฉพาะตอนออกบัตร ถ้าปิดหน้านี้ไปแล้วต้องออกบัตรใหม่</p>
+        <h1 style={{ fontSize: 28 }}>{t('ออกบัตรใหม่ก่อนพิมพ์')}</h1>
+        <p>{t('บัตรพิมพ์ได้เฉพาะตอนออกบัตร ถ้าปิดหน้านี้ไปแล้วต้องออกบัตรใหม่')}</p>
         {back}
       </div>
     );
@@ -67,19 +69,19 @@ export default function PrintCardPage() {
       <style>{PRINT_CSS}</style>
       <div className="cc-noprint" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', marginBottom: 20 }}>
         {back}
-        <button className="cc-btn cc-btn-primary" onClick={() => window.print()}>พิมพ์บัตร</button>
+        <button className="cc-btn cc-btn-primary" onClick={() => window.print()}>{t('พิมพ์บัตร')}</button>
       </div>
       <div className="cc-printcard">
         <div className="cc-printcard-top" aria-hidden="true" />
         <div className="cc-printcard-body">
-          <div className="cc-printcard-qr" role="img" aria-label="QR สำหรับเข้าระบบ" dangerouslySetInnerHTML={{ __html: svg }} />
+          <div className="cc-printcard-qr" role="img" aria-label={t('QR สำหรับเข้าระบบ')} dangerouslySetInnerHTML={{ __html: svg }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2mm' }}>
             <div style={{ fontFamily: 'var(--font-display),serif', fontWeight: 700, fontSize: '9pt' }}>CogniCare</div>
             <div style={{ fontFamily: 'var(--font-display),serif', fontWeight: 600, fontSize: '13pt', lineHeight: 1.15 }}>{name}</div>
-            <div style={{ fontSize: '8pt', lineHeight: 1.4 }}>เปิดกล้อง ส่องที่ QR แล้วแตะลิงก์เพื่อเข้าเล่น</div>
+            <div style={{ fontSize: '8pt', lineHeight: 1.4 }}>{t('เปิดกล้อง ส่องที่ QR แล้วแตะลิงก์เพื่อเข้าเล่น')}</div>
           </div>
         </div>
-        <div className="cc-printcard-foot">ใช้แทนรหัสผ่าน เก็บไว้กับตัว ถ้าบัตรหายบอกผู้ดูแลให้ยกเลิกบัตร</div>
+        <div className="cc-printcard-foot">{t('ใช้แทนรหัสผ่าน เก็บไว้กับตัว ถ้าบัตรหายบอกผู้ดูแลให้ยกเลิกบัตร')}</div>
       </div>
     </div>
   );

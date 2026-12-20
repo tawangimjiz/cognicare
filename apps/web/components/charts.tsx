@@ -1,3 +1,5 @@
+import { useLang } from '../lib/i18n';
+
 /** HTML sparklinePointsFrom */
 export function sparklinePoints(arr: number[], w: number, h: number): string {
   const max = Math.max(...arr), min = Math.min(...arr), range = max - min || 1;
@@ -26,6 +28,7 @@ const anchor = (i: number, n: number) => (n === 1 ? 'middle' : i === 0 ? 'start'
 
 /** Weekly 0-1 line chart. A null value is a gap (the line breaks), never a zero. */
 export function ThresholdLine({ points, color = 'var(--cc-ink)' }: { points: { label: string; value: number | null }[]; color?: string }) {
+  const { t } = useLang();
   const W = 600, H = 200, L = 44, R = 590, T = 10, B = 168;
   const n = points.length;
   const x = (i: number) => (n === 1 ? (L + R) / 2 : L + (i / (n - 1)) * (R - L));
@@ -39,7 +42,7 @@ export function ThresholdLine({ points, color = 'var(--cc-ink)' }: { points: { l
   const step = Math.max(1, Math.ceil(n / 6));
   const shown = points.map((p, i) => ({ p, i })).filter(({ i }) => i % step === 0);
   return (
-    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="แนวโน้มระดับความยากที่หาเจอได้สม่ำเสมอรายสัปดาห์">
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label={t('แนวโน้มระดับความยากที่หาเจอได้สม่ำเสมอรายสัปดาห์')}>
       {[0, 0.25, 0.5, 0.75, 1].map((g) => (
         <g key={g}>
           <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke={GRID} />
@@ -65,17 +68,18 @@ export function zAxisMax(series: ZSeries[], alertZ: number): number {
 
 /** Direction-adjusted z vs own baseline over time (x = time). Zero line = baseline, band = ±1 SD, dashed lines at ±alertZ; values beyond the axis are clamped and drawn hollow. */
 export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; alertZ: number; xLabel: (t: number) => string }) {
+  const { t } = useLang();
   const W = 600, H = 220, L = 40, R = 522, T = 10, B = 188;
   const all = series.flatMap((s) => s.points);
   const t0 = Math.min(...all.map((p) => p.t)), t1 = Math.max(...all.map((p) => p.t));
   const yMax = zAxisMax(series, alertZ);
-  const x = (t: number) => (t1 === t0 ? (L + R) / 2 : L + ((t - t0) / (t1 - t0)) * (R - L));
+  const x = (ms: number) => (t1 === t0 ? (L + R) / 2 : L + ((ms - t0) / (t1 - t0)) * (R - L));
   const y = (z: number) => T + ((yMax - Math.max(-yMax, Math.min(yMax, z))) / (2 * yMax)) * (B - T);
   const step = yMax > 3 ? 2 : 1;
   const ticks = Array.from({ length: Math.floor(yMax / step) * 2 + 1 }, (_, i) => -Math.floor(yMax / step) * step + i * step);
   const xTicks = t1 === t0 ? [t0] : [t0, t0 + (t1 - t0) / 2, t1];
   return (
-    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="แนวโน้มคะแนนรายด้านเทียบกับค่าฐานของตัวเอง (z-score)">
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label={t('แนวโน้มคะแนนรายด้านเทียบกับค่าฐานของตัวเอง (z-score)')}>
       <rect x={L} y={y(1)} width={R - L} height={y(-1) - y(1)} fill={BAND} />
       {ticks.map((g) => (
         <g key={g}>
@@ -90,7 +94,7 @@ export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; ale
         </g>
       ))}
       <line x1={L} y1={y(0)} x2={R} y2={y(0)} stroke="var(--cc-green)" strokeWidth="2" />
-      <text data-chart-label x={R + 6} y={y(0) + 5} fontSize={FS} fontWeight="600" fill="var(--cc-ink)">ค่าฐาน</text>
+      <text data-chart-label x={R + 6} y={y(0) + 5} fontSize={FS} fontWeight="600" fill="var(--cc-ink)">{t('ค่าฐาน')}</text>
       {series.map((s) => (
         <g key={s.label}>
           {s.points.length > 1 && <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={s.points.map((p) => `${x(p.t).toFixed(1)},${y(p.z).toFixed(1)}`).join(' ')} />}
@@ -99,7 +103,7 @@ export function ZTrendChart({ series, alertZ, xLabel }: { series: ZSeries[]; ale
             : <circle key={i} cx={x(p.t)} cy={y(p.z)} r="4" fill={s.color} stroke="#fff" strokeWidth="1.5" />)}
         </g>
       ))}
-      {xTicks.map((t, i) => <text data-chart-label key={i} x={x(t)} y="212" fontSize={FS} textAnchor={anchor(i, xTicks.length)} fill={AXIS}>{xLabel(t)}</text>)}
+      {xTicks.map((ms, i) => <text data-chart-label key={i} x={x(ms)} y="212" fontSize={FS} textAnchor={anchor(i, xTicks.length)} fill={AXIS}>{xLabel(ms)}</text>)}
     </svg>
   );
 }
@@ -115,17 +119,18 @@ export const MOCA_COLOR = 'var(--c-warning)';
  * entries of the same tool (points sorted by t). Tooltips via <title>.
  */
 export function ScoreMocaChart({ games, assessments, xLabel }: { games: { t: number; v: number; label: string }[]; assessments: MocaPoint[]; xLabel: (t: number) => string }) {
+  const { t } = useLang();
   const W = 600, H = 220, L = 40, R = 550, T = 10, B = 188;
   const ts = [...games.map((p) => p.t), ...assessments.map((p) => p.t)];
   const t0 = Math.min(...ts), t1 = Math.max(...ts);
-  const x = (t: number) => (t1 === t0 ? (L + R) / 2 : L + ((t - t0) / (t1 - t0)) * (R - L));
+  const x = (ms: number) => (t1 === t0 ? (L + R) / 2 : L + ((ms - t0) / (t1 - t0)) * (R - L));
   const y = (pct: number) => B - (Math.max(0, Math.min(100, pct)) / 100) * (B - T);
   const maxes = [...new Set(assessments.map((a) => a.maxScore))];
   const right = (g: number) => (maxes.length === 1 ? String(Math.round((g / 100) * maxes[0] * 10) / 10) : `${g}%`);
   const xTicks = t1 === t0 ? [t0] : [t0, t0 + (t1 - t0) / 2, t1];
   const GAME = 'var(--cc-ink)';
   return (
-    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label="คะแนนเกมเฉลี่ยรายวันเทียบกับคะแนนแบบประเมินทางคลินิก">
+    <svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} style={{ maxWidth: '100%' }} role="img" aria-label={t('คะแนนเกมเฉลี่ยรายวันเทียบกับคะแนนแบบประเมินทางคลินิก')}>
       {[0, 25, 50, 75, 100].map((g) => (
         <g key={g}>
           <line x1={L} y1={y(g)} x2={R} y2={y(g)} stroke={GRID} />
@@ -143,7 +148,7 @@ export function ScoreMocaChart({ games, assessments, xLabel }: { games: { t: num
         const cx = x(a.t), cy = y((a.score / a.maxScore) * 100);
         return <rect key={i} x={cx - 6} y={cy - 6} width="12" height="12" transform={`rotate(45 ${cx} ${cy})`} fill={MOCA_COLOR} stroke="#fff" strokeWidth="1.5"><title>{a.label}</title></rect>;
       })}
-      {xTicks.map((t, i) => <text data-chart-label key={i} x={x(t)} y="212" fontSize={FS} textAnchor={anchor(i, xTicks.length)} fill={AXIS}>{xLabel(t)}</text>)}
+      {xTicks.map((ms, i) => <text data-chart-label key={i} x={x(ms)} y="212" fontSize={FS} textAnchor={anchor(i, xTicks.length)} fill={AXIS}>{xLabel(ms)}</text>)}
     </svg>
   );
 }

@@ -16,6 +16,5 @@ export const relativeDay = (d: Date | string, lang: Lang = 'th'): string => pure
 /** 'YYYY-MM-DD' (a calendar date) → date in the era of the language, independent of the browser timezone. */
 export const thaiDate = (iso: string, lang: Lang = 'th'): string => pure.thaiDate(tr(lang), lang, iso);
 
-/** Use toolName; this export goes away with its last user. */
-export const TOOL_TH: Record<AssessmentTool, string> = { 'MoCA-Thai': 'MoCA-Thai', TMSE: 'TMSE', 'MMSE-Thai': 'MMSE-Thai', other: msg('อื่น ๆ') };
+const TOOL_TH: Record<AssessmentTool, string> = { 'MoCA-Thai': 'MoCA-Thai', TMSE: 'TMSE', 'MMSE-Thai': 'MMSE-Thai', other: msg('อื่น ๆ') };
 export const toolName = (tool: AssessmentTool, lang: Lang = 'th'): string => tr(lang)(TOOL_TH[tool]);

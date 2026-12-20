@@ -12,21 +12,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // A listed file that no longer holds stray Thai fails too: delete its line in the commit that converts it.
 
 // Task 2: staff pages (English goes in en/staff.json)
-const PENDING_STAFF = [
-  'app/doctor/alerts/page.tsx',
-  'app/doctor/page.tsx',
-  'app/doctor/patients/[id]/access/page.tsx',
-  'app/doctor/patients/[id]/card/print/page.tsx',
-  'app/doctor/patients/new/page.tsx',
-  'app/doctor/report/page.tsx',
-  'app/doctor/research/page.tsx',
-  'components/Settings.tsx',
-  'components/charts.tsx',
-  'components/doctor/AlertCards.tsx',
-  'components/doctor/AssessmentsPanel.tsx',
-  'components/doctor/PatientList.tsx',
-  'components/doctor/ReportView.tsx',
-];
+const PENDING_STAFF = [];
 
 // Task 3: public and patient pages (English goes in en/patient.json)
 const PENDING_PUBLIC = [];
