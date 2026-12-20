@@ -35,7 +35,7 @@ test('baseline mean 0 does not explode z (idle_count [0,0,0] then 1)', () => {
 test('sdFloorFor per metric', () => {
   assert.equal(sdFloorFor('domain_score', 'attention', 80), 5);
   const f = { idle_count: 1, idle_total_ms: 2000, vigilance_decrement: 0.05, late_miss_ratio: 0.05, oneback_accuracy: 0.05,
-    oneback_hit_rate: 0.05, oneback_false_alarm_rate: 0.05, inter_find_interval_slope: 500, oneback_mean_rt_ms: 100, oneback_d_prime: 0.25 };
+    oneback_hit_rate: 0.05, oneback_false_alarm_rate: 0.05, inter_find_interval_slope: 500, mean_find_ms: 1000, oneback_mean_rt_ms: 100, oneback_d_prime: 0.25 };
   for (const [k, v] of Object.entries(f)) assert.equal(sdFloorFor('indicator', k, 0), v, k);
   near(sdFloorFor('indicator', 'unknown', 0), 0.05);
   near(sdFloorFor('indicator', 'unknown', -50), 5);

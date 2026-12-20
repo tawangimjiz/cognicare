@@ -50,7 +50,7 @@ describe('phase2 schema (event log, metric kinds, metric_id)', () => {
     expect(Number(r.bad)).toBe(0);
   });
 
-  it('has the 10 indicator definitions with their units', async () => {
+  it('has the 11 indicator definitions with their units', async () => {
     const rows = await prisma.$queryRawUnsafe<{ slug: string; key: string; domain_id: number; unit: string; max_raw_score: number | null; description: string }[]>(
       `SELECT g.slug, m.key, m.domain_id, m.unit, m.max_raw_score, m.description FROM metric_definitions m
        JOIN games g ON g.game_id = m.game_id WHERE m.kind = 'indicator'`);
@@ -58,7 +58,7 @@ describe('phase2 schema (event log, metric kinds, metric_id)', () => {
       'oneback:2:oneback_accuracy:ratio', 'oneback:2:oneback_d_prime:z', 'oneback:2:oneback_false_alarm_rate:ratio',
       'oneback:2:oneback_hit_rate:ratio', 'oneback:2:oneback_mean_rt_ms:ms',
       'spot:1:idle_count:count', 'spot:1:idle_total_ms:ms', 'spot:1:inter_find_interval_slope:ms_per_find',
-      'spot:1:late_miss_ratio:ratio', 'spot:1:vigilance_decrement:ratio',
+      'spot:1:late_miss_ratio:ratio', 'spot:1:mean_find_ms:ms', 'spot:1:vigilance_decrement:ratio',
     ]);
     expect(rows.every((r) => r.max_raw_score === null && r.description.length > 0)).toBe(true);
   });

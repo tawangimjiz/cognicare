@@ -6,6 +6,7 @@ import { join } from 'path';
 import { CURRENT_CONSENT_VERSION, DOMAINS, GAMES } from '@cognicare/shared';
 import { importLevelSpots, readSpotsJson } from '../src/cli/spots-import';
 import { encryptHn, hashHn } from '../src/patient-auth/hn-crypto';
+import { indicatorRows, type StoredEvent } from '../src/sessions/indicators';
 
 const prisma = new PrismaClient();
 const DAYS = 49;
@@ -33,6 +34,22 @@ const value = (p: P, d: number, k: number) => {
   const t = k / (DAYS - 1);
   return clamp(p.baseline[d] + (p.current[d] - p.baseline[d]) * t + 4 * Math.sin(t * 29 * 0.7 + d));
 };
+// Fixed pseudo-random sequence (mulberry32): every run of the seed gives the same play.
+let rngState = 20261220;
+const rnd = () => {
+  rngState = (rngState + 0x6d2b79f5) | 0;
+  let x = Math.imul(rngState ^ (rngState >>> 15), 1 | rngState);
+  x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+  return ((x ^ (x >>> 14)) >>> 0) / 2 ** 32;
+};
+const shuffle = <T>(xs: T[]): T[] => {
+  for (let i = xs.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [xs[i], xs[j]] = [xs[j], xs[i]];
+  }
+  return xs;
+};
+const ONEBACK_DAYS = [1, 3, 6, 10, 13, 17, 20, 24, 27, 31, 34, 38, 41, 45, 48]; // days ago, about two a week
 
 async function main() {
   // Domains, games, levels and metric definitions come from the reference_data migration.
@@ -55,6 +72,8 @@ async function main() {
   const domId = (key: string) => DOMAINS.findIndex((d) => d.key === key) + 1;
   const metricId = new Map<string, number>(); // `${gameId}:${domainId}` -> domain_score metric_id
   for (const m of await prisma.metricDefinition.findMany({ where: { key: 'domain_score' } })) metricId.set(`${m.gameId}:${m.domainId}`, m.id);
+
+  const indicatorDefs = await prisma.metricDefinition.findMany({ where: { kind: 'indicator' } });
 
   const hash = await bcrypt.hash('password123', 10);
   const pinHash = await bcrypt.hash('2468', 10);
@@ -81,29 +100,76 @@ async function main() {
     return session;
   };
 
-  // Phase 3 demo (DEMO0001 only): spot sessions with a level and Phase 2 stream events, so the doctor report
-  // shows the difficulty threshold line. Fictional play: the patient finds spots up to `cap` (v2 difficulty) unaided.
+  // Fictional play. The events follow the round's own score and the indicators are computed from them, as when a game ends.
+  const events: any[] = [];
+  const addPlay = (s: any, slug: string, play: StoredEvent[], at: (e: StoredEvent, i: number) => number) => {
+    play.forEach((e, i) => events.push({ ...e, sessionId: s.id, occurredAt: new Date(s.startedAt.getTime() + at(e, i)) }));
+    scores.push(...indicatorRows(s, slug, indicatorDefs.filter((d) => d.gameId === s.gameId), play, s.totalDurationMs));
+  };
+
+  // Phase 3 demo (DEMO0001 only): spot sessions with a level, so the doctor report shows the difficulty threshold line.
+  // The patient finds spots up to `cap` (v2 difficulty) unaided.
   const spotsJson = readSpotsJson(join(__dirname, 'data', 'level_spots.json'));
   const spotDiffs = (tier: number) => Object.values(spotsJson.levels).find((l) => l.tier === tier)!.spots.map((s) => s.difficulty_score_v2);
   const spotLevelId = new Map((await prisma.gameLevel.findMany({ where: { gameId: gameId.spot, tier: { in: [1, 2, 3] } } })).map((l) => [l.tier, l.id]));
-  const events: any[] = [];
-  const addSpotPlay = (s: any, tier: number, cap: number, timedOut: boolean) => {
-    s.levelId = spotLevelId.get(tier);
-    s.difficultyTier = tier;
-    const ev = (tMs: number, type: string, spotId: number | null = null) =>
-      events.push({ sessionId: s.id, type, tMs, spotId, occurredAt: new Date(s.startedAt.getTime() + tMs) });
-    ev(0, 'session_start');
-    let t = 5000;
-    spotDiffs(tier).forEach((d, i) => {
-      if (d > cap) {
-        if (timedOut) { ev(t, 'tap_miss'); t += 9000; return; } // never found
-        ev(t, 'hint_used', i); t += 3000; // completed games find every spot, the hard ones with a hint
-      }
-      ev(t, 'tap_hit', i);
-      t += 8000 + i * 1500;
-      if (i === 1) { ev(t, 'tap_miss'); t += 2000; }
+  const spotEvent = (tMs: number, type: string, spotId: number | null = null, payload = {}): StoredEvent =>
+    ({ type, tMs, spotId, reactionTimeMs: null, payload });
+  const setLevel = (s: any, tier: number) => { s.levelId = spotLevelId.get(tier); s.difficultyTier = tier; };
+  /** Completed round: every spot is found (the ones above `cap` with a hint) and the round ends at the last find.
+   *  A lower attention score means more wrong taps, slower taps and more idle spans. */
+  const addSpotPlay = (s: any, attention: number, cap = 1) => {
+    const diffs = spotDiffs(s.difficultyTier);
+    const misses = Math.round((diffs.length * (100 - attention)) / attention);
+    const order = shuffle(diffs.map((_, i) => i));
+    const taps = [...shuffle([...order.slice(1), ...Array<null>(misses).fill(null)]), order[0]];
+    const idles = Math.max(0, Math.round((90 - attention) / 15 + rnd() - 0.5));
+    const idleAt = new Set(shuffle(taps.map((_, i) => i)).slice(0, idles));
+    const play = [spotEvent(0, 'session_start')];
+    let t = 0;
+    taps.forEach((spot, i) => {
+      // the game reports every gap of 10 s or more as idle, so the other gaps stay shorter
+      const gap = Math.round(idleAt.has(i) ? 10000 + rnd() * 4000 : Math.min(9500, 3500 + (100 - attention) * 50 + rnd() * 2000));
+      if (idleAt.has(i)) play.push(spotEvent(t, 'idle', null, { durationMs: gap }));
+      t += gap;
+      if (spot !== null && diffs[spot] > cap) play.push(spotEvent(t - 3000, 'hint_used', spot));
+      play.push(spotEvent(t, spot === null ? 'tap_miss' : 'tap_hit', spot));
     });
-    ev(s.totalDurationMs, 'session_end');
+    play.push(spotEvent(t, 'session_end'));
+    s.totalDurationMs = t;
+    s.endedAt = new Date(s.startedAt.getTime() + t);
+    addPlay(s, 'spot', play, (e) => e.tMs!);
+  };
+  /** Timed-out round: spots above `cap` are never found. */
+  const addTimedOutPlay = (s: any, cap: number) => {
+    const play = [spotEvent(0, 'session_start')];
+    let t = 5000;
+    spotDiffs(s.difficultyTier).forEach((d, i) => {
+      if (d > cap) { play.push(spotEvent(t, 'tap_miss')); t += 9000; return; }
+      play.push(spotEvent(t, 'tap_hit', i));
+      t += 8000 + i * 1500;
+      if (i === 1) { play.push(spotEvent(t, 'tap_miss')); t += 2000; }
+    });
+    play.push(spotEvent(s.totalDurationMs, 'session_end'));
+    addPlay(s, 'spot', play, (e) => e.tMs!);
+  };
+  /** 20 answered trials in the real game's shape (docs/unity/ONEBACK_PAYLOAD.md): more correct and faster with a higher score. */
+  const addOneBackPlay = (s: any, score: number) => {
+    const n = 20;
+    const wrong = n - Math.min(n, Math.round(n * (0.4 + 0.006 * score) + rnd() - 0.5));
+    const wrongAt = new Set(shuffle(Array.from({ length: n }, (_, i) => i)).slice(0, wrong));
+    const targetAt = new Set(shuffle(Array.from({ length: n }, (_, i) => i)).slice(0, 6));
+    const play = Array.from({ length: n }, (_, i): StoredEvent => {
+      const isTarget = targetAt.has(i);
+      const correct = !wrongAt.has(i);
+      return {
+        type: 'trial', tMs: null, spotId: null, reactionTimeMs: Math.round(900 + (100 - score) * 10 + (rnd() - 0.5) * 400),
+        payload: {
+          sequence_no: i + 1, is_practice: false, is_target: isTarget, is_lure: false, player_answer: isTarget === correct ? 'yes' : 'no',
+          outcome: isTarget ? (correct ? 'hit' : 'miss') : correct ? 'correct_rejection' : 'false_alarm',
+        },
+      };
+    });
+    addPlay(s, 'oneback', play, (_, i) => (i + 1) * 14_000);
   };
 
   for (let i = 0; i < PATIENTS.length; i++) {
@@ -142,8 +208,10 @@ async function main() {
       const start = ago === 0 ? new Date(now.getTime() - 40 * 60_000) : new Date(Y, M, D - ago, 10, 0);
       // spot is scored on complex_attention + perceptual_motor (its domain_score definitions after the Phase 4 DSM-5 re-map)
       const s = addSession(user.id, 'spot', start, { complex_attention: vals[0], perceptual_motor: vals[2] });
-      // DEMO0001: every 4th day carries a level and events; the cap (hardest spot found unaided) rises over time
-      if (i === 0 && ago % 4 === 2) addSpotPlay(s, ((ago / 2) % 3) + 1, 0.68 - (0.09 * ago) / 46, false);
+      // DEMO0001: every 4th day carries a level; the cap (hardest spot found unaided) rises over time
+      const leveled = i === 0 && ago % 4 === 2;
+      if (leveled) setLevel(s, ((ago / 2) % 3) + 1);
+      addSpotPlay(s, vals[0], leveled ? 0.68 - (0.09 * ago) / 46 : undefined);
     }
     // DEMO0001: three fictional MoCA-Thai entries so the doctor report's game/assessment overlay has points
     if (i === 0) {
@@ -160,16 +228,18 @@ async function main() {
         const start = new Date(Y, M, D - ago, 14, 0);
         const s = { id: randomUUID(), patientId: user.id, gameId: gameId.spot, difficultyTier: 3, startedAt: start, endedAt: new Date(start.getTime() + dur), totalDurationMs: dur, status: 'timed_out' };
         sessions.push(s);
-        addSpotPlay(s, 3, 0.63 - (0.09 * ago) / 46, true);
+        setLevel(s, 3);
+        addTimedOutPlay(s, 0.63 - (0.09 * ago) / 46);
       }
     }
-    // a few oneback sessions (executive_function: working memory, as the game now reports it)
-    for (const ago of [1, 3, 6]) {
-      addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), { executive_function: clamp(daily[ago][1] - 2) });
+    // oneback sessions (executive_function: working memory, as the game now reports it)
+    for (const ago of ONEBACK_DAYS) {
+      const score = clamp(daily[ago][1] - 2);
+      addOneBackPlay(addSession(user.id, 'oneback', new Date(Y, M, D - ago, 15, 0), { executive_function: score }), score);
     }
     // patient4: second session today -> goal 2/3
     if (i === 3) {
-      addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { executive_function: 70 });
+      addOneBackPlay(addSession(user.id, 'oneback', new Date(now.getTime() - 15 * 60_000), { executive_function: 70 }), 70);
     }
 
     // weekly snapshots, w = 0 is the most recent window (today-6 .. today)

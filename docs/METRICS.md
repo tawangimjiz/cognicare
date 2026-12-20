@@ -2,7 +2,7 @@
 
 ตัวชี้วัดทั้งหมดเป็น**ค่าดิบสำหรับดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย** ไม่มีค่าตัดว่าปกติหรือผิดปกติ ใช้เทียบกับค่าของผู้ป่วยคนเดียวกันในครั้งก่อน ๆ เท่านั้น
 
-ที่มา: `packages/shared/src/attention-metrics.ts` (ฟังก์ชันบริสุทธิ์ ทดสอบด้วย `node --test`) · นิยามในฐานข้อมูล: `metric_definitions` (`kind = 'indicator'`) จาก migration `20261208100000_phase2_event_log` · API คำนวณตอน `PUT /api/sessions/:id` ใน transaction เดียวกับการบันทึกคะแนนด้าน
+ที่มา: `packages/shared/src/attention-metrics.ts` (ฟังก์ชันบริสุทธิ์ ทดสอบด้วย `node --test`) · นิยามในฐานข้อมูล: `metric_definitions` (`kind = 'indicator'`) จาก migration `20261208100000_phase2_event_log` (`mean_find_ms` จาก `20261220160000_mean_find_metric`) · API คำนวณตอน `PUT /api/sessions/:id` ใน transaction เดียวกับการบันทึกคะแนนด้าน
 
 ## การเก็บค่า
 
@@ -11,6 +11,7 @@
 - คะแนนด้านแบบเดิมคือ `kind = 'domain_score'` ทุกที่ที่แสดงผลหรือคำนวณแนวโน้มต้องกรอง `kind = 'domain_score'` เพื่อไม่ให้ตัวชี้วัดปนเข้าไป
 - จับผิดภาพ: คำนวณเฉพาะ session ที่มีเหตุการณ์ชุดใหม่ที่มี `t_ms`; นับเฉพาะ `tap_hit` / `tap_miss` (ชนิดเก่า `hit` / `miss` ไม่นับ)
 - One Back: คำนวณจาก trial ใน `session:end` ดูข้อกำหนดด้านล่าง
+- เมื่อนิยามหรือเงื่อนไขเปลี่ยน ให้รัน `npm run indicators:backfill -w apps/api` หลัง migrate: คำนวณตัวชี้วัดของรอบที่จบแล้วใหม่จากเหตุการณ์ที่เก็บไว้ ลบแถวที่เงื่อนไขใหม่ไม่อนุญาต ไม่แตะคะแนนด้าน และรันซ้ำได้
 
 ## เวลาที่ใช้งานจริง (active time)
 
@@ -25,6 +26,7 @@
 | `idle_count` | `count` (ครั้ง) | จำนวนเหตุการณ์ `idle` | ไม่เคย (0 ได้) |
 | `idle_total_ms` | `ms` | ผลรวม `payload.durationMs` ของ `idle` (ตัดส่วนที่ทับช่วงพักและส่วนเกิน T ทิ้ง) | ไม่เคย (0 ได้) |
 | `late_miss_ratio` | `ratio` (สัดส่วน) | miss ในหนึ่งในสามสุดท้ายของ T / miss ทั้งหมด | T ≤ 0 หรือไม่มี miss |
+| `mean_find_ms` | `ms` | T / จำนวนจุดที่เจอ (นับ `spotId` ของ `tap_hit` ไม่ซ้ำ ไม่รวมช่วงพัก) = เวลาหาเจอต่อจุด | T ≤ 0 หรือไม่เจอจุดใดเลย |
 
 `idle`: `tMs` = เวลาเริ่มช่วงไม่ขยับ, `data.durationMs` = ความยาวทั้งช่วง (>= `idleMs` = 10 000 ms); ตัวจับหยุดนับตอนพัก
 
@@ -35,7 +37,7 @@
 | key | หน่วย | นิยาม | null (ไม่มีแถว) เมื่อ |
 |---|---|---|---|
 | `oneback_accuracy` | `ratio` (สัดส่วน) | trial ที่ตอบถูก (correct) / trial ทั้งหมด | ไม่มี trial |
-| `oneback_mean_rt_ms` | `ms` | ค่าเฉลี่ย `reactionTimeMs` ของ trial ที่ตอบถูกและมี RT | ไม่มี trial ที่ตอบถูกและมี RT |
+| `oneback_mean_rt_ms` | `ms` | ค่าเฉลี่ย `reactionTimeMs` ของ trial ที่ตอบถูกและมี RT | trial ที่ตอบถูกและมี RT น้อยกว่า 5 ข้อ (`MIN_RT_TRIALS`) |
 | `oneback_hit_rate` | `ratio` (สัดส่วน) | ตอบในข้อเป้าหมาย / ข้อเป้าหมาย | ไม่มีข้อเป้าหมาย |
 | `oneback_false_alarm_rate` | `ratio` (สัดส่วน) | ตอบในข้อไม่ใช่เป้าหมาย / ข้อไม่ใช่เป้าหมาย | ไม่มีข้อไม่ใช่เป้าหมาย |
 | `oneback_d_prime` | `z` | z(H) - z(F) ด้วย log-linear correction: H=(hit+0.5)/(target+1), F=(fa+0.5)/(nontarget+1) | ไม่มีข้อเป้าหมายหรือไม่ใช่เป้าหมาย |
@@ -88,6 +90,7 @@
 | `idle_total_ms` | 2000 | ms |
 | `vigilance_decrement`, `late_miss_ratio`, `oneback_accuracy`, `oneback_hit_rate`, `oneback_false_alarm_rate` | 0.05 | สัดส่วน 0-1 |
 | `inter_find_interval_slope` | 500 | ms ต่อลำดับการเจอ |
+| `mean_find_ms` | 1000 | ms |
 | `oneback_mean_rt_ms` | 100 | ms |
 | `oneback_d_prime` | 0.25 | d' |
 | ตัวชี้วัดอื่นที่ไม่อยู่ในตาราง | `max(0.1·|mean|, 0.05)` | - |
@@ -99,7 +102,7 @@
 ### z-score และทิศทาง
 
 - `z = (x - mean) / sd`
-- `metric_definitions.higher_is_better` บอกทิศทางที่ "ดี": คะแนนด้านทุกด้าน, `oneback_accuracy`, `oneback_hit_rate`, `oneback_d_prime` = ค่ายิ่งสูงยิ่งดี; `vigilance_decrement`, `inter_find_interval_slope`, `idle_count`, `idle_total_ms`, `late_miss_ratio`, `oneback_mean_rt_ms`, `oneback_false_alarm_rate` = ค่ายิ่งต่ำยิ่งดี
+- `metric_definitions.higher_is_better` บอกทิศทางที่ "ดี": คะแนนด้านทุกด้าน, `oneback_accuracy`, `oneback_hit_rate`, `oneback_d_prime` = ค่ายิ่งสูงยิ่งดี; `vigilance_decrement`, `inter_find_interval_slope`, `idle_count`, `idle_total_ms`, `late_miss_ratio`, `mean_find_ms`, `oneback_mean_rt_ms`, `oneback_false_alarm_rate` = ค่ายิ่งต่ำยิ่งดี
 - ระบบใช้ **z ปรับตามทิศทาง** (`zAdj = z` ถ้าสูงดี, `-z` ถ้าต่ำดี) จึง**ค่าลบ = แย่กว่าค่าฐานของตัวเองเสมอ** ค่าที่ API ส่งและกราฟแสดงคือ z แบบนี้
 
 ### กติกาแจ้งเตือน

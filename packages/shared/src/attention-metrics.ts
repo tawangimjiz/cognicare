@@ -11,7 +11,8 @@ export type SpotIndicatorKey =
   | 'inter_find_interval_slope'
   | 'idle_count'
   | 'idle_total_ms'
-  | 'late_miss_ratio';
+  | 'late_miss_ratio'
+  | 'mean_find_ms';
 
 export type OneBackIndicatorKey =
   | 'oneback_accuracy'
@@ -19,6 +20,9 @@ export type OneBackIndicatorKey =
   | 'oneback_hit_rate'
   | 'oneback_false_alarm_rate'
   | 'oneback_d_prime';
+
+/** Fewer correct answers with a time than this is too little data for a mean response time. */
+export const MIN_RT_TRIALS = 5;
 
 export interface OneBackTrial {
   isTarget: boolean;
@@ -128,6 +132,13 @@ export function lateMissRatio(events: MetricEvent[], totalDurationMs: number): n
   return misses.filter((m) => m.at >= (2 * T) / 3).length / misses.length;
 }
 
+/** Active time per distinct spot found; null when nothing was found. */
+export function meanFindMs(events: MetricEvent[], totalDurationMs: number): number | null {
+  const { T } = activeTime(events, totalDurationMs);
+  const found = new Set(events.filter((e) => e.type === 'tap_hit' && hasT(e) && isNum(e.spotId)).map((e) => e.spotId));
+  return T > 0 && found.size > 0 ? T / found.size : null;
+}
+
 export function spotIndicators(events: MetricEvent[], totalDurationMs: number): Partial<Record<SpotIndicatorKey, number>> {
   if (!events.some(hasT)) return {};
   const idle = idleStats(events, totalDurationMs);
@@ -137,6 +148,7 @@ export function spotIndicators(events: MetricEvent[], totalDurationMs: number): 
     idle_count: idle.count,
     idle_total_ms: idle.totalMs,
     late_miss_ratio: lateMissRatio(events, totalDurationMs),
+    mean_find_ms: meanFindMs(events, totalDurationMs),
   };
   return omitNulls(all);
 }
@@ -185,7 +197,7 @@ export function oneBackIndicators(trials: OneBackTrial[]): Partial<Record<OneBac
   const rts = trials.filter((t) => t.correct && t.reactionTimeMs !== null).map((t) => t.reactionTimeMs as number);
   return omitNulls<OneBackIndicatorKey>({
     oneback_accuracy: trials.length ? trials.filter((t) => t.correct).length / trials.length : null,
-    oneback_mean_rt_ms: rts.length ? rts.reduce((a, b) => a + b, 0) / rts.length : null,
+    oneback_mean_rt_ms: rts.length >= MIN_RT_TRIALS ? rts.reduce((a, b) => a + b, 0) / rts.length : null,
     oneback_hit_rate: targets.length ? hits / targets.length : null,
     oneback_false_alarm_rate: nonTargets.length ? fas / nonTargets.length : null,
     oneback_d_prime: targets.length && nonTargets.length

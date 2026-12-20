@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, gameDomainKey, identityView, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
+  DOMAINS, gameDomainKey, identityView, isValidMetrics,
   type GameSlug, type IdentityCounts, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
 } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
@@ -10,6 +10,7 @@ import { RedisService } from '../redis/redis.service';
 import { addDays, mean, startOfDay } from '../scoring/dates';
 import { normalize, round2 } from '../scoring/scoring';
 import { computeTrend } from '../scoring/trend';
+import { indicatorRows } from './indicators';
 import type { EndSessionDto, SessionEventsDto, StartSessionDto } from './dto/session.dto';
 
 const domainKey = (id: number) => DOMAINS[id - 1].key;
@@ -153,16 +154,7 @@ export class SessionsService {
         const stored = await tx.sessionEvent.findMany({
           where: { sessionId }, select: { type: true, tMs: true, spotId: true, reactionTimeMs: true, payload: true },
         });
-        const events = stored.map((e) => ({ ...e, payload: e.payload as Record<string, unknown> | null }));
-        const values: Record<string, number | undefined> = slug === 'spot'
-          ? spotIndicators(events, body.totalDurationMs)
-          : oneBackIndicators(events.map(parseOneBackTrial).filter((t): t is NonNullable<typeof t> => t !== null));
-        const rows = indicatorDefs.flatMap((def) => {
-          const v = values[def.key];
-          return v === undefined ? [] : [{
-            sessionId, gameId: session.gameId, domainId: def.domainId, metricId: def.id, rawScore: v, normalizedScore: null,
-          }];
-        });
+        const rows = indicatorRows({ id: sessionId, gameId: session.gameId }, slug, indicatorDefs, stored, body.totalDurationMs);
         if (rows.length) await tx.sessionScore.createMany({ data: rows });
       }
     });

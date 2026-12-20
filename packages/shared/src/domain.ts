@@ -55,6 +55,7 @@ export const INDICATOR_TH: Record<string, string> = {
   idle_count: 'จำนวนครั้งที่หยุดนิ่ง',
   idle_total_ms: 'เวลาหยุดนิ่งรวม',
   late_miss_ratio: 'สัดส่วนการแตะผิดช่วงท้าย',
+  mean_find_ms: 'เวลาหาเจอต่อจุด',
   oneback_accuracy: 'ความแม่นยำ One Back',
   oneback_mean_rt_ms: 'เวลาตอบสนองเฉลี่ย',
   oneback_hit_rate: 'อัตราตอบถูกเมื่อเป็นภาพซ้ำ',

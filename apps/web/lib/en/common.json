@@ -55,6 +55,7 @@
   "จำนวนครั้งที่หยุดนิ่ง": "Number of pauses",
   "เวลาหยุดนิ่งรวม": "Total pause time",
   "สัดส่วนการแตะผิดช่วงท้าย": "Share of wrong taps near the end",
+  "เวลาหาเจอต่อจุด": "Time to find each difference",
   "ความแม่นยำ One Back": "One Back accuracy",
   "เวลาตอบสนองเฉลี่ย": "Average response time",
   "อัตราตอบถูกเมื่อเป็นภาพซ้ำ": "Correct-answer rate when the picture repeats",

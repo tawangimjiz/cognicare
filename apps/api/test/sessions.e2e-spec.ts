@@ -304,6 +304,7 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       const ind = await indicators(sid);
       expect(ind.idle_count.rawScore).toBe(1);
       expect(ind.idle_total_ms.rawScore).toBe(12000);
+      expect(ind.mean_find_ms.rawScore).toBe(5000);
       expect(ind.idle_count.normalizedScore).toBeNull();
       expect(end.body.scores.map((x: any) => x.domain)).toEqual(['complex_attention']);
       expect(end.body.score).toBe(80);
@@ -329,6 +330,7 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
           trial(1, true, 'yes', 'hit', 450), trial(2, false, 'no', 'correct_rejection', 500),
           trial(3, true, 'no', 'miss', 700), trial(4, false, 'yes', 'false_alarm', 600),
           trial(5, true, null, 'omission'), trial(6, true, 'yes', 'hit', 300, true),
+          trial(7, false, 'no', 'correct_rejection', 400), trial(8, false, 'no', 'correct_rejection', 550), trial(9, true, 'yes', 'hit', 475),
         ],
       }).expect(200);
       expect(end.body.scores).toHaveLength(1);
@@ -336,9 +338,9 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
       const scores = await prisma.sessionScore.findMany({ where: { sessionId: sid }, include: { metric: true } });
       expect(scores.find((r) => r.metric.kind === 'domain_score')!.domainId).toBe(2);
       const ind = await indicators(sid);
-      expect(ind.oneback_accuracy.rawScore).toBe(0.5);
-      expect(ind.oneback_hit_rate.rawScore).toBe(0.5);
-      expect(ind.oneback_false_alarm_rate.rawScore).toBe(0.5);
+      expect(ind.oneback_accuracy.rawScore).toBeCloseTo(5 / 7, 9);
+      expect(ind.oneback_hit_rate.rawScore).toBeCloseTo(2 / 3, 9);
+      expect(ind.oneback_false_alarm_rate.rawScore).toBe(0.25);
       expect(ind.oneback_mean_rt_ms.rawScore).toBe(475);
       expect(Object.keys(ind).every((k) => k.startsWith('oneback_'))).toBe(true);
     });

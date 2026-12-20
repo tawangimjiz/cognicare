@@ -59,8 +59,9 @@ describe('Reference data from migrations only (fresh DB, no seed)', () => {
     expect(rows.map((r) => `${r.game.slug}:${r.key}`).sort()).toEqual([
       'oneback:oneback_accuracy', 'oneback:oneback_d_prime', 'oneback:oneback_false_alarm_rate', 'oneback:oneback_hit_rate',
       'oneback:oneback_mean_rt_ms', 'spot:idle_count', 'spot:idle_total_ms', 'spot:inter_find_interval_slope',
-      'spot:late_miss_ratio', 'spot:vigilance_decrement',
+      'spot:late_miss_ratio', 'spot:mean_find_ms', 'spot:vigilance_decrement',
     ]);
     expect(rows.every((r) => r.maxRawScore === null)).toBe(true);
+    expect(rows.find((r) => r.key === 'mean_find_ms')).toMatchObject({ unit: 'ms', higherIsBetter: false, domainId: 1 });
   });
 });

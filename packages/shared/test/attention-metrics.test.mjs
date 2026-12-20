@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activeTime, vigilanceDecrement, interFindIntervalSlope, idleStats, lateMissRatio,
-  spotIndicators, parseOneBackTrial, oneBackIndicators, inverseNormalCdf,
+  meanFindMs, spotIndicators, parseOneBackTrial, oneBackIndicators, inverseNormalCdf, MIN_RT_TRIALS,
 } from '../dist/index.js';
 
 const ev = (type, tMs, extra = {}) => ({ type, tMs, ...extra });
@@ -88,14 +88,27 @@ test('spotIndicators: omits null keys but keeps idle zeros', () => {
   );
 });
 
+const hit = (spotId, tMs) => ({ type: 'tap_hit', tMs, spotId });
+
+test('meanFindMs: active time over distinct spots found', () => {
+  const events = [hit(0, 10000), hit(0, 11000), hit(1, 30000), ev('session_end', 60000)];
+  assert.equal(spotIndicators(events, 99000).mean_find_ms, 30000);
+  assert.equal(spotIndicators([...events, ev('pause', 12000), ev('resume', 22000)], 99000).mean_find_ms, 25000);
+});
+
+test('meanFindMs: none when nothing was found', () => {
+  assert.equal(meanFindMs([ev('tap_miss', 1000), ev('session_end', 60000)], 60000), null);
+  assert.equal(meanFindMs([hit(0, 0)], 0), null);
+});
+
 test('spotIndicators: full set when data allows', () => {
   const events = [
-    ev('tap_hit', 1000), ev('tap_hit', 5000), ev('tap_miss', 10000), ev('tap_hit', 20000),
+    hit(0, 1000), ev('tap_hit', 5000), ev('tap_miss', 10000), ev('tap_hit', 20000),
     ev('tap_hit', 40000), ev('tap_miss', 45000), ev('tap_miss', 50000), ev('tap_miss', 55000),
     idle(12000, 11000), ev('session_end', 60000),
   ];
   assert.deepEqual(Object.keys(spotIndicators(events, 60000)).sort(), [
-    'idle_count', 'idle_total_ms', 'inter_find_interval_slope', 'late_miss_ratio', 'vigilance_decrement',
+    'idle_count', 'idle_total_ms', 'inter_find_interval_slope', 'late_miss_ratio', 'mean_find_ms', 'vigilance_decrement',
   ]);
 });
 
@@ -116,10 +129,23 @@ test('oneBackIndicators: mean RT is over correct trials with RT', () => {
   const r = oneBackIndicators([
     { isTarget: true, responded: true, correct: true, reactionTimeMs: 400 },
     { isTarget: true, responded: true, correct: true, reactionTimeMs: 600 },
+    { isTarget: false, responded: false, correct: true, reactionTimeMs: 500 },
+    { isTarget: false, responded: false, correct: true, reactionTimeMs: 450 },
+    { isTarget: false, responded: false, correct: true, reactionTimeMs: 550 },
     { isTarget: false, responded: true, correct: false, reactionTimeMs: 100 },
     { isTarget: false, responded: false, correct: true, reactionTimeMs: null },
   ]);
   assert.equal(r.oneback_mean_rt_ms, 500);
+});
+
+test('oneBackIndicators: mean RT needs MIN_RT_TRIALS correct trials with RT', () => {
+  const ok = { isTarget: false, responded: false, correct: true, reactionTimeMs: 500 };
+  const noise = [{ ...ok, correct: false, responded: true }, { ...ok, reactionTimeMs: null }];
+  assert.equal(MIN_RT_TRIALS, 5);
+  assert.equal(oneBackIndicators([...Array(5).fill(ok), ...noise]).oneback_mean_rt_ms, 500);
+  const few = oneBackIndicators([...Array(4).fill(ok), ...noise]);
+  assert.ok(!('oneback_mean_rt_ms' in few));
+  assert.ok('oneback_accuracy' in few);
 });
 
 test('oneBackIndicators: empty and one-sided inputs omit nulls', () => {
@@ -219,5 +245,5 @@ test('real 20-trial capture: only the two valid trials count', () => {
   assert.equal(r.oneback_accuracy, 0.5);
   assert.equal(r.oneback_hit_rate, 0);
   assert.equal(r.oneback_false_alarm_rate, 0);
-  assert.equal(r.oneback_mean_rt_ms, 2888);
+  assert.equal(r.oneback_mean_rt_ms, undefined); // one correct answer is too few for a mean
 });

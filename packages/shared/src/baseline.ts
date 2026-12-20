@@ -11,6 +11,7 @@ const SD_FLOORS: Record<string, number> = {
   oneback_hit_rate: 0.05,
   oneback_false_alarm_rate: 0.05,
   inter_find_interval_slope: 500,
+  mean_find_ms: 1000,
   oneback_mean_rt_ms: 100,
   oneback_d_prime: 0.25,
 };
