@@ -1,0 +1,49 @@
+export type IdentityStatus = 'checked' | 'no_consent' | 'no_template' | 'camera_unavailable';
+export type SampleResult = 'match' | 'other' | 'multiple' | 'none';
+export interface IdentityCounts { status: IdentityStatus; samples: number; match: number; other: number; multiple: number; none: number }
+export interface IdentityView { status: IdentityStatus | null; samples: number; matchPct: number | null; review: boolean }
+
+export const CAMERA_SAMPLE_MS = 5000;
+export const CAMERA_MIN_SAMPLES = 6;
+
+const STATUSES: readonly string[] = ['checked', 'no_consent', 'no_template', 'camera_unavailable'];
+const BUCKETS = ['match', 'other', 'multiple', 'none'] as const;
+
+export function emptyCounts(): IdentityCounts {
+  return { status: 'checked', samples: 0, match: 0, other: 0, multiple: 0, none: 0 };
+}
+
+export function addSample(c: IdentityCounts, r: SampleResult): IdentityCounts {
+  return { ...c, samples: c.samples + 1, [r]: c[r] + 1 };
+}
+
+export function finalizeCounts(c: IdentityCounts | null, fallback: Exclude<IdentityStatus, 'checked'>): IdentityCounts {
+  if (!c) return { ...emptyCounts(), status: fallback };
+  if (c.status === 'checked' && c.samples === 0) return { ...emptyCounts(), status: 'camera_unavailable' };
+  return c;
+}
+
+export function identityProblems(c: unknown): string[] {
+  if (typeof c !== 'object' || c === null || Array.isArray(c)) return ['identity must be an object'];
+  const o = c as Record<string, unknown>;
+  const problems: string[] = [];
+  if (typeof o.status !== 'string' || !STATUSES.includes(o.status)) problems.push('identity.status is not valid');
+  for (const k of ['samples', ...BUCKETS]) {
+    const v = o[k];
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) problems.push(`identity.${k} must be an integer >= 0`);
+  }
+  if (problems.length) return problems;
+  const n = o as unknown as IdentityCounts;
+  const sum = n.match + n.other + n.multiple + n.none;
+  if (sum !== n.samples) problems.push('identity counts must add up to samples');
+  if (n.status === 'checked' && n.samples < 1) problems.push('identity.samples must be >= 1 when status is checked');
+  if (n.status !== 'checked' && (n.samples !== 0 || sum !== 0)) problems.push('identity counts must be 0 unless status is checked');
+  return problems;
+}
+
+export function identityView(c: IdentityCounts | null, reviewPct: number): IdentityView {
+  if (!c) return { status: null, samples: 0, matchPct: null, review: false };
+  if (c.status !== 'checked' || c.samples < CAMERA_MIN_SAMPLES) return { status: c.status, samples: c.samples, matchPct: null, review: false };
+  const matchPct = Math.round((c.match / c.samples) * 1000) / 10;
+  return { status: c.status, samples: c.samples, matchPct, review: matchPct < reviewPct || c.multiple > 0 };
+}

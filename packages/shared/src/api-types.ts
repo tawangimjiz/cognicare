@@ -1,5 +1,6 @@
 import type { StreamEventType } from './game-bridge';
 import type { Baseline, ZPoint } from './baseline';
+import type { IdentityCounts, IdentityView } from './identity';
 export type Role = 'patient' | 'caregiver' | 'doctor';
 export type DomainKey = 'complex_attention' | 'executive_function' | 'perceptual_motor' | 'language' | 'learning_memory' | 'social_cognition';
 export type LegacyDomainKey = 'focus' | 'speed' | 'direction' | 'memory' | 'mood';
@@ -24,7 +25,7 @@ export interface CredentialsStatus {
 }
 export interface IssueCardResponse { cardUrl: string; issuedAt: string }
 
-export type ConsentType = 'gameplay_data' | 'research';
+export type ConsentType = 'gameplay_data' | 'research' | 'camera_identity';
 export interface ConsentState { active: boolean; version: string; consentedAt: string }
 /** research is optional and independent of gameplay; it never gates play */
 export interface ConsentStatus { gameplay: ConsentState | null; currentVersion: string; research: ConsentState | null; researchVersion: string }
@@ -48,9 +49,9 @@ export interface SessionEventInput { type: string; at: string /*ISO*/; tMs?: num
 export interface StreamEventInput { clientEventId: string; type: StreamEventType; tMs: number; x?: number; y?: number; spotId?: number; reactionTimeMs?: number; data?: Record<string, unknown> }
 export interface SessionEventsBody { events: StreamEventInput[] }
 export interface SessionEventsResponse { accepted: number }
-export interface EndSessionBody { status: Exclude<SessionStatus, 'in_progress'>; totalDurationMs: number; scores: ScoreInput[] /*1..6*/; events?: SessionEventInput[] /*<=500*/; metrics?: Record<string, unknown> /*object, <=32KB, depth<=4*/ }
+export interface EndSessionBody { status: Exclude<SessionStatus, 'in_progress'>; totalDurationMs: number; scores: ScoreInput[] /*1..6*/; events?: SessionEventInput[] /*<=500*/; metrics?: Record<string, unknown> /*object, <=32KB, depth<=4*/; identity?: IdentityCounts }
 export interface SessionScoreDto { domain: DomainKey; rawScore: number; normalizedScore: number; errorRate: number | null; meanReactionTimeMs: number | null }
-export interface SessionDto { id: string; gameId: GameSlug; tier: number; status: SessionStatus; startedAt: string; endedAt: string | null; totalDurationMs: number | null; score: number /*mean normalized, 0 if none*/; scores: SessionScoreDto[] }
+export interface SessionDto { id: string; gameId: GameSlug; tier: number; status: SessionStatus; startedAt: string; endedAt: string | null; totalDurationMs: number | null; score: number /*mean normalized, 0 if none*/; scores: SessionScoreDto[]; identity: IdentityView }
 export interface ResultsResponse { items: SessionDto[] }
 
 export interface DomainProgress { domain: DomainKey; current: number /*avg last 7d*/; baseline: number /*avg first 7d of history*/; changePct: number; series: number[] /*30 daily values, carry-forward*/; trend: TrendDirection | null }

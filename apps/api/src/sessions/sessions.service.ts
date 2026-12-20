@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, gameDomainKey, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
+  DOMAINS, gameDomainKey, identityView, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
   type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
 } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
@@ -29,6 +29,7 @@ export function toSessionDto(s: any): SessionDto {
     startedAt: s.startedAt.toISOString(), endedAt: s.endedAt ? s.endedAt.toISOString() : null,
     totalDurationMs: s.totalDurationMs ?? null,
     score: round2(mean(scores.map((x) => x.normalizedScore)) ?? 0), scores,
+    identity: identityView(null, 70),
   };
 }
 
