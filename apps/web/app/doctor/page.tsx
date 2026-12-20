@@ -10,7 +10,7 @@ import { formatDate, thaiDate, toolName } from '../../lib/format';
 import { useLang } from '../../lib/i18n';
 import { PatientList, type Filter } from '../../components/doctor/PatientList';
 import { HelpNote } from '../../components/doctor/HelpNote';
-import { AlertCards } from '../../components/doctor/AlertCards';
+import { ALERT_HELP, AlertCards } from '../../components/doctor/AlertCards';
 
 type TrendConfig = BaselineTrendResponse['config'];
 const DAY = 86_400_000;
@@ -191,7 +191,7 @@ function Home() {
           <div className="cc-calsheet-bar" aria-hidden="true" />
           <div className="cc-as">
           <HelpNote title={t('แจ้งเตือน')} label={t('คำอธิบายการแจ้งเตือน')} level={2}>
-            {cfg && t('ต่ำกว่าหรือสูงกว่าค่าฐานเกิน {z} SD ติดกัน {runs} รอบ ค่าฐานคือค่าเฉลี่ยของ {n} รอบแรกของแต่ละคน', { z: cfg.alertZ, runs: cfg.alertConsecutive, n: cfg.baselineSessions })}
+            {cfg ? <>{t('ต่ำกว่าหรือสูงกว่าค่าฐานเกิน {z} SD ติดกัน {runs} รอบ ค่าฐานคือค่าเฉลี่ยของ {n} รอบแรกของแต่ละคน', { z: cfg.alertZ, runs: cfg.alertConsecutive, n: cfg.baselineSessions })} {t('แจ้งด้วยเมื่อไม่ได้เล่น 3 วันขึ้นไป')}</> : t(ALERT_HELP)}
           </HelpNote>
           {alerts ? <AlertCards alerts={alerts.alerts} mode="summary" /> : <Loading />}
           </div>

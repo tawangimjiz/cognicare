@@ -4,7 +4,7 @@
   "{name} เล่น \"{game}\" ได้คะแนน {score} — {when}": "{name} played \"{game}\" and scored {score} — {when}",
   "ไม่ได้เล่น {n} วัน": {"one": "Not played for {n} day", "other": "Not played for {n} days"},
   "ต่ำกว่าค่าฐาน": "Below baseline",
-  "{n} คน": "{n}",
+  "{n} คน": {"one": "{n} patient", "other": "{n} patients"},
   "ไม่มีแจ้งเตือนในตอนนี้": "No alerts right now",
   "ไม่มีใครต่ำกว่าค่าฐาน": "No one is below baseline",
   "ไม่ได้เล่น 3 วันขึ้นไป": "Not played for 3+ days",
@@ -80,7 +80,7 @@
   "ยกเลิกแล้ว ใช้เข้าระบบไม่ได้": "Cancelled, cannot be used to log in",
   "ยังไม่ได้ออกบัตร": "No card issued",
   "ยินยอมแล้ว": "Consent given.",
-  "เมื่อ {date} ผู้ป่วยกดยินยอมเอง (ฉบับ {version})": "The patient agreed on {date} (version {version}).",
+  "เมื่อ {date} ผู้ป่วยกดยินยอมเอง (ฉบับ {version})": "The patient agreed in the app themselves on {date} (version {version}).",
   "เมื่อ {date} บันทึกโดย {name} ({role}) (ฉบับ {version})": "Recorded on {date} by {name} ({role}) (version {version}).",
   "ยกเลิกความยินยอมแล้ว": "Consent withdrawn.",
   "เมื่อ {date} ระบบหยุดเก็บผลการเล่น": "Game results have not been saved since {date}.",
@@ -208,8 +208,8 @@
   "แนวโน้ม 30 วันที่ผ่านมา": "Trend over the last 30 days",
   "คะแนนรายด้านรายวัน 30 วันที่ผ่านมา": "Daily domain scores over the last 30 days",
   "แสดงหรือซ่อนเส้นของแต่ละด้าน": "Show or hide the line for each domain",
-  "ระดับความยากที่หาเจอได้สม่ำเสมอ": "Difficulty level found consistently",
-  "ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย": "The highest difficulty at which the patient found at least 80% of the differences (without hints) in the last 10 rounds. Use it to follow the trend. It is not a diagnosis.",
+  "ระดับความยากที่หาเจอได้สม่ำเสมอ": "Difficulty level at which differences are found consistently",
+  "ค่าความยากสูงสุดที่ผู้ป่วยหาจุดต่างเจอได้อย่างน้อย 80% (ไม่ใช้ตัวช่วย) จาก 10 รอบล่าสุด ใช้ดูแนวโน้ม ไม่ใช่เกณฑ์วินิจฉัย": "The highest difficulty at which the patient found at least 80% of the differences (without hints) in the last 10 rounds. Use it to follow the trend. It is not a diagnostic criterion.",
   "ยังไม่มีช่วงความยากที่หาเจอได้อย่างน้อย 80% จาก 10 รอบล่าสุด": "No difficulty level yet with at least 80% found in the last 10 rounds",
   "ยังไม่มีข้อมูลพอ ต้องเล่นจับผิดภาพอย่างน้อย 3 รอบ": "Not enough data yet. At least 3 rounds of Spot the Difference are needed.",
   "รอบที่เล่น": "Rounds played",
@@ -219,5 +219,8 @@
   "ยังไม่สมบูรณ์": "Incomplete",
   "หน้าก่อนหน้า": "Previous page",
   "หน้าถัดไป": "Next page",
-  "หน้า {page} จาก {total}": "Page {page} of {total}"
+  "หน้า {page} จาก {total}": "Page {page} of {total}",
+  "วันที่เข้าเกณฑ์แจ้งเตือน": "Alert date:",
+  "แจ้งด้วยเมื่อไม่ได้เล่น 3 วันขึ้นไป": "You are also alerted when a patient has not played for 3 days or more.",
+  "แจ้งเมื่อคะแนนต่ำกว่าหรือสูงกว่าค่าฐานต่อเนื่องหลายรอบ หรือไม่ได้เล่น 3 วันขึ้นไป ค่าฐานคือค่าเฉลี่ยของรอบแรก ๆ ของแต่ละคน": "Alerts appear when scores stay below or above the baseline for several rounds in a row, or when a patient has not played for 3 days or more. The baseline is the average of each patient's first rounds."
 }

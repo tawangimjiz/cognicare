@@ -13,7 +13,7 @@ const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const TOKEN_KEY = 'cognicare.token';
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string, /** PIN lockout (423): when it ends, ISO time */ public lockedUntil?: string) {
+  constructor(public status: number, message: string, public code?: string) {
     super(message);
   }
 }
@@ -49,8 +49,7 @@ async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpt
       if (typeof window !== 'undefined' && !location.pathname.startsWith('/login')) location.assign('/login');
     }
     const m = data?.message;
-    throw new ApiError(res.status, Array.isArray(m) ? m.join(', ') : m ?? res.statusText, typeof data?.code === 'string' ? data.code : undefined,
-      typeof data?.lockedUntil === 'string' ? data.lockedUntil : undefined);
+    throw new ApiError(res.status, Array.isArray(m) ? m.join(', ') : m ?? res.statusText, typeof data?.code === 'string' ? data.code : undefined);
   }
   return data as T;
 }

@@ -538,6 +538,10 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 .cc-dh-msg{padding:20px 24px; display:flex; flex-direction:column; align-items:flex-start; gap:14px;}
 .cc-dh-msg p{margin:0;}
 .cc-dh-cols{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.9fr); gap:20px; align-items:start;}
+@media (min-width:1024px) and (max-width:1199px){
+  .cc-dh-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); grid-template-rows:auto 1fr;}
+  .cc-dh-cols > :nth-child(1){grid-area:2/1;} .cc-dh-cols > :nth-child(2){grid-area:1/2/3/3;} .cc-dh-cols > :nth-child(3){grid-area:1/1;}
+}
 @media (max-width:1023px){ .cc-dh-cols{grid-template-columns:minmax(0,1fr);} }
 .cc-dh-panel{padding:16px; display:flex; flex-direction:column; gap:10px; min-width:0;}
 .cc-chips{display:flex; flex-wrap:wrap; gap:6px;}

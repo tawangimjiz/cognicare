@@ -63,7 +63,7 @@ const english = (name) => Object.values(JSON.parse(readFileSync(join(ROOT, `apps
   .flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v)));
 
 test('English text: no diagnosis-like wording, no clinical jargon for patients', () => {
-  const hits = ['common', 'staff', 'patient', 'public'].flatMap(english).filter((s) => FORBIDDEN_EN.test(s.replace(/not a diagnosis|does not diagnose/gi, '')));
+  const hits = ['common', 'staff', 'patient', 'public'].flatMap(english).filter((s) => FORBIDDEN_EN.test(s.replace(/not a diagnosis|does not diagnose|not a diagnostic criterion/gi, '')));
   assert.deepEqual(hits, []);
   assert.deepEqual(english('patient').filter((s) => JARGON.test(s)), []);
 });

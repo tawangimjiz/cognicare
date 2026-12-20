@@ -11,10 +11,10 @@ import { PinPad } from './PinPad';
 
 type Step = 'hn' | 'pin' | 'locked' | 'scan';
 
-/** Whole minutes left, rounded like the API does for its own sentence; null without a usable time. */
-function minutesUntil(iso?: string): number | null {
-  const ms = iso ? Date.parse(iso) - Date.now() : NaN;
-  return Number.isNaN(ms) ? null : Math.max(1, Math.ceil(ms / 60_000));
+/** Minutes left, taken from the API's sentence (the tablet's clock may be wrong); null if it has none. */
+function minutesFrom(message: string): number | null {
+  const m = /(\d+) นาที/.exec(message);
+  return m ? Number(m[1]) : null;
 }
 
 export function PatientLogin() {
@@ -46,7 +46,7 @@ export function PatientLogin() {
       await loginWithPin(hn, pin);
       router.replace('/patient');
     } catch (e) {
-      if (e instanceof ApiError && e.status === 423) { setLockMinutes(minutesUntil(e.lockedUntil)); setErr(e.message); setStep('locked'); }
+      if (e instanceof ApiError && e.status === 423) { setLockMinutes(minutesFrom(e.message)); setErr(e.message); setStep('locked'); }
       else { setErr(fail(e)); setPadKey((k) => k + 1); }
       setBusy(false);
     }

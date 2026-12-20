@@ -6,7 +6,7 @@ import QRCode from 'qrcode';
 import { api } from '../../../../../../lib/api';
 import { useAuth } from '../../../../../../lib/auth';
 import { cardStore } from '../../../../../../lib/card-store';
-import { useLang } from '../../../../../../lib/i18n';
+import { msg, useLang } from '../../../../../../lib/i18n';
 
 const PRINT_CSS = `
 @page { size: 85.6mm 54mm; margin: 0 }
@@ -71,17 +71,18 @@ export default function PrintCardPage() {
         {back}
         <button className="cc-btn cc-btn-primary" onClick={() => window.print()}>{t('พิมพ์บัตร')}</button>
       </div>
-      <div className="cc-printcard">
+      {/* for the patient, so always Thai whatever language the screen is in */}
+      <div className="cc-printcard" lang="th">
         <div className="cc-printcard-top" aria-hidden="true" />
         <div className="cc-printcard-body">
           <div className="cc-printcard-qr" role="img" aria-label={t('QR สำหรับเข้าระบบ')} dangerouslySetInnerHTML={{ __html: svg }} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2mm' }}>
             <div style={{ fontFamily: 'var(--font-display),serif', fontWeight: 700, fontSize: '9pt' }}>CogniCare</div>
             <div style={{ fontFamily: 'var(--font-display),serif', fontWeight: 600, fontSize: '13pt', lineHeight: 1.15 }}>{name}</div>
-            <div style={{ fontSize: '8pt', lineHeight: 1.4 }}>{t('เปิดกล้อง ส่องที่ QR แล้วแตะลิงก์เพื่อเข้าเล่น')}</div>
+            <div style={{ fontSize: '8pt', lineHeight: 1.4 }}>{msg('เปิดกล้อง ส่องที่ QR แล้วแตะลิงก์เพื่อเข้าเล่น')}</div>
           </div>
         </div>
-        <div className="cc-printcard-foot">{t('ใช้แทนรหัสผ่าน เก็บไว้กับตัว ถ้าบัตรหายบอกผู้ดูแลให้ยกเลิกบัตร')}</div>
+        <div className="cc-printcard-foot">{msg('ใช้แทนรหัสผ่าน เก็บไว้กับตัว ถ้าบัตรหายบอกผู้ดูแลให้ยกเลิกบัตร')}</div>
       </div>
     </div>
   );
