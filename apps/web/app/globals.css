@@ -135,8 +135,7 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
   font-size:calc(18px * var(--font-scale));} /* Phase 5: body text >= 18px on the landing page too */
 
 /* landing nav: shared .dock + .glass, only layout here */
-.lp-nav .lang-switch{--ls-fg:var(--c-primary-dark);}
-.lp-nav .lang-switch button{border-radius:var(--r-pill);}
+.lp-nav .lang-switch{--ls-fg:var(--c-primary-dark);--ls-track:#E8EFFD;margin-left:auto;}
 .lp-nav .btn{white-space:nowrap;}
 .lp-nav-inner{max-width:1080px;margin:0 auto;padding:8px 8px 8px 14px;display:flex;align-items:center;gap:16px;border-radius:var(--r-pill);}
 .lp-links{display:flex;gap:2px;flex:1;justify-content:center;}
@@ -311,14 +310,26 @@ html[data-scrolled="true"] .dock::before{opacity:1;}
 }
 .cc-shell-logout:hover{border-color:var(--cc-ink);}
 @media (max-width:639px){ .cc-nav{order:3; flex-basis:100%;} }
-/* language switch: own colours, so it also works outside .cc (landing page); the ink header swaps them */
-.lang-switch{--ls-fg:#1E2B4F; --ls-bg:#FFFFFF; display:inline-flex; gap:4px; flex-shrink:0;}
-.cc-staff .cc-shell .lang-switch{--ls-fg:#FFFFFF; --ls-bg:#1E2B4F;}
-.lang-switch button{
-  font:inherit; font-size:18px; font-weight:600; min-width:48px; min-height:48px; padding:0 10px; border:2px solid var(--ls-fg); border-radius:8px;
-  background:var(--ls-bg); color:var(--ls-fg);
+/* language switch: one capsule with a thumb that slides to the chosen language. Own colours, so it also works
+   outside .cc (landing page); the ink header swaps them */
+.lang-switch{
+  --ls-fg:#1E2B4F; --ls-bg:#FFFFFF; --ls-track:#E9F1ED;
+  position:relative; display:inline-grid; grid-template-columns:60px 60px; flex-shrink:0;
+  border-radius:999px; background:var(--ls-track); box-shadow:inset 0 1px 2px rgba(30,43,79,.18);
 }
-.lang-switch button[aria-pressed="true"]{background:var(--ls-fg); color:var(--ls-bg);}
+.cc-staff .cc-shell .lang-switch{--ls-fg:#FFFFFF; --ls-bg:#1E2B4F; --ls-track:#3A4872;}
+.cc-login-head .lang-switch{--ls-track:#FFFFFF;}
+.lang-switch::before{
+  content:''; position:absolute; top:4px; bottom:4px; left:4px; width:52px; border-radius:999px;
+  background:var(--ls-fg); box-shadow:0 2px 5px rgba(30,43,79,.3); transition:transform .25s cubic-bezier(.3,.9,.4,1);
+}
+.lang-switch[data-lang="en"]::before{transform:translateX(60px);}
+.lang-switch button{
+  position:relative; font:inherit; font-size:18px; font-weight:600; min-height:48px; padding:0; border:0; border-radius:999px;
+  background:none; color:var(--ls-fg); cursor:pointer; transition:color .2s ease;
+}
+.lang-switch button[aria-pressed="true"]{color:var(--ls-bg);}
+@media (prefers-reduced-motion:reduce){ .lang-switch::before,.lang-switch button{transition:none;} }
 
 /* ---- patient shared pieces ---- */
 .cc-page{max-width:1200px; margin:0 auto; padding:32px 24px 64px; display:flex; flex-direction:column; gap:32px;}

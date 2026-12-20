@@ -37,6 +37,9 @@ const LITERALS = {
   selRow: '#E9F1ED', // .cc-dh-prow[aria-current] (selected patient row)
   band: '#D7EADF', // .cc-zbar-band (±1 SD band)
   switchInk: '#1E2B4F', // .lang-switch --ls-fg
+  switchTrack: '#E9F1ED', // .lang-switch --ls-track
+  switchTrackInk: '#3A4872', // .lang-switch --ls-track on the ink header
+  switchTrackLanding: '#E8EFFD', // .lp-nav .lang-switch --ls-track
   staffLogout: '#8F9BB8', // .cc-staff .cc-shell-logout border on ink
 };
 for (const v of Object.values(LITERALS)) {
@@ -91,11 +94,12 @@ export const PAIRS = [
   { name: 'report z-chart baseline line (green) on ±1 SD band', fg: cc.green, bg: L.band, usage: 'ui' },
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on ±1 SD band', fg: '#0E7490', bg: L.band, usage: 'ui' },
   { name: 'report z-chart series, lowest-contrast DOMAINS colour (#0E7490) on white', fg: '#0E7490', bg: L.white, usage: 'ui' },
-  // ---- language switch (.lang-switch): ink and white, swapped on the pressed button and in the staff header ----
+  // ---- language switch: label on the track, and label on the thumb (track and thumb colours swap in the ink header) ----
   { name: 'lang switch text', fg: L.switchInk, bg: L.white, usage: 'text' },
-  { name: 'lang switch border on landing bg', fg: L.switchInk, bg: c.bg, usage: 'ui' },
-  { name: 'lang switch border on cc bg (consent, login)', fg: L.switchInk, bg: cc.bg, usage: 'ui' },
-  { name: 'lang switch border on ink header', fg: L.white, bg: cc.ink, usage: 'ui' },
+  { name: 'lang switch label on track', fg: L.switchInk, bg: L.switchTrack, usage: 'text' },
+  { name: 'lang switch label on ink-header track', fg: L.white, bg: L.switchTrackInk, usage: 'text' },
+  { name: 'lang switch label on landing track', fg: c['primary-dark'], bg: L.switchTrackLanding, usage: 'text' },
+  { name: 'lang switch thumb on ink-header track', fg: L.white, bg: L.switchTrackInk, usage: 'ui' },
   // ---- legacy tokens (--c-*), still used by the landing page, login and SpotDemo ----
   { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
   { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },
