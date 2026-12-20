@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  DOMAINS, gameDomainKey, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
-  type GameSlug, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
+  DOMAINS, gameDomainKey, identityView, isValidMetrics, oneBackIndicators, parseOneBackTrial, spotIndicators,
+  type GameSlug, type IdentityCounts, type SessionDto, type SessionEventsResponse, type StartSessionResponse,
 } from '@cognicare/shared';
 import { ConsentsService } from '../consents/consents.service';
+import { cameraReviewPct } from '../env';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
 import { addDays, mean, startOfDay } from '../scoring/dates';
@@ -19,6 +20,23 @@ const domainScoresOnly = { metric: { kind: 'domain_score' } } as const;
 
 export const sessionInclude = { game: { select: { slug: true } }, scores: { where: domainScoresOnly } } as const;
 
+function rowIdentity(s: any): IdentityCounts | null {
+  if (!s.identityStatus) return null;
+  return {
+    status: s.identityStatus, samples: s.identitySamples, match: s.identityMatch, other: s.identityOther,
+    multiple: s.identityMultiple, none: s.identityNone,
+  };
+}
+
+/** Copies the six known fields only, so nothing else a client sends can reach the database. */
+function identityColumns(c: IdentityCounts) {
+  return {
+    identityStatus: c.status, identitySamples: c.samples, identityMatch: c.match, identityOther: c.other,
+    identityMultiple: c.multiple, identityNone: c.none,
+  };
+}
+
+/** Safe for every role: leaves the camera result out. Staff routes use toStaffSessionDto. */
 export function toSessionDto(s: any): SessionDto {
   const scores = (s.scores as any[]).map((x) => ({
     domain: domainKey(x.domainId), rawScore: x.rawScore, normalizedScore: x.normalizedScore as number,
@@ -30,6 +48,11 @@ export function toSessionDto(s: any): SessionDto {
     totalDurationMs: s.totalDurationMs ?? null,
     score: round2(mean(scores.map((x) => x.normalizedScore)) ?? 0), scores,
   };
+}
+
+/** Doctor/caregiver only: adds the camera result, which a patient must never receive. */
+export function toStaffSessionDto(s: any): SessionDto {
+  return { ...toSessionDto(s), identity: identityView(rowIdentity(s), cameraReviewPct()) };
 }
 
 @Injectable()
@@ -98,10 +121,15 @@ export class SessionsService {
 
     const endedAt = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.gameSession.update({
-        where: { id: sessionId },
-        data: { endedAt, totalDurationMs: body.totalDurationMs, status: body.status as any, ...(body.metrics ? { metrics: body.metrics as any } : {}) },
+      // conditional claim: of two simultaneous ends only one finds the row still in_progress
+      const claimed = await tx.gameSession.updateMany({
+        where: { id: sessionId, status: 'in_progress' },
+        data: {
+          endedAt, totalDurationMs: body.totalDurationMs, status: body.status as any, ...(body.metrics ? { metrics: body.metrics as any } : {}),
+          ...(body.identity ? identityColumns(body.identity) : {}),
+        },
       });
+      if (claimed.count === 0) throw new ConflictException('session already ended');
       if (body.events?.length) {
         await tx.sessionEvent.createMany({
           data: body.events.map((e) => ({
@@ -148,13 +176,13 @@ export class SessionsService {
     return dto;
   }
 
-  async results(patientId: string, limit = 20): Promise<{ items: SessionDto[] }> {
+  async results(patientId: string, limit = 20, forStaff = false): Promise<{ items: SessionDto[] }> {
     const take = Math.min(100, Math.max(1, Math.trunc(limit) || 20));
     const rows = await this.prisma.gameSession.findMany({
       where: { patientId, status: 'completed', endedAt: { not: null } },
       orderBy: { endedAt: 'desc' }, take, include: sessionInclude,
     });
-    return { items: rows.map(toSessionDto) };
+    return { items: rows.map(forStaff ? toStaffSessionDto : toSessionDto) };
   }
 
   /** Rolling 7-day snapshot (today-6..today) vs previous 7 days, upserted per scored domain. */

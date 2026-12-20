@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
+import { CURRENT_CAMERA_CONSENT_VERSION, CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import { ConsentsService } from './consents.service';
 
 const P = 'p1';
@@ -39,9 +39,10 @@ describe('ConsentsService.hasActive', () => {
 });
 
 describe('ConsentsService.statusFor', () => {
-  it('null gameplay and research when none', async () =>
+  it('null gameplay, research and camera when none', async () =>
     expect(await setup(null).svc.statusFor(P)).toEqual({
       gameplay: null, currentVersion: CURRENT_CONSENT_VERSION, research: null, researchVersion: CURRENT_RESEARCH_CONSENT_VERSION,
+      camera: null, cameraVersion: CURRENT_CAMERA_CONSENT_VERSION,
     }));
   it('reports research separately', async () => {
     const { svc, prisma } = setup(null);
@@ -50,6 +51,14 @@ describe('ConsentsService.statusFor', () => {
     const s = await svc.statusFor(P);
     expect(s.gameplay).toBeNull();
     expect(s.research).toEqual({ active: true, version: CURRENT_RESEARCH_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });
+  });
+  it.each([['granted', null, true], ['revoked', new Date('2026-02-01T00:00:00Z'), false]])('reports camera %s separately', async (_n, revokedAt, active) => {
+    const { svc, prisma } = setup(null);
+    prisma.consent.findFirst.mockImplementation(async ({ where }: any) =>
+      where.type === 'camera_identity' ? row({ type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION, revokedAt }) : null);
+    const s = await svc.statusFor(P);
+    expect(s).toMatchObject({ gameplay: null, research: null });
+    expect(s.camera).toEqual({ active, version: CURRENT_CAMERA_CONSENT_VERSION, consentedAt: '2026-01-01T00:00:00.000Z' });
   });
   it('reports active flag', async () => {
     const s = await setup(row({ revokedAt: new Date() })).svc.statusFor(P);
@@ -119,6 +128,23 @@ describe('ConsentsService research consent', () => {
     expect(prisma.consent.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { type: 'research' }, orderBy: { consentedAt: 'desc' },
     }));
+  });
+});
+
+describe('ConsentsService camera consent', () => {
+  it('grants only the camera version and audits it separately', async () => {
+    const { svc, prisma, audit } = setup(null);
+    await expect(svc.grant(patient, P, 'camera_identity', CURRENT_CONSENT_VERSION)).rejects.toBeInstanceOf(BadRequestException);
+    await svc.grant(patient, P, 'camera_identity', CURRENT_CAMERA_CONSENT_VERSION);
+    expect(prisma.consent.create).toHaveBeenCalledWith({
+      data: { patientId: P, type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION, consentedById: P },
+    });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.camera.granted', patientId: P }));
+  });
+  it('revoke audits the camera revoke', async () => {
+    const { svc, audit } = setup(row({ type: 'camera_identity', version: CURRENT_CAMERA_CONSENT_VERSION }));
+    await svc.revoke(patient, P, 'camera_identity');
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'consent.camera.revoked' }));
   });
 });
 

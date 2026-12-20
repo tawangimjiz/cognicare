@@ -35,6 +35,41 @@ describe('EndSessionDto', () => {
     expect(validateSync(plainToInstance(EndSessionDto, end({ totalDurationMs: 'x' })), opts)).not.toEqual([]);
     expect(validateSync(plainToInstance(EndSessionDto, end({ totalDurationMs: -5 })), opts)).not.toEqual([]);
   });
+
+  describe('identity', () => {
+    const counts = (over: Record<string, unknown> = {}) => ({ status: 'checked', samples: 10, match: 8, other: 1, multiple: 0, none: 1, ...over });
+    const zeros = { samples: 0, match: 0, other: 0, multiple: 0, none: 0 };
+    const errors = (identity: unknown) => validateSync(plainToInstance(EndSessionDto, end({ identity })), opts);
+
+    it.each([
+      ['checked', counts()],
+      ['no_consent', { status: 'no_consent', ...zeros }],
+      ['camera_unavailable', { status: 'camera_unavailable', ...zeros }],
+    ])('accepts valid %s counts', (_n, identity) => expect(errors(identity)).toEqual([]));
+
+    it.each<[string, unknown, string]>([
+      ['sum differs from samples', counts({ samples: 11 }), 'identity counts must add up to samples'],
+      ['checked without samples', counts(zeros), 'identity.samples must be >= 1 when status is checked'],
+      ['counts without a check', counts({ status: 'no_consent' }), 'identity counts must be 0 unless status is checked'],
+      ['negative', counts({ match: -1 }), 'identity.match must be an integer between 0 and 32767'],
+      ['fraction', counts({ match: 2.5 }), 'identity.match must be an integer between 0 and 32767'],
+      ['above smallint', counts({ samples: 40000 }), 'identity.samples must be an integer between 0 and 32767'],
+      ['missing count', counts({ none: undefined }), 'identity.none must be an integer between 0 and 32767'],
+      ['unknown status', counts({ status: 'weird' }), 'identity.status is not valid'],
+      ['unknown key', counts({ embedding: [0.123] }), 'identity contains an unknown field'],
+      ['unknown key with a newline', counts({ 'made-up\nkey': 1 }), 'identity contains an unknown field'],
+      ['10,000-character unknown key', counts({ ['made-up'.padEnd(10000, 'k')]: 1 }), 'identity contains an unknown field'],
+      ['null', null, 'identity must be an object'],
+      ['string', 'made-up', 'identity must be an object'],
+      ['array', [0.123], 'identity must be an object'],
+    ])('rejects %s, naming fields only', (_n, identity, message) => {
+      const errs = errors(identity);
+      expect(errs.map((e) => e.property)).toEqual(['identity']);
+      const text = Object.values(errs[0].constraints!).join();
+      expect(text).toContain(message);
+      expect(text).not.toMatch(/weird|made-up|embedding|0\.123|40000|2\.5/);
+    });
+  });
 });
 
 describe('StreamEventDto', () => {

@@ -1,15 +1,16 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import {
-  CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION, type ConsentRecord, type ConsentState, type ConsentStatus, type ConsentType, type Role,
+  CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION, CURRENT_CAMERA_CONSENT_VERSION, type ConsentRecord, type ConsentState, type ConsentStatus, type ConsentType, type Role,
 } from '@cognicare/shared';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../auth/auth.types';
 import { PrismaService } from '../prisma/prisma.service';
 
-const VERSION: Record<ConsentType, string> = { gameplay_data: CURRENT_CONSENT_VERSION, research: CURRENT_RESEARCH_CONSENT_VERSION };
+const VERSION: Record<ConsentType, string> = { gameplay_data: CURRENT_CONSENT_VERSION, research: CURRENT_RESEARCH_CONSENT_VERSION, camera_identity: CURRENT_CAMERA_CONSENT_VERSION };
 const ACTIONS = {
   gameplay_data: { granted: 'consent.granted', revoked: 'consent.revoked' },
   research: { granted: 'consent.research.granted', revoked: 'consent.research.revoked' },
+  camera_identity: { granted: 'consent.camera.granted', revoked: 'consent.camera.revoked' },
 } as const;
 
 @Injectable()
@@ -36,6 +37,8 @@ export class ConsentsService {
       currentVersion: CURRENT_CONSENT_VERSION,
       research: await this.state(patientId, 'research'),
       researchVersion: CURRENT_RESEARCH_CONSENT_VERSION,
+      camera: await this.state(patientId, 'camera_identity'),
+      cameraVersion: CURRENT_CAMERA_CONSENT_VERSION,
     };
   }
 

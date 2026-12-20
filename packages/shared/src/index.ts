@@ -6,3 +6,4 @@ export * from './outbox';
 export * from './attention-metrics';
 export * from './spot-difficulty';
 export * from './baseline';
+export * from './identity';

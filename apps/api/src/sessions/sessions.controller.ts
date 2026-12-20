@@ -43,6 +43,6 @@ export class SessionsController {
     if (user.role !== 'patient') {
       await this.audit.log({ actor: user, action: 'patient.view.results', patientId: pid, ip: req?.ip ?? null });
     }
-    return this.sessions.results(pid, limit ? Number(limit) : 20);
+    return this.sessions.results(pid, limit ? Number(limit) : 20, user.role !== 'patient');
   }
 }
