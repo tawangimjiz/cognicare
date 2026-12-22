@@ -52,14 +52,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.setProperty('--font-scale', user?.settings?.largeText ? '1.15' : '1');
   }, [user]);
 
-  // glass bars thicken once the page scrolls (HTML syncScrolled)
-  useEffect(() => {
-    const sync = () => document.documentElement.setAttribute('data-scrolled', window.scrollY > 8 ? 'true' : 'false');
-    sync();
-    window.addEventListener('scroll', sync, { passive: true });
-    return () => window.removeEventListener('scroll', sync);
-  }, []);
-
   const login = useCallback(async (email: string, password: string, allowed?: Role[]) => {
     setOutboxUser(null); // before the token changes
     const r = await api.login({ email, password });

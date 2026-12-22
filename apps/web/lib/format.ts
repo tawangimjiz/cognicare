@@ -18,3 +18,14 @@ export const thaiDate = (iso: string, lang: Lang = 'th'): string => pure.thaiDat
 
 const TOOL_TH: Record<AssessmentTool, string> = { 'MoCA-Thai': 'MoCA-Thai', TMSE: 'TMSE', 'MMSE-Thai': 'MMSE-Thai', other: msg('อื่น ๆ') };
 export const toolName = (tool: AssessmentTool, lang: Lang = 'th'): string => tr(lang)(TOOL_TH[tool]);
+
+/** Today's sheet in Asia/Bangkok: day number, weekday, month/year (Buddhist era in Thai, Gregorian in English), and the greeting by hour. */
+export function bangkokToday(lang: Lang, now = new Date()) {
+  const parts = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'th-TH-u-ca-buddhist', {
+    timeZone: 'Asia/Bangkok', day: 'numeric', weekday: 'long', month: 'long', year: 'numeric', hour: 'numeric', hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  const hour = Number(get('hour'));
+  const greeting = hour < 12 ? msg('สวัสดีตอนเช้า {name}') : hour < 17 ? msg('สวัสดีตอนบ่าย {name}') : msg('สวัสดีตอนเย็น {name}');
+  return { day: get('day'), weekday: get('weekday'), monthYear: `${get('month')} ${get('year')}`, greeting };
+}

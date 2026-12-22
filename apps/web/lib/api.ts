@@ -11,6 +11,7 @@ export type { ActivityDto };
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const TOKEN_KEY = 'cognicare.token';
+const EXPIRED_KEY = 'cognicare.expired';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) {
@@ -23,10 +24,13 @@ export const tokenStore = {
   get: (): string | null => {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   },
-  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } },
+  set: (t: string) => { try { localStorage.setItem(TOKEN_KEY, t); sessionStorage.removeItem(EXPIRED_KEY); } catch { /* ignore */ } },
   // Every sign-out path (logout, 401, role mismatch) goes through here, so card URLs go with the token.
   clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } cardStore.clearAll(); },
 };
+
+/** Set when the server ended a sign-in by itself, so the login page can say why the person is there. Cleared by the next sign-in. */
+export const signedOutByServer = (): boolean => { try { return sessionStorage.getItem(EXPIRED_KEY) !== null; } catch { return false; } };
 
 type ReqOpts = { noRedirect?: boolean; signal?: AbortSignal };
 
@@ -46,7 +50,11 @@ async function req<T>(method: string, path: string, body?: unknown, opts: ReqOpt
   if (!res.ok) {
     if (res.status === 401 && !opts.noRedirect) {
       tokenStore.clear();
-      if (typeof window !== 'undefined' && !location.pathname.startsWith('/login')) location.assign('/login');
+      // the public front page stays open: an old sign-in there is nothing to interrupt
+      if (typeof window !== 'undefined' && location.pathname !== '/' && !location.pathname.startsWith('/login')) {
+        try { sessionStorage.setItem(EXPIRED_KEY, '1'); } catch { /* ignore */ }
+        location.assign(location.pathname.startsWith('/doctor') ? '/login?role=doctor' : '/login');
+      }
     }
     const m = data?.message;
     throw new ApiError(res.status, Array.isArray(m) ? m.join(', ') : m ?? res.statusText, typeof data?.code === 'string' ? data.code : undefined);

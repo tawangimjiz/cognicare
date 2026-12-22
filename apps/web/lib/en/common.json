@@ -107,5 +107,6 @@
   "ลิงก์อาจพิมพ์ผิด หรือหน้านี้ถูกย้ายไปแล้ว": "The link may be mistyped, or the page may have moved.",
   "กลับหน้าแรก": "Back to the home page",
   "ยินยอมให้ใช้กล้องตรวจว่าเป็นผู้เล่นตัวจริง": "Agreed to the camera checking that the right person is playing",
-  "ยกเลิกความยินยอมใช้กล้อง": "Withdrew consent for the camera"
+  "ยกเลิกความยินยอมใช้กล้อง": "Withdrew consent for the camera",
+  "หมดเวลาการเข้าสู่ระบบ กรุณาเข้าใหม่ รายการล่าสุดอาจยังไม่ได้บันทึก": "Your sign-in has ended. Please sign in again. Your last change may not have been saved."
 }

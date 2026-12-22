@@ -33,7 +33,6 @@ const LITERALS = {
   lockedBg: '#EEF3F0', // .cc-badge-locked
   streakLabel: '#D5DCEA', // .cc-rw-streak-label on ink
   white: '#FFFFFF',
-  blueLabel: '#DCE7FC', // .lp-aud-btn.primary small, .lp-cta p on --c-primary
   selRow: '#E9F1ED', // .cc-ov-row:hover, .cc-as-row:hover
   band: '#D7EADF', // BAND in charts.tsx, .cc-rp-band (±1 SD band)
   warnBg: '#FDF3E4', // .cc-status[data-warn]
@@ -41,7 +40,6 @@ const LITERALS = {
   switchInk: '#1E2B4F', // .lang-switch --ls-fg
   switchTrack: '#E9F1ED', // .lang-switch --ls-track
   switchTrackInk: '#3A4872', // .lang-switch --ls-track on the ink header
-  switchTrackLanding: '#E8EFFD', // .lp-nav .lang-switch --ls-track
   staffLogout: '#8F9BB8', // .cc-staff .cc-shell-logout border on ink
 };
 for (const v of Object.values(LITERALS)) {
@@ -108,9 +106,8 @@ export const PAIRS = [
   { name: 'lang switch text', fg: L.switchInk, bg: L.white, usage: 'text' },
   { name: 'lang switch label on track', fg: L.switchInk, bg: L.switchTrack, usage: 'text' },
   { name: 'lang switch label on ink-header track', fg: L.white, bg: L.switchTrackInk, usage: 'text' },
-  { name: 'lang switch label on landing track', fg: c['primary-dark'], bg: L.switchTrackLanding, usage: 'text' },
   { name: 'lang switch thumb on ink-header track', fg: L.white, bg: L.switchTrackInk, usage: 'ui' },
-  // ---- legacy tokens (--c-*), still used by the landing page, login and SpotDemo ----
+  // ---- legacy tokens (--c-*), still used by SpotDemo ----
   { name: 'c text on bg', fg: c.text, bg: c.bg, usage: 'text' },
   { name: 'c text on card', fg: c.text, bg: c.card, usage: 'text' },
   { name: 'c text on subtle', fg: c.text, bg: c.subtle, usage: 'text' },
@@ -124,7 +121,6 @@ export const PAIRS = [
   { name: 'c white on primary-dark', fg: L.white, bg: c['primary-dark'], usage: 'text' },
   { name: 'c primary-dark on primary-light', fg: c['primary-dark'], bg: c['primary-light'], usage: 'text' },
   { name: 'c primary-dark on white', fg: c['primary-dark'], bg: L.white, usage: 'text' },
-  { name: 'c blue label on primary', fg: L.blueLabel, bg: c.primary, usage: 'text' },
   { name: 'c danger on danger-bg', fg: c.danger, bg: c['danger-bg'], usage: 'text' },
   { name: 'c danger on white', fg: c.danger, bg: L.white, usage: 'text' },
   { name: 'c danger on bg (SpotDemo low-time timer)', fg: c.danger, bg: c.bg, usage: 'text' },

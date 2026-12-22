@@ -7,21 +7,10 @@ import type { GameDto, ProgressResponse, SessionDto } from '@cognicare/shared';
 import { GameList } from '../../components/patient/GameList';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { relativeDay } from '../../lib/format';
-import { msg, useLang, type Lang } from '../../lib/i18n';
+import { bangkokToday, relativeDay } from '../../lib/format';
+import { msg, useLang } from '../../lib/i18n';
 
 const domainTh = (k: string | null) => DOMAINS.find((d) => d.key === k)?.th ?? msg('ยังไม่มีข้อมูล');
-
-/** Today's sheet in Asia/Bangkok: day number, weekday, month/year (Buddhist era in Thai, Gregorian in English), and the greeting by hour. */
-function bangkokToday(lang: Lang, now = new Date()) {
-  const parts = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'th-TH-u-ca-buddhist', {
-    timeZone: 'Asia/Bangkok', day: 'numeric', weekday: 'long', month: 'long', year: 'numeric', hour: 'numeric', hourCycle: 'h23',
-  }).formatToParts(now);
-  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
-  const hour = Number(get('hour'));
-  const greeting = hour < 12 ? msg('สวัสดีตอนเช้า {name}') : hour < 17 ? msg('สวัสดีตอนบ่าย {name}') : msg('สวัสดีตอนเย็น {name}');
-  return { day: get('day'), weekday: get('weekday'), monthYear: `${get('month')} ${get('year')}`, greeting };
-}
 
 export default function PatientHome() {
   const { user } = useAuth();

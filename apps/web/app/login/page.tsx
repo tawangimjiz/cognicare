@@ -2,6 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { signedOutByServer } from '../../lib/api';
 import { homeFor, useAuth } from '../../lib/auth';
 import { msg, useLang } from '../../lib/i18n';
 import { LangSwitch } from '../../components/LangSwitch';
@@ -18,6 +19,8 @@ function LoginTabs() {
   const { t } = useLang();
   const [tab, setTab] = useState<Tab>(params.get('role') === 'doctor' ? 'staff' : 'patient');
 
+  const [expired, setExpired] = useState(false);
+  useEffect(() => setExpired(signedOutByServer()), []);
   useEffect(() => {
     if (!loading && user) router.replace(homeFor(user.role));
   }, [loading, user, router]);
@@ -30,6 +33,7 @@ function LoginTabs() {
       <header className="cc-login-head"><Link href="/" className="cc-login-brand">CogniCare</Link><LangSwitch /></header>
       <main className="cc-login-main">
         <div className="cc-sheet">
+          {expired && <p role="status" className="cc-login-note">{t('หมดเวลาการเข้าสู่ระบบ กรุณาเข้าใหม่ รายการล่าสุดอาจยังไม่ได้บันทึก')}</p>}
           <div role="tablist" aria-label={t('ใช้งานในฐานะ')} className="cc-tabs">
             {tabs.map(([k, label]) => (
               <button key={k} type="button" role="tab" className="cc-tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(label)}</button>
