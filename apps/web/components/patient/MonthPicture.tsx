@@ -283,7 +283,8 @@ export function MonthPicture({ month, daysInMonth, today, openDays }: { month: n
         <div className="cc-mp-tiles" aria-hidden="true">
           {Array.from({ length: rows * 7 }, (_, i) => {
             const day = i + 1;
-            if (day > daysInMonth) return <span key={day} className="cc-mp-tile cc-mp-rest" />;
+            // cells after the last day are not days: plain paper, opened with the rest once the whole month is open
+            if (day > daysInMonth) return <span key={day} className={open === daysInMonth ? "cc-mp-tile cc-mp-open" : "cc-mp-tile cc-mp-rest"} />;
             if (!openDays.has(day)) return <span key={day} className={day === today ? 'cc-mp-tile cc-mp-today' : 'cc-mp-tile'}>{day}</span>;
             // today's tile was opened by today's games: its paper lifts away once when the page opens
             return <span key={day} className="cc-mp-tile cc-mp-open">{day === today && <span className="cc-mp-lift">{day}</span>}</span>;

@@ -366,7 +366,7 @@ a{color:var(--c-primary);}
 .cc-mp-today{color:var(--cc-red); box-shadow:inset 0 0 0 3px var(--cc-red);}
 .cc-mp-open,.cc-mp-rest{box-shadow:none;}
 .cc-mp-open{background:transparent;}
-.cc-mp-rest{background:#fff;}
+.cc-mp-rest{background:#F7F1E3;}
 .cc-mp-lift{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#F7F1E3; color:var(--cc-red); box-shadow:inset 0 0 0 3px var(--cc-red); transform-origin:0 0; animation:cc-mp-lift 1.6s ease-in .5s forwards;}
 @keyframes cc-mp-lift{ to{opacity:0; transform:translateY(-14%) rotate(-8deg) scale(.94);} }
 @media (prefers-reduced-motion:reduce){ .cc-mp-lift{display:none;} }
