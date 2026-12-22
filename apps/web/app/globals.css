@@ -667,8 +667,8 @@ a{color:var(--c-primary);}
 .lp-nav,.lp-main,.lp-footer{max-width:1200px; margin:0 auto; padding:0 24px;}
 .lp-nav{display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding-top:16px; padding-bottom:16px;}
 .lp-nav .lang-switch{--ls-track:#FFFFFF;}
-.lp-nav nav{display:flex; flex:1; justify-content:flex-end; gap:4px;}
-.lp-nav nav a{display:inline-flex; align-items:center; min-height:48px; padding:0 12px;}
+.lp-nav nav{display:flex; flex-wrap:wrap; flex:1; justify-content:flex-end; gap:4px;}
+.lp-nav nav a{display:inline-flex; align-items:center; min-height:48px; padding:0 12px; white-space:nowrap;}
 .lp-brand{display:inline-flex; align-items:center; gap:10px; min-height:48px; font-family:var(--font-display),serif; font-weight:700; font-size:24px;}
 .lp-mark{width:28px; height:32px; background:#fff; border:1px solid var(--cc-soft); border-top:9px solid var(--cc-red); border-radius:3px 3px 6px 6px; box-sizing:border-box;}
 .lp-main{display:flex; flex-direction:column; gap:28px;}
@@ -711,6 +711,10 @@ a{color:var(--c-primary);}
   .lp-hero{padding:16px 0 20px;}
   .lp-steps > div,.lp-steps > div:first-child{padding:16px 0;}
   .lp-steps > div + div{border-left:0; border-top:1px solid var(--cc-bg);}
+}
+@media (min-width:640px) and (max-width:899px){
+  .lp-nav nav{order:3; flex-basis:100%; justify-content:flex-start;}
+  .lp-nav .lang-switch{margin-left:auto;}
 }
 @media (max-width:639px){
   .lp-nav nav{display:none;}

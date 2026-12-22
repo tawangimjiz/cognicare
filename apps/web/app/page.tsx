@@ -45,6 +45,15 @@ const PRINCIPLES = [
 ];
 
 /** Today's leaf of the calendar with the games on it. The date is filled in after loading, so the prebuilt page never shows an old day. */
+const SIGNS = [
+  msg('ลืมเรื่องที่เพิ่งคุยหรือเพิ่งเกิดขึ้นบ่อยกว่าเดิม'),
+  msg('ถามเรื่องเดิมซ้ำ หรือเล่าเรื่องเดิมซ้ำในวันเดียวกัน'),
+  msg('วางของแล้วหาไม่เจอบ่อยขึ้น'),
+  msg('นึกคำหรือชื่อคนที่คุ้นเคยไม่ออกบ่อยขึ้น'),
+  msg('หลงทาง หรือสับสนทิศทางในที่ที่เคยไปเป็นประจำ'),
+  msg('จัดการเรื่องที่เคยทำได้คล่องยากขึ้น เช่น จ่ายบิล กินยาตามเวลา'),
+];
+
 function TodaySheet() {
   const { t, lang } = useLang();
   const [now, setNow] = useState<Date | null>(null);
@@ -77,7 +86,7 @@ export default function Landing() {
       <header className="lp-nav">
         <span className="lp-brand"><span className="lp-mark" aria-hidden="true" />CogniCare</span>
         <nav aria-label={t('ส่วนของหน้า')}>
-          <a href="#what">{t('MCI คืออะไร')}</a><a href="#platform">{t('แพลตฟอร์มของเรา')}</a>
+          <a href="#what">{t('MCI คืออะไร')}</a><a href="#signs">{t('ควรพบแพทย์เมื่อไร')}</a><a href="#platform">{t('แพลตฟอร์มของเรา')}</a>
         </nav>
         <LangSwitch />
         <Link href="/login" className="cc-btn cc-btn-primary">{t('เข้าสู่ระบบ')}</Link>
@@ -105,6 +114,13 @@ export default function Landing() {
           </div>
           <h3>{t('สิ่งที่ CogniCare ทำ')}</h3>
           <ul className="lp-checks">{WHAT_IT_DOES.map((x) => <li key={x}><Icon name="check" size={22} /><span>{t(x)}</span></li>)}</ul>
+        </section>
+
+        <section id="signs" className="cc-card lp-section">
+          <h2>{t('สัญญาณที่ควรปรึกษาแพทย์')}</h2>
+          <p className="lp-text">{t('ความจำเปลี่ยนไปบ้างตามวัยเป็นเรื่องปกติ แต่ถ้าสังเกตเห็นอาการเหล่านี้หลายข้อ และเป็นมากขึ้นเรื่อย ๆ ในช่วงหลายเดือน ควรพบแพทย์')}</p>
+          <ul className="lp-checks">{SIGNS.map((x) => <li key={x}><Icon name="eye" size={22} /><span>{t(x)}</span></li>)}</ul>
+          <p className="lp-text">{t('รายการนี้ไม่ใช่แบบทดสอบและบอกไม่ได้ว่าเป็น MCI หรือไม่ การตรวจคัดกรองต้องทำโดยแพทย์ ซึ่งจะใช้แบบประเมินมาตรฐาน เช่น MoCA และตรวจหาสาเหตุอื่นที่รักษาได้ เช่น ภาวะซึมเศร้า การขาดวิตามิน หรือผลข้างเคียงจากยา')}</p>
         </section>
 
         <section id="platform" className="cc-card lp-section">

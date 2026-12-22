@@ -241,5 +241,15 @@
   "เครื่องนี้จะเก็บข้อมูลใบหน้าของคุณเป็นตัวเลข จนกว่าคุณจะลบ ไม่เก็บรูป และไม่ส่งรูปหรือข้อมูลใบหน้าออกจากเครื่อง": "This device keeps your face data as numbers until you delete it. No pictures are kept. Pictures and face data never leave this device.",
   "ระบบส่งเฉพาะจำนวนครั้งที่ตรวจ ว่าเจอหน้าคุณ หน้าคนอื่น หลายคน หรือไม่เจอใคร แพทย์และผู้ดูแลของคุณจะเห็นผลนี้": "Only counts are sent: how often the camera saw your face, another face, several people, or no one. Your doctor and caregivers can see this result.",
   "ไม่ใช้กล้องก็เล่นได้ตามปกติ เลิกใช้และลบข้อมูลใบหน้าในเครื่องนี้ได้ที่หน้าตั้งค่า ผลที่ส่งไปแล้วจะยังอยู่": "You can play as usual without the camera. You can stop and delete the face data on this device in Settings. Results already sent will remain.",
-  "กำลังใจจาก {name}": "A message from {name}"
+  "กำลังใจจาก {name}": "A message from {name}",
+  "ลืมเรื่องที่เพิ่งคุยหรือเพิ่งเกิดขึ้นบ่อยกว่าเดิม": "Forgetting recent conversations or events more often than before",
+  "ถามเรื่องเดิมซ้ำ หรือเล่าเรื่องเดิมซ้ำในวันเดียวกัน": "Asking the same question or telling the same story again on the same day",
+  "วางของแล้วหาไม่เจอบ่อยขึ้น": "Misplacing things more often",
+  "นึกคำหรือชื่อคนที่คุ้นเคยไม่ออกบ่อยขึ้น": "Struggling more often to find words or recall familiar names",
+  "หลงทาง หรือสับสนทิศทางในที่ที่เคยไปเป็นประจำ": "Getting lost or confused about directions in familiar places",
+  "จัดการเรื่องที่เคยทำได้คล่องยากขึ้น เช่น จ่ายบิล กินยาตามเวลา": "Finding it harder to handle things that used to be easy, such as paying bills or taking medicine on time",
+  "สัญญาณที่ควรปรึกษาแพทย์": "Signs to talk to a doctor about",
+  "ความจำเปลี่ยนไปบ้างตามวัยเป็นเรื่องปกติ แต่ถ้าสังเกตเห็นอาการเหล่านี้หลายข้อ และเป็นมากขึ้นเรื่อย ๆ ในช่วงหลายเดือน ควรพบแพทย์": "Some change in memory with age is normal. If you notice several of these signs, and they get worse over several months, see a doctor.",
+  "รายการนี้ไม่ใช่แบบทดสอบและบอกไม่ได้ว่าเป็น MCI หรือไม่ การตรวจคัดกรองต้องทำโดยแพทย์ ซึ่งจะใช้แบบประเมินมาตรฐาน เช่น MoCA และตรวจหาสาเหตุอื่นที่รักษาได้ เช่น ภาวะซึมเศร้า การขาดวิตามิน หรือผลข้างเคียงจากยา": "This list is not a test and cannot tell whether someone has MCI. Screening is done by a doctor, who uses a standard assessment such as MoCA and checks for other treatable causes such as depression, vitamin deficiency or medicine side effects.",
+  "ควรพบแพทย์เมื่อไร": "When to see a doctor"
 }
