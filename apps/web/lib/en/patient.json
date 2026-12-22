@@ -241,5 +241,8 @@
   "เครื่องนี้จะเก็บข้อมูลใบหน้าของคุณเป็นตัวเลข จนกว่าคุณจะลบ ไม่เก็บรูป และไม่ส่งรูปหรือข้อมูลใบหน้าออกจากเครื่อง": "This device keeps your face data as numbers until you delete it. No pictures are kept. Pictures and face data never leave this device.",
   "ระบบส่งเฉพาะจำนวนครั้งที่ตรวจ ว่าเจอหน้าคุณ หน้าคนอื่น หลายคน หรือไม่เจอใคร แพทย์และผู้ดูแลของคุณจะเห็นผลนี้": "Only counts are sent: how often the camera saw your face, another face, several people, or no one. Your doctor and caregivers can see this result.",
   "ไม่ใช้กล้องก็เล่นได้ตามปกติ เลิกใช้และลบข้อมูลใบหน้าในเครื่องนี้ได้ที่หน้าตั้งค่า ผลที่ส่งไปแล้วจะยังอยู่": "You can play as usual without the camera. You can stop and delete the face data on this device in Settings. Results already sent will remain.",
-  "กำลังใจจาก {name}": "A message from {name}"
+  "กำลังใจจาก {name}": "A message from {name}",
+  "คุณเข้าสู่ระบบอยู่ในชื่อ {name}": "You are signed in as {name}",
+  "ใช้ต่อในชื่อนี้": "Continue as this person",
+  "ออกจากระบบ แล้วเข้าบัญชีอื่น": "Sign out and use another account"
 }
