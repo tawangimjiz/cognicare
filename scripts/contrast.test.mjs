@@ -41,6 +41,8 @@ const LITERALS = {
   switchTrack: '#E9F1ED', // .lang-switch --ls-track
   switchTrackInk: '#3A4872', // .lang-switch --ls-track on the ink header
   staffLogout: '#8F9BB8', // .cc-staff .cc-shell-logout border on ink
+  tilePaper: '#F7F1E3', // .cc-mp-tile (closed tile of the month's picture)
+  tileEdge: '#DCCFB4', // .cc-mp-tile inset edge
 };
 for (const v of Object.values(LITERALS)) {
   if (v !== '#FFFFFF') assert.ok(CSS.toUpperCase().includes(v), `literal ${v} no longer in globals.css; update LITERALS`);
@@ -74,6 +76,11 @@ export const PAIRS = [
   { name: 'cc switch on: green track on white', fg: cc.green, bg: L.white, usage: 'ui' },
   { name: 'cc locked badge ring on locked bg', fg: cc.line, bg: L.lockedBg, usage: 'decorative', reason: 'locked-badge ring; badge label and state are conveyed in text' },
   { name: 'cc soft hairlines on white', fg: cc.soft, bg: L.white, usage: 'decorative', reason: 'dividers/borders of buttons that carry their own text label' },
+  { name: 'cc ink day number on closed picture tile', fg: cc.ink, bg: L.tilePaper, usage: 'text' },
+  { name: 'cc red today number on closed picture tile', fg: cc.red, bg: L.tilePaper, usage: 'text' },
+  { name: 'cc red today ring on closed picture tile', fg: cc.red, bg: L.tilePaper, usage: 'ui' },
+  { name: 'cc closed picture tile edge on paper', fg: L.tileEdge, bg: L.tilePaper, usage: 'decorative', reason: 'seams between paper tiles; each tile carries its day number' },
+  { name: 'cc closed picture tile (paper) on white card', fg: L.tilePaper, bg: L.white, usage: 'decorative', reason: 'the picture is decorative; progress is in the caption and the text alternative' },
   { name: 'camera oval on its darkened surround (60% ink over a white picture)', fg: L.white, bg: '#787F95', usage: 'ui' },
   // ---- .cc-staff (doctor home) ----
   { name: 'staff ink on selected row', fg: cc.ink, bg: L.selRow, usage: 'text' },

@@ -2,8 +2,8 @@ import { ProgressService } from './progress.service';
 
 const NOW = new Date('2026-03-31T12:00:00Z');
 const at = (daysAgo: number) => new Date(NOW.getTime() - daysAgo * 86400000);
-const sess = (daysAgo: number, scores: [number, number][], ms = 120000) => ({
-  startedAt: at(daysAgo), totalDurationMs: ms, scores: scores.map(([domainId, normalizedScore]) => ({ domainId, normalizedScore })),
+const sess = (daysAgo: number, scores: [number, number][], ms = 120000, slug = 'spot') => ({
+  startedAt: at(daysAgo), totalDurationMs: ms, game: { slug }, scores: scores.map(([domainId, normalizedScore]) => ({ domainId, normalizedScore })),
 });
 
 // metric definitions + score rows as returned by the baselineTrend query (already chronological)
@@ -35,6 +35,23 @@ describe('ProgressService.compute', () => {
     expect(r.sparkline).toEqual([0, 0, 0, 0, 0, 0, 0]);
     expect(r.today).toEqual({ score: 0, scoreChangePct: null, minutes: 0, games: 0 });
     expect(r.domains[0].trend).toBeNull();
+    expect(r.badgeStats).toEqual({ spotSessions: 0, onebackSessions: 0, gamesTried: [], fullGoalDays: 0, bestStreak: 0, totalMinutes: 0 });
+  });
+
+  it('badgeStats: counts per game, full-goal days by Bangkok day, best streak, whole minutes', async () => {
+    const play = (daysAgo: number, n: number, slug = 'spot') => Array.from({ length: n }, () => sess(daysAgo, [], 120000, slug));
+    const lateNight = { ...sess(3, []), startedAt: new Date(at(3).getTime() + 5.5 * 3600000) }; // 17:30Z = 00:30 next day in Bangkok
+    const { svc, prisma } = setup([
+      ...[20, 19, 18, 17].flatMap((d) => play(d, 1)), // 4 days in a row, long ago
+      ...play(5, 2, 'oneback'), ...play(5, 1), // full: 3 games, two games
+      ...play(4, 2),
+      ...play(2, 2), lateNight, // full only when the late-night game counts on its Bangkok day
+      ...play(0, 2), sess(0, [], 150000), // full; 30 s extra
+    ]);
+    const r = await svc.compute('p', NOW);
+    expect(prisma.gameSession.findMany.mock.calls[0][0].select.game).toEqual({ select: { slug: true } });
+    expect(r.badgeStats).toEqual({ spotSessions: 13, onebackSessions: 2, gamesTried: ['spot', 'oneback'], fullGoalDays: 3, bestStreak: 4, totalMinutes: 30 });
+    expect(r.streakDays).toBe(1);
   });
 
   it('reads only domain scores (indicators excluded)', async () => {

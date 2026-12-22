@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   DOMAINS, type DomainKey, type CalendarResponse, type DifficultyThresholdResponse, spotResults, weeklyThresholdSeries, type SpotAttempt,
   type DomainProgress, type ProgressResponse, type BaselineTrendMetric, type BaselineTrendResponse, type GameSlug,
-  computeBaseline, sdFloorFor, zScore,
+  computeBaseline, sdFloorFor, zScore, DAILY_GOAL, GAMES,
 } from '@cognicare/shared';
 import { trendConfig } from '../env';
 import { PrismaService } from '../prisma/prisma.service';
@@ -115,7 +115,7 @@ export class ProgressService {
       this.prisma.gameSession.findMany({
         where: { patientId, status: 'completed' },
         orderBy: { startedAt: 'asc' },
-        select: { startedAt: true, totalDurationMs: true, scores: { where: { metric: { kind: 'domain_score' } }, select: { domainId: true, normalizedScore: true } } },
+        select: { startedAt: true, totalDurationMs: true, game: { select: { slug: true } }, scores: { where: { metric: { kind: 'domain_score' } }, select: { domainId: true, normalizedScore: true } } },
       }),
       this.baselineTrend(patientId),
     ]);
@@ -159,6 +159,16 @@ export class ProgressService {
     const days = new Set(sessions.map(dayOf));
     let streakDays = 0;
     for (let k = days.has(today) ? today : today - 1; days.has(k); k--) streakDays++;
+    const perDay = new Map<number, number>();
+    for (const s of sessions) perDay.set(dayOf(s), (perDay.get(dayOf(s)) ?? 0) + 1);
+    let bestStreak = 0;
+    for (const d of days) {
+      if (days.has(d - 1)) continue; // count each run once, from its first day
+      let n = 1;
+      while (days.has(d + n)) n++;
+      bestStreak = Math.max(bestStreak, n);
+    }
+    const played = (slug: GameSlug) => sessions.filter((s) => s.game.slug === slug).length;
 
     const withData = domains.filter((d) => d.current > 0);
     const rank = [...withData].sort((a, b) => b.current - a.current);
@@ -176,6 +186,13 @@ export class ProgressService {
       best: (rank[0]?.domain as DomainKey) ?? null,
       weakest: (rank.length > 1 ? rank[rank.length - 1].domain : null) as DomainKey | null,
       lastSessionAt: last ? last.startedAt.toISOString() : null,
+      badgeStats: {
+        spotSessions: played('spot'), onebackSessions: played('oneback'),
+        gamesTried: GAMES.filter((g) => played(g.id) > 0).map((g) => g.id),
+        fullGoalDays: [...perDay.values()].filter((n) => n >= DAILY_GOAL).length,
+        bestStreak,
+        totalMinutes: Math.floor(sessions.reduce((a, s) => a + (s.totalDurationMs ?? 0), 0) / 60000),
+      },
     };
   }
 }

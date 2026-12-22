@@ -62,6 +62,15 @@ export interface ProgressResponse {
   today: { score: number; scoreChangePct: number | null; minutes: number; games: number };
   streakDays: number; totalSessions: number;
   best: DomainKey | null; weakest: DomainKey | null; lastSessionAt: string | null;
+  badgeStats: BadgeStats;
+}
+/** Cumulative or best values from completed sessions, so a badge once earned stays earned. */
+export interface BadgeStats {
+  spotSessions: number; onebackSessions: number;
+  gamesTried: GameSlug[];               // GAMES order
+  fullGoalDays: number;                 // Bangkok days with >= DAILY_GOAL completed sessions (the calendar's rule)
+  bestStreak: number;                   // longest run of consecutive days with >= 1 completed session
+  totalMinutes: number;                 // whole minutes, rounded down
 }
 export interface CalendarDay { date: string /*YYYY-MM-DD, Asia/Bangkok*/; games: number }
 export interface CalendarResponse { month: string /*YYYY-MM*/; days: CalendarDay[] /*only days with >=1 completed session, ascending*/ }

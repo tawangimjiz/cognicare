@@ -1,6 +1,6 @@
 import { CURRENT_CAMERA_CONSENT_VERSION, CURRENT_CONSENT_VERSION, CURRENT_RESEARCH_CONSENT_VERSION } from '@cognicare/shared';
 import type {
-  ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
+  ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
   AssessmentDto, AuditEntry, CheerDto, MyCheer, ResearchDataset, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
@@ -86,7 +86,6 @@ export const api = {
   patients: (f: { status?: PatientStatus; q?: string } = {}) => req<PatientSummary[]>('GET', `/patients${qs(f)}`),
   alerts: () => req<AlertsResponse>('GET', '/alerts'),
   report: (userId: string, f: { from?: string; to?: string } = {}) => req<ReportResponse>('GET', `/report/${userId}${qs(f)}`),
-  leaderboard: (gameId: GameSlug) => req<LeaderboardResponse>('GET', `/leaderboard/${gameId}`),
   patientPinLogin: (hn: string, pin: string) => req<AuthResponse>('POST', '/auth/patient/pin', { hn, pin }, { noRedirect: true }),
   patientCardLogin: (token: string) => req<AuthResponse>('POST', '/auth/patient/card', { token }, { noRedirect: true }),
   credentials: (id: string) => req<CredentialsStatus>('GET', `/patients/${id}/credentials`),

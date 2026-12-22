@@ -320,16 +320,15 @@ a{color:var(--c-primary);}
 .cc-rw-today{margin:18px 0 0; font-weight:600;}
 .cc-rw-empty{margin:8px 0 0; font-weight:600;}
 .cc-rw-side{flex:5 1 320px; min-width:0; display:flex; flex-direction:column; gap:16px;}
+.cc-rw-sum{display:flex; flex-direction:column; gap:16px;}
 .cc-rw-streak{background:var(--cc-ink); color:#fff; border-radius:14px; padding:24px 28px;}
 .cc-rw-streak-label{font-size:18px; color:#D5DCEA;}
 .cc-rw-streak-num{font-size:64px; line-height:1.1;}
 .cc-rw-facts{margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); overflow:hidden;}
 /* same divider trick as .cc-statstrip: edge lines are clipped by the card */
 .cc-rw-facts > div{padding:18px 22px; min-width:0; box-shadow:-1px 0 0 var(--cc-bg), 0 -1px 0 var(--cc-bg);}
-.cc-rw-facts-wide{grid-column:1 / -1;}
 .cc-rw-facts dt{color:var(--cc-muted); font-size:18px;}
 .cc-rw-facts dd{margin:0; font-size:32px; line-height:1.3;}
-.cc-rw-facts-sub{font-family:var(--font-body),sans-serif; font-weight:400; font-size:18px; color:var(--cc-muted);}
 .cc-rw-h2{margin:0 0 16px;}
 .cc-badges{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:12px;}
 .cc-badge{background:#fff; border-radius:14px; padding:20px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:6px; --ring:#A8700C;}
@@ -351,6 +350,28 @@ a{color:var(--c-primary);}
   .cc-badges{grid-template-columns:repeat(2,minmax(0,1fr));}
   .cc-badge{padding:16px 12px;}
 }
+
+/* ---- patient rewards: the month's picture (one tile per day; a day that reached the goal opens its tile) ---- */
+.cc-mp{padding:20px clamp(16px,3vw,24px) 22px;}
+.cc-mp-title{font-size:26px; line-height:1.2; margin:0;}
+.cc-mp-name{margin:2px 0 14px; color:var(--cc-muted); font-size:18px;}
+.cc-mp-pic{position:relative; width:100%; border-radius:10px; overflow:hidden; background:#fff;}
+.cc-mp-pic > svg{position:absolute; inset:0; width:100%; height:100%; display:block;}
+.cc-mp-tiles{position:absolute; inset:0; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-auto-rows:1fr;}
+.cc-mp-tile{
+  position:relative; min-width:0; display:flex; align-items:center; justify-content:center;
+  background:#F7F1E3; color:var(--cc-ink); box-shadow:inset 0 0 0 1px #DCCFB4;
+  font-family:var(--font-display),serif; font-weight:600; font-size:clamp(18px,2vw,22px); line-height:1;
+}
+.cc-mp-today{color:var(--cc-red); box-shadow:inset 0 0 0 3px var(--cc-red);}
+.cc-mp-open,.cc-mp-rest{box-shadow:none;}
+.cc-mp-open{background:transparent;}
+.cc-mp-rest{background:#fff;}
+.cc-mp-lift{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#F7F1E3; color:var(--cc-red); box-shadow:inset 0 0 0 3px var(--cc-red); transform-origin:0 0; animation:cc-mp-lift 1.6s ease-in .5s forwards;}
+@keyframes cc-mp-lift{ to{opacity:0; transform:translateY(-14%) rotate(-8deg) scale(.94);} }
+@media (prefers-reduced-motion:reduce){ .cc-mp-lift{display:none;} }
+.cc-mp-caption{margin:12px 0 0; font-weight:600;}
+.cc-mp-hint{margin:4px 0 0; color:var(--cc-muted); font-size:18px;}
 
 /* ---- patient games hub, game page, settings ---- */
 .cc-hub{display:flex; flex-direction:column; gap:12px;}

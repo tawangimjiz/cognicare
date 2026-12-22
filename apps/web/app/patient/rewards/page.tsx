@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loading } from '../../../components/Loading';
 import { DAILY_GOAL } from '@cognicare/shared';
-import type { CalendarResponse, LeaderboardResponse, ProgressResponse } from '@cognicare/shared';
+import type { CalendarResponse, ProgressResponse } from '@cognicare/shared';
+import { MonthPicture } from '../../../components/patient/MonthPicture';
 import { api } from '../../../lib/api';
 import { msg, useLang, type Lang } from '../../../lib/i18n';
 import { badgesFor } from '../../../lib/rewards';
@@ -20,6 +21,7 @@ function bangkokMonth(lang: Lang, now = new Date()) {
   const get = (type: Intl.DateTimeFormatPartTypes) => shown.find((p) => p.type === type)?.value ?? '';
   return {
     key: `${y}-${String(m).padStart(2, '0')}`,
+    month: m,
     today: num('day'),
     monthName: get('month'),
     monthYear: `${get('month')} ${get('year')}`,
@@ -32,14 +34,13 @@ export default function Rewards() {
   const { t, lang } = useLang();
   const month = bangkokMonth(lang); // every render, so a tablet left open past midnight moves to the new day/month
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
-  const [lb, setLb] = useState<LeaderboardResponse | null>(null);
   const [cal, setCal] = useState<CalendarResponse | null>(null);
   const [error, setError] = useState(false);
 
   const load = useCallback(() => {
     setError(false);
-    Promise.all([api.progress('me'), api.leaderboard('spot'), api.calendar('me', month.key)])
-      .then(([p, l, c]) => { setProgress(p); setLb(l); setCal(c); })
+    Promise.all([api.progress('me'), api.calendar('me', month.key)])
+      .then(([p, c]) => { setProgress(p); setCal(c); })
       .catch(() => setError(true));
   }, [month.key]);
   useEffect(load, [load]);
@@ -58,6 +59,7 @@ export default function Rewards() {
   const earned = badges.filter((b) => !b.locked).length;
   const gamesOn = new Map(cal.days.map((d) => [Number(d.date.slice(8, 10)), d.games]));
   const todayGames = gamesOn.get(month.today) ?? 0;
+  const fullDays = new Set([...gamesOn].filter(([, games]) => games >= DAILY_GOAL).map(([day]) => day));
 
   const cells: { day: number | null }[] = [
     ...Array.from({ length: month.firstWeekday }, () => ({ day: null })),
@@ -122,22 +124,19 @@ export default function Rewards() {
           </div>
         </section>
 
-        <section className="cc-rw-side" aria-label={t('สรุป')}>
-          <div className="cc-rw-streak">
-            <div className="cc-rw-streak-label">{t('เล่นต่อเนื่อง')}</div>
-            <div className="cc-display cc-rw-streak-num">{t('{n} วัน', { n: progress.streakDays })}</div>
-          </div>
-          <dl className="cc-card cc-rw-facts">
-            <div><dt>{t('รางวัลที่ได้')}</dt><dd className="cc-display">{t('{earned} จาก {total}', { earned, total: badges.length })}</dd></div>
-            <div><dt>{t('เล่นสะสม')}</dt><dd className="cc-display">{t('{n} ครั้ง', { n: progress.totalSessions })}</dd></div>
-            {lb?.me && (
-              <div className="cc-rw-facts-wide">
-                <dt>{t('อันดับในเกมจับผิดภาพ')}</dt>
-                <dd className="cc-display">{t('อันดับ {rank}', { rank: lb.me.rank })} <span className="cc-rw-facts-sub">{t('{n} คะแนน', { n: Math.round(lb.me.score) })}</span></dd>
-              </div>
-            )}
-          </dl>
-        </section>
+        <div className="cc-rw-side">
+          <MonthPicture month={month.month} daysInMonth={month.daysInMonth} today={month.today} openDays={fullDays} />
+          <section className="cc-rw-sum" aria-label={t('สรุป')}>
+            <div className="cc-rw-streak">
+              <div className="cc-rw-streak-label">{t('เล่นต่อเนื่อง')}</div>
+              <div className="cc-display cc-rw-streak-num">{t('{n} วัน', { n: progress.streakDays })}</div>
+            </div>
+            <dl className="cc-card cc-rw-facts">
+              <div><dt>{t('รางวัลที่ได้')}</dt><dd className="cc-display">{t('{earned} จาก {total}', { earned, total: badges.length })}</dd></div>
+              <div><dt>{t('เล่นสะสม')}</dt><dd className="cc-display">{t('{n} ครั้ง', { n: progress.totalSessions })}</dd></div>
+            </dl>
+          </section>
+        </div>
       </div>
 
       <section aria-labelledby="badges">
@@ -147,7 +146,7 @@ export default function Rewards() {
             <li key={b.label} className={b.locked ? 'cc-badge cc-badge-locked' : 'cc-badge'}>
               <span className="cc-badge-mark" aria-hidden="true">{t(b.mark)}</span>
               <span className="cc-badge-label">{t(b.label)}</span>
-              <span className="cc-badge-desc">{t(b.desc)}</span>
+              <span className="cc-badge-desc">{t(b.desc, { goal: DAILY_GOAL })}</span>
               {b.locked ? <span className="cc-badge-desc">{t('ยังไม่ได้')}</span> : <span className="sr-only">{t('ได้แล้ว')}</span>}
             </li>
           ))}
