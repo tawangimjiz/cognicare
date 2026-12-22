@@ -14,11 +14,12 @@ const FLAGS: Record<string, { value: string[]; bool: string[] }> = {
   create: { value: ['email', 'name', 'role', 'language', 'hn'], bool: ['generate'] },
   link: { value: ['caregiver', 'patient', 'doctor', 'relationship'], bool: [] },
   research: { value: ['email'], bool: ['grant', 'revoke'] },
+  password: { value: ['email'], bool: [] },
 };
 
 export function parseArgs(cmd: string, argv: string[]): Args {
   const spec = FLAGS[cmd];
-  if (!spec) throw new CliError(`Unknown command "${cmd}" (use create | link | research)`);
+  if (!spec) throw new CliError(`Unknown command "${cmd}" (use create | link | research | password)`);
   const out: Args = {};
   for (let i = 0; i < argv.length; i++) {
     const key = /^--([a-z-]+)$/.exec(argv[i])?.[1] ?? '';
@@ -145,4 +146,14 @@ export async function setResearchFlag(db: Db, a: Args) {
   const grant = a.grant === true;
   await db.user.update({ where: { id: doc.id }, data: { canExportResearch: grant } });
   return `research export ${grant ? 'granted to' : 'revoked from'} ${doc.email}`;
+}
+
+/** --email of a doctor or caregiver: stores a new password (prompted, never on the command line). Patients use a PIN. */
+export async function setPassword(db: Db, a: Args, password: string) {
+  const email = normalizeEmail(need(a, 'email'));
+  const u = await db.user.findUnique({ where: { email } });
+  if (!u) throw new CliError(`No user with email ${email} (--email)`);
+  if (u.role === 'patient') throw new CliError('Patients sign in with HN + PIN: set the PIN from the doctor pages');
+  await db.user.update({ where: { id: u.id }, data: { passwordHash: await hashPassword(checkPassword(password)) } });
+  return { id: u.id as string, email };
 }

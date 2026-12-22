@@ -1,6 +1,7 @@
-/** Admin CLI. Usage: ts-node prisma/user-admin.ts create|link|research ... (see README, Deploy). */
+/** Admin CLI. Usage: ts-node prisma/user-admin.ts create|link|research|password ... (see README, Deploy). */
 import { PrismaClient } from '@prisma/client';
-import { CliError, createUser, linkUsers, parseArgs, resolvePassword, setResearchFlag, validateCreate } from '../src/cli/user-admin';
+import Redis from 'ioredis';
+import { CliError, createUser, linkUsers, parseArgs, resolvePassword, setPassword, setResearchFlag, validateCreate } from '../src/cli/user-admin';
 
 // Hidden-input prompt: raw mode, nothing echoed.
 function readHidden(label: string): Promise<string> {
@@ -46,6 +47,18 @@ async function main() {
       const u = await createUser(prisma as any, v, password);
       console.log(`Created ${u.role} ${u.email} (id ${u.id})`);
       if (generated) console.log(`Generated password (shown once): ${password}`);
+    } else if (cmd === 'password') {
+      const { password } = await resolvePassword(false, process.env, !!process.stdin.isTTY, promptTwice);
+      const u = await setPassword(prisma as any, args, password);
+      // sign the account out everywhere: a sign-in made with the old password must not stay valid
+      const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379');
+      let ended = 0;
+      try {
+        for await (const keys of redis.scanStream({ match: 'sess:*', count: 200 })) {
+          for (const k of keys as string[]) if ((await redis.get(k)) === u.id) ended += await redis.del(k);
+        }
+      } finally { redis.disconnect(); }
+      console.log(`Password changed for ${u.email}; ${ended} sign-in(s) ended`);
     } else if (cmd === 'research') {
       console.log(await setResearchFlag(prisma as any, args));
     } else {

@@ -16,7 +16,8 @@
     "indicators:backfill": "ts-node src/cli/indicators-backfill.ts",
     "user:create": "ts-node prisma/user-admin.ts create",
     "user:link": "ts-node prisma/user-admin.ts link",
-    "user:research": "ts-node prisma/user-admin.ts research"
+    "user:research": "ts-node prisma/user-admin.ts research",
+    "user:password": "ts-node prisma/user-admin.ts password"
   },
   "prisma": { "seed": "ts-node prisma/seed.ts" },
   "dependencies": {

@@ -198,6 +198,10 @@ npm run demo:blank            # start from zero: the separate database `cognicar
 `demo:blank` leaves the sample data alone; `demo:blank-tunnel` also adds the https address. Create that database once: `create database cognicare_blank`, then with
 `DATABASE_URL` pointing at it run `db:migrate`, `spots:import` and `user:create` for a doctor.
 
+Before sharing a `--tunnel` address, change the published demo password: `npm run doctor:password:blank` (blank data set) or
+`npm run user:password -- --email <email>` (sample data). It asks for the new password twice, never takes it on the command line, and
+ends every sign-in of that account.
+
 `demo:tunnel` uses a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
 and needs `cloudflared` (Windows: `winget install --id Cloudflare.cloudflared`), but no account. The address changes on every start, so
 faces must be registered and QR cards issued again. Anyone with the address can use the demo accounts: demo data only.

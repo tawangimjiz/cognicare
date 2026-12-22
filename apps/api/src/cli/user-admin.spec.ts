@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcryptjs';
-import { CliError, createUser, generatePassword, linkUsers, parseArgs, resolvePassword, setResearchFlag, validateCreate } from './user-admin';
+import { CliError, createUser, generatePassword, linkUsers, parseArgs, resolvePassword, setPassword, setResearchFlag, validateCreate } from './user-admin';
 
 const mkDb = (users: Record<string, any> = {}) => ({
   user: {
@@ -156,6 +156,34 @@ describe('setResearchFlag (user:research)', () => {
   ])('rejects %j', async (a, re) => {
     const db = mkDb(users);
     await expect(setResearchFlag(db, a as any)).rejects.toThrow(re);
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('setPassword (user:password)', () => {
+  const users = {
+    'd@x.co': { id: 'd', role: 'doctor', email: 'd@x.co' },
+    'c@x.co': { id: 'c', role: 'caregiver', email: 'c@x.co' },
+    'p@x.co': { id: 'p', role: 'patient', email: 'p@x.co' },
+  };
+  it('takes only --email; never a password on the command line', () => {
+    expect(parseArgs('password', ['--email', 'd@x.co'])).toEqual({ email: 'd@x.co' });
+    expect(() => parseArgs('password', ['--email', 'd@x.co', '--password', 'x'])).toThrow(/never accepted/);
+  });
+  it.each(['d@x.co', ' C@x.co '])('stores a new hash for staff %j', async (email) => {
+    const db = mkDb(users);
+    const u = await setPassword(db, { email }, 'brand-new-pass');
+    const { data } = db.user.update.mock.calls[0][0];
+    expect(await bcrypt.compare('brand-new-pass', data.passwordHash)).toBe(true);
+    expect(u.id).toBe(email.trim().toLowerCase()[0]);
+  });
+  it.each([
+    [{ email: 'p@x.co' }, /PIN/],
+    [{ email: 'zz@x.co' }, /No user/],
+    [{}, /--email is required/],
+  ])('rejects %j', async (a, re) => {
+    const db = mkDb(users);
+    await expect(setPassword(db, a as any, 'brand-new-pass')).rejects.toThrow(re);
     expect(db.user.update).not.toHaveBeenCalled();
   });
 });

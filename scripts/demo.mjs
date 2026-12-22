@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { blankEnv } from './blank-env.mjs';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const API = path.join(ROOT, 'apps/api');
@@ -85,16 +86,6 @@ function build() {
 
 const CLOUDFLARED = ['C:/Program Files (x86)/cloudflared/cloudflared.exe', 'C:/Program Files/cloudflared/cloudflared.exe'].find((p) => fs.existsSync(p)) ?? 'cloudflared';
 
-/** The .env addresses, pointed at the blank database and at its own Redis number (logins, PIN locks, rankings). */
-function blankData() {
-  const env = fs.readFileSync(path.join(API, '.env'), 'utf8');
-  const get = (k) => { const m = new RegExp(`^${k}=["']?([^"'\\r\\n]+)`, 'm').exec(env); if (!m) stop(`${k} is missing from apps/api/.env`); return new URL(m[1]); };
-  const db = get('DATABASE_URL'), redis = get('REDIS_URL');
-  db.pathname = '/cognicare_blank';
-  redis.pathname = '/1';
-  return { DATABASE_URL: db.href, REDIS_URL: redis.href };
-}
-
 /** Resolves to the https address once Cloudflare hands one out. */
 function tunnel() {
   return new Promise((resolve) => {
@@ -113,7 +104,7 @@ if (args.includes('--build')) {
   if (!fs.existsSync(path.join(WEB, '.next/BUILD_ID')) || !fs.existsSync(path.join(API, 'dist/main.js'))) stop('Not built yet: run `npm run demo:build` first.');
   for (const p of [API_PORT, WEB_PORT]) if (await inUse(p)) stop(`Port ${p} is in use. Close the other API or web window first.`);
   const url = args.includes('--tunnel') ? await tunnel() : LOCAL;
-  const blank = args.includes('--blank') ? blankData() : {};
+  const blank = args.includes('--blank') ? blankEnv(API) : {};
   // WEB_ORIGIN: the address printed into patient QR cards
   start('API', process.execPath, ['dist/main.js'], { cwd: API, env: { ...process.env, ...blank, WEB_ORIGIN: url, PORT: String(API_PORT) } });
   await ready('API (is Docker running?)', `http://localhost:${API_PORT}/api/games`, [401]);
