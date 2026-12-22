@@ -251,5 +251,16 @@
   "กลับไปรายงาน": "Back to report",
   "\"ลดลง\" และ \"ดีขึ้น\" คือเทียบกับรอบแรก ๆ ของผู้ป่วยคนนั้นเอง และต้องเห็นต่อเนื่องหลายรอบ ไม่ได้เทียบกับคนอื่น และไม่ใช่การวินิจฉัย ถ้าไม่ได้เล่น 3 วันขึ้นไปจะแจ้งด้วย": "\"Lower\" and \"Better\" compare each patient with their own first rounds, and only show after several rounds in a row. They are not compared with other people, and this is not a diagnosis. Patients who have not played for 3 days or more are listed too.",
   "{days} วันที่ผ่านมา เล่น {n} รอบ": {"one": "{n} round in the last {days} days", "other": "{n} rounds in the last {days} days"},
-  "เทียบกับ {n} รอบแรกของผู้ป่วยเองเท่านั้น ไม่ได้เทียบกับคนอื่น และไม่ใช่การวินิจฉัย จะขึ้นว่าลดลงหรือดีขึ้นเมื่อห่างจากช่วงแรกเกิน {z} SD ติดกัน {runs} รอบล่าสุด ในตาราง \"ช่วงแรก\" คือค่าเฉลี่ย {n} รอบแรก \"ล่าสุด\" คือค่าเฉลี่ยไม่เกิน {recent} รอบหลังสุดที่มีข้อมูล": "Compared only with the patient's own first {n} rounds, not with other people. This is not a diagnosis. A domain shows Lower or Better when the latest {runs} rounds in a row are more than {z} SD away from the first rounds. In the table, \"First rounds\" is the average of the first {n} rounds and \"Latest\" is the average of up to {recent} of the latest rounds with data."
+  "เทียบกับ {n} รอบแรกของผู้ป่วยเองเท่านั้น ไม่ได้เทียบกับคนอื่น และไม่ใช่การวินิจฉัย จะขึ้นว่าลดลงหรือดีขึ้นเมื่อห่างจากช่วงแรกเกิน {z} SD ติดกัน {runs} รอบล่าสุด ในตาราง \"ช่วงแรก\" คือค่าเฉลี่ย {n} รอบแรก \"ล่าสุด\" คือค่าเฉลี่ยไม่เกิน {recent} รอบหลังสุดที่มีข้อมูล": "Compared only with the patient's own first {n} rounds, not with other people. This is not a diagnosis. A domain shows Lower or Better when the latest {runs} rounds in a row are more than {z} SD away from the first rounds. In the table, \"First rounds\" is the average of the first {n} rounds and \"Latest\" is the average of up to {recent} of the latest rounds with data.",
+  "ส่งกำลังใจ": "Send encouragement",
+  "ข้อความสั้น ๆ จะขึ้นบนหน้าแรกของผู้ป่วย ข้อความล่าสุดแสดงนาน {days} วัน": "A short message appears on the patient's home page. The latest one shows for {days} days.",
+  "ข้อความ": "Message",
+  "{n}/{max} ตัวอักษร": "{n}/{max} characters",
+  "ส่งข้อความ": "Send message",
+  "กำลังส่ง...": "Sending...",
+  "กรุณาพิมพ์ข้อความ": "Please type a message.",
+  "ส่งไม่สำเร็จ กรุณาลองอีกครั้ง": "Could not send. Please try again.",
+  "ลบข้อความนี้?": "Delete this message?",
+  "ยังไม่มีข้อความกำลังใจ": "No messages yet.",
+  "ข้อความที่ส่งแล้ว": "Messages sent"
 }

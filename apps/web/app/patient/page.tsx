@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loading } from '../../components/Loading';
 import { DAILY_GOAL, DOMAINS, GAMES } from '@cognicare/shared';
-import type { GameDto, ProgressResponse, SessionDto } from '@cognicare/shared';
+import type { GameDto, MyCheer, ProgressResponse, SessionDto } from '@cognicare/shared';
 import { GameList } from '../../components/patient/GameList';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
@@ -18,6 +18,7 @@ export default function PatientHome() {
   const [progress, setProgress] = useState<ProgressResponse | null>(null);
   const [recent, setRecent] = useState<SessionDto[]>([]);
   const [games, setGames] = useState<GameDto[]>([]);
+  const [cheer, setCheer] = useState<MyCheer | null>(null);
   const [error, setError] = useState(false);
 
   const load = useCallback(() => {
@@ -25,6 +26,8 @@ export default function PatientHome() {
     Promise.all([api.progress('me'), api.results('me', 3), api.games()])
       .then(([p, r, g]) => { setProgress(p); setRecent(r.items); setGames(g); })
       .catch(() => setError(true));
+    // a bonus: the home page works without it
+    api.myCheer().then(setCheer).catch(() => setCheer(null));
   }, []);
   useEffect(load, [load]);
 
@@ -75,10 +78,19 @@ export default function PatientHome() {
           </div>
         </section>
 
-        <section className="cc-home-games" aria-labelledby="games-today">
-          <h2 id="games-today" className="cc-home-h2">{t('เกมวันนี้')}</h2>
-          <GameList games={games} />
-        </section>
+        <div className="cc-home-games">
+          {cheer && (
+            <section className="cc-cheer" aria-labelledby="cheer-from">
+              <h2 id="cheer-from" className="cc-cheer-from">{t('กำลังใจจาก {name}', { name: cheer.authorName })}</h2>
+              <p className="cc-cheer-msg">{cheer.text}</p>
+              <p className="cc-cheer-when">{relativeDay(cheer.at, lang)}</p>
+            </section>
+          )}
+          <section className="cc-home-games-list" aria-labelledby="games-today">
+            <h2 id="games-today" className="cc-home-h2">{t('เกมวันนี้')}</h2>
+            <GameList games={games} />
+          </section>
+        </div>
       </div>
 
       <section className="cc-statstrip" aria-label={t('สรุปวันนี้')}>

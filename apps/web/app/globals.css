@@ -258,6 +258,19 @@ a{color:var(--c-primary);}
 .cc-home-h2-sm{font-size:26px; margin:0 0 12px;}
 .cc-home-msg{margin:0; padding:20px 24px; display:flex; flex-direction:column; align-items:flex-start; gap:14px;}
 .cc-home-msg p{margin:0;}
+/* messages from family: the card on the patient home, the panel on the report page */
+.cc-home-games-list{display:flex; flex-direction:column; gap:12px; min-width:0;}
+.cc-cheer{background:#FFF8E8; border:2px solid #E7CF9A; border-radius:14px; padding:18px 24px; display:flex; flex-direction:column; gap:6px; min-width:0;}
+.cc .cc-cheer-from{font-size:24px; line-height:1.3; margin:0; overflow-wrap:anywhere;}
+.cc-cheer-msg{margin:0; font-size:22px; line-height:1.5; overflow-wrap:anywhere; white-space:pre-line;}
+.cc-cheer-when{margin:0; font-size:18px; color:var(--cc-muted);}
+.cc-cheer-form{display:flex; flex-direction:column; gap:10px;}
+.cc-cheer-count{align-self:flex-end;}
+.cc-cheer-list{list-style:none; margin:0; padding:0;}
+.cc-cheer-list li{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; padding:12px 0;}
+.cc-cheer-list li + li{border-top:2px dashed var(--cc-soft);}
+.cc-cheer-item{flex:1 1 240px; min-width:0;}
+.cc-cheer-text{margin:0; overflow-wrap:anywhere; white-space:pre-line;}
 .cc-games{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px;}
 .cc-game{padding:18px 20px 18px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
 .cc-game-text{flex:1 1 220px; min-width:0;}

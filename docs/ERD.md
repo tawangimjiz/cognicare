@@ -1,8 +1,8 @@
 # ERD (หลังเฟส 4: แนวโน้มเทียบค่าฐาน แบบประเมินทางคลินิก และส่งออกข้อมูลวิจัย)
 
-ที่มา: `apps/api/prisma/schema.prisma` · migration เฟส 1: `apps/api/prisma/migrations/20261205090000_phase1_patient_login_pdpa` · migration เฟส 2: `20261208090000_dsm5_domains` (เปลี่ยน key/ชื่อด้าน) และ `20261208100000_phase2_event_log` (คอลัมน์ใหม่ + ตัวชี้วัด) · migration เฟส 4: `20261209120000_phase4_dsm5_game_map` (จัดเกมเข้าด้านใหม่ ข้อมูลอย่างเดียว), `20261209130000_phase4_metric_direction` (`higher_is_better`), `20261209140000_phase4_clinical_assessments`, `20261209150000_phase4_research` (consent `research` + `can_export_research`)
+ที่มา: `apps/api/prisma/schema.prisma` · migration เฟส 1: `apps/api/prisma/migrations/20261205090000_phase1_patient_login_pdpa` · migration เฟส 2: `20261208090000_dsm5_domains` (เปลี่ยน key/ชื่อด้าน) และ `20261208100000_phase2_event_log` (คอลัมน์ใหม่ + ตัวชี้วัด) · migration เฟส 4: `20261209120000_phase4_dsm5_game_map` (จัดเกมเข้าด้านใหม่ ข้อมูลอย่างเดียว), `20261209130000_phase4_metric_direction` (`higher_is_better`), `20261209140000_phase4_clinical_assessments`, `20261209150000_phase4_research` (consent `research` + `can_export_research`) · กำลังใจจากครอบครัว: `20261222090000_cheer_messages`
 
-มี 14 ตาราง (เฟส 2 ไม่เพิ่มตาราง แก้เฉพาะคอลัมน์/unique ของ `game_sessions`, `session_events`, `metric_definitions`, `session_scores`; เฟส 4 เพิ่ม `clinical_assessments` 1 ตาราง และคอลัมน์ `metric_definitions.higher_is_better`, `users.can_export_research`; รายการที่เพิ่มในเฟส 2/4 ระบุว่า "เฟส 2"/"เฟส 4"). PK = primary key, FK = foreign key, UK = unique.
+มี 15 ตาราง (`cheer_messages` เพิ่มหลังเฟส 4; เฟส 2 ไม่เพิ่มตาราง แก้เฉพาะคอลัมน์/unique ของ `game_sessions`, `session_events`, `metric_definitions`, `session_scores`; เฟส 4 เพิ่ม `clinical_assessments` 1 ตาราง และคอลัมน์ `metric_definitions.higher_is_better`, `users.can_export_research`; รายการที่เพิ่มในเฟส 2/4 ระบุว่า "เฟส 2"/"เฟส 4"). PK = primary key, FK = foreign key, UK = unique.
 
 ```mermaid
 erDiagram
@@ -15,6 +15,8 @@ erDiagram
     patient_profiles ||--o{ consents : "patient_id (cascade)"
     patient_profiles ||--o{ clinical_assessments : "patient_id (cascade)"
     users ||--o{ clinical_assessments : "assessor_id (RESTRICT)"
+    patient_profiles ||--o{ cheer_messages : "patient_id (cascade)"
+    users ||--o{ cheer_messages : "author_id (cascade)"
     users ||--o{ consents : "consented_by (RESTRICT)"
     users |o--o{ consents : "revoked_by (SET NULL)"
     cognitive_domains ||--o{ games : "primary_domain_id"
@@ -187,6 +189,13 @@ erDiagram
         text note "nullable ไม่เกิน 500 ตัวอักษร"
         timestamptz created_at
     }
+    cheer_messages {
+        uuid cheer_id PK
+        uuid patient_id FK "patient_profiles.patient_id (cascade) INDEX (patient_id, created_at)"
+        uuid author_id FK "users.user_id (cascade) ผู้ดูแลที่ผูกไว้หรือแพทย์เจ้าของไข้"
+        varchar text "140 ตัด space หัวท้ายแล้วต้องมี 1-140 ตัวอักษร (ตรวจที่ API)"
+        timestamptz created_at
+    }
     audit_logs {
         bigint audit_id PK "ใหม่ bigserial"
         uuid actor_id "ไม่มี FK"
@@ -238,3 +247,4 @@ erDiagram
 - **`users.can_export_research`** (boolean, default `false`): สิทธิ์ส่งออกข้อมูลวิจัย ตั้ง/ถอนด้วย CLI เท่านั้น (ไม่มี API/หน้าจอ) ดู README การเปลี่ยนค่าด้วย CLI ไม่ถูกบันทึกลง `audit_logs`; มีผลเฉพาะ role doctor
 - **ส่งออกวิจัยไม่มีตารางของตัวเอง:** อ่านจาก `game_sessions`/`session_scores`/`clinical_assessments` ของผู้ป่วยที่มี consent `research` ที่ยังมีผล แล้วแทน ID ด้วยรหัสแฝง (HMAC ด้วย `RESEARCH_PSEUDONYM_KEY` ไม่เก็บในฐานข้อมูล) รายละเอียดคอลัมน์และข้อจำกัดดู `docs/METRICS.md` หัวข้อ "ส่งออกข้อมูลวิจัย"; การส่งออกบันทึก audit `research.export`
 - **action ใหม่ใน `audit_logs`:** `patient.assessment.create|view|delete`, `consent.research.granted|revoked`, `research.export` (metadata `{dataset, patients, rows}` ไม่มีรหัสแฝงรายคน)
+- **`cheer_messages`** (กำลังใจจากครอบครัว): ข้อความสั้นที่ผู้ดูแลที่ผูกกับผู้ป่วยหรือแพทย์เจ้าของไข้ส่งจากหน้ารายงาน ผู้ป่วยเห็นข้อความล่าสุดที่ส่งภายใน 14 วันบนหน้าแรก ลบได้เฉพาะผู้เขียน (ลบจริง ไม่มีแก้ไข) ผูกผู้ป่วยและผู้เขียนแบบ cascade (ลบบัญชีแล้วข้อความหาย) audit `cheer.sent` / `cheer.deleted` เก็บเฉพาะ `{cheerId}` ไม่เก็บตัวข้อความ

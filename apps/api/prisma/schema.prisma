@@ -56,6 +56,7 @@ model User {
   consentsGiven   Consent[] @relation("ConsentGiven")
   consentsRevoked Consent[] @relation("ConsentRevoked")
   assessmentsBy   ClinicalAssessment[]
+  cheersWritten   CheerMessage[]
   @@map("users")
 }
 
@@ -80,6 +81,7 @@ model PatientProfile {
   sessions   GameSession[]
   snapshots  CognitiveTrendSnapshot[]
   assessments ClinicalAssessment[]
+  cheers      CheerMessage[]
   @@index([assignedDoctorId])
   @@map("patient_profiles")
 }
@@ -285,6 +287,19 @@ model ClinicalAssessment {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
   @@index([patientId, assessedAt])
   @@map("clinical_assessments")
+}
+
+// Short messages from a linked caregiver or the assigned doctor, shown on the patient's home page.
+model CheerMessage {
+  id        String   @id @default(uuid()) @map("cheer_id") @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  patient   PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  authorId  String   @map("author_id") @db.Uuid
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  text      String   @db.VarChar(140) // trimmed, 1..140 (validated in the API)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, createdAt])
+  @@map("cheer_messages")
 }
 
 model AuditLog {

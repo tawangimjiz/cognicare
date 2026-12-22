@@ -24,6 +24,8 @@ export const ALL_AUDIT_ACTIONS = [
   'patient.assessment.create',
   'patient.assessment.view',
   'patient.assessment.delete',
+  'cheer.sent',
+  'cheer.deleted',
 ] as const;
 
 export type AuditAction = (typeof ALL_AUDIT_ACTIONS)[number];
@@ -54,4 +56,6 @@ export const AUDIT_LABEL_TH: Record<AuditAction, string> = {
   'patient.assessment.create': 'บันทึกผลแบบประเมิน',
   'patient.assessment.view': 'ดูผลแบบประเมิน',
   'patient.assessment.delete': 'ลบผลแบบประเมิน',
+  'cheer.sent': 'ส่งข้อความกำลังใจ',
+  'cheer.deleted': 'ลบข้อความกำลังใจ',
 };

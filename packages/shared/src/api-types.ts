@@ -92,6 +92,14 @@ export interface LatestAssessment { tool: AssessmentTool; score: number; maxScor
 export interface CreateAssessmentBody { tool: AssessmentTool; score: number; maxScore?: number; assessedAt: string /*YYYY-MM-DD, not after today (Bangkok)*/; note?: string }
 /** canDelete: the viewer created it less than 24 h ago */
 export interface AssessmentDto extends LatestAssessment { id: string; note: string | null; assessorName: string | null; createdAt: string; canDelete: boolean }
+/** Messages from family: a linked caregiver or the assigned doctor writes, the patient sees the latest on the home page. */
+export const CHEER_MAX = 140;
+export const CHEER_SHOW_DAYS = 14;
+export interface CreateCheerBody { text: string /*trimmed 1..CHEER_MAX*/ }
+/** mine: the viewer wrote it (only the author can delete) */
+export interface CheerDto { id: string; text: string; authorName: string; createdAt: string; mine: boolean }
+/** GET /cheers/me: the latest from the last CHEER_SHOW_DAYS days, or null */
+export interface MyCheer { text: string; authorName: string; at: string }
 export interface AlertDto { id: string; patientId: string; patientName: string; kind: 'declining' | 'inactive' | 'improving'; critical: boolean; text: string; at: string; domain?: DomainKey; game?: GameSlug; days?: number }
 export interface ActivityDto { patientName: string; gameId: GameSlug; score: number; at: string }
 export interface AlertsResponse { alerts: AlertDto[]; activity: ActivityDto[] /*latest 10 completed sessions*/ }

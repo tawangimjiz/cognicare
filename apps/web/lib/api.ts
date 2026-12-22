@@ -3,7 +3,7 @@ import type {
   ActivityDto, AlertsResponse, BaselineTrendResponse, CalendarResponse, DifficultyThresholdResponse, AuthResponse, EndSessionBody, GameDto, GameSlug, LeaderboardResponse, LoginBody,
   PatientSummary, PatientStatus, ProgressResponse, RegisterBody, ReportResponse, ResultsResponse, SessionDto,
   StartSessionBody, StartSessionResponse, UserDto, AccessibilitySettings, SessionEventsBody, SessionEventsResponse,
-  AssessmentDto, AuditEntry, ResearchDataset, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
+  AssessmentDto, AuditEntry, CheerDto, MyCheer, ResearchDataset, ConsentRecord, CreateAssessmentBody, ConsentStatus, CreatePatientBody, CredentialsStatus, IssueCardResponse,
 } from '@cognicare/shared';
 import { cardStore } from './card-store';
 
@@ -98,6 +98,11 @@ export const api = {
   assessments: (id: string) => req<AssessmentDto[]>('GET', `/patients/${id}/assessments`),
   createAssessment: (id: string, b: CreateAssessmentBody) => req<AssessmentDto>('POST', `/patients/${id}/assessments`, b),
   deleteAssessment: (id: string, aid: string) => req<void>('DELETE', `/patients/${id}/assessments/${aid}`),
+  cheers: (id: string) => req<CheerDto[]>('GET', `/patients/${id}/cheers`),
+  sendCheer: (id: string, text: string) => req<CheerDto>('POST', `/patients/${id}/cheers`, { text }),
+  deleteCheer: (id: string, cid: string) => req<void>('DELETE', `/patients/${id}/cheers/${cid}`),
+  // an empty body (no message in the last 14 days) reads as null
+  myCheer: () => req<MyCheer | null>('GET', '/cheers/me'),
   createPatient: (b: CreatePatientBody) => req<{ patientId: string }>('POST', '/patients', b),
   consentMe: () => req<ConsentStatus>('GET', '/consents/me'),
   grantConsent: (version: string) => req<void>('POST', '/consents/me', { type: 'gameplay_data', version }),

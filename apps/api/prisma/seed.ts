@@ -65,6 +65,7 @@ async function main() {
   await prisma.gameSession.deleteMany();
   await prisma.cognitiveTrendSnapshot.deleteMany();
   await prisma.caregiverLink.deleteMany();
+  await prisma.cheerMessage.deleteMany();
   await prisma.clinicalAssessment.deleteMany();
   await prisma.patientProfile.deleteMany();
   await prisma.user.deleteMany();
@@ -197,6 +198,16 @@ async function main() {
     await prisma.consent.create({ data: { patientId: user.id, type: 'gameplay_data', version: CURRENT_CONSENT_VERSION, consentedById: user.id } });
     if (i === 3) {
       await prisma.caregiverLink.create({ data: { caregiverId: caregiver.id, patientId: user.id, relationship: 'ลูกสาว' } });
+      // fictional messages from family; the newest shows on the patient's home page
+      await prisma.cheerMessage.createMany({
+        data: [
+          { patientId: user.id, authorId: caregiver.id, text: 'แม่เล่นเกมเก่งขึ้นทุกวันเลยค่ะ เสาร์นี้หนูจะไปหานะคะ', createdAt: new Date(now.getTime() - 2 * 3_600_000) },
+          { patientId: user.id, authorId: doctor.id, text: 'มาเล่นสม่ำเสมอดีมากครับ ทำต่อไปเรื่อย ๆ นะครับ', createdAt: new Date(now.getTime() - 3 * 86_400_000) },
+        ],
+      });
+    }
+    if (i === 0) {
+      await prisma.cheerMessage.create({ data: { patientId: user.id, authorId: doctor.id, text: 'เล่นต่อเนื่องดีมากครับ พบกันวันนัดครับ', createdAt: new Date(now.getTime() - 86_400_000) } });
     }
 
     // daily spot sessions: ago = days back from today, k = index from the oldest

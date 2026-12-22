@@ -9,6 +9,7 @@ import { thaiDate, toolName } from '../../lib/format';
 import { useLang } from '../../lib/i18n';
 import { Icon } from '../Icon';
 import { AssessmentsPanel } from './AssessmentsPanel';
+import { CheersPanel } from './CheersPanel';
 import { DomainRows } from './report/DomainRows';
 import { fmt1 } from './report/labels';
 import { ResearchSection } from './report/ResearchSection';
@@ -83,6 +84,11 @@ export function ReportView({ patientId }: { patientId: string }) {
       <section className="cc-card cc-dh-panel cc-rp-card" aria-labelledby="rp-asmt">
         <h2 id="rp-asmt" className="cc-dh-h2">{t('ผลแบบประเมินทางคลินิก')}</h2>
         <AssessmentsPanel key={patientId} patientId={patientId} items={asmts} error={asErr} canEdit={user?.role === 'doctor'} onChange={() => loadAssessments(patientId)} />
+      </section>
+
+      <section className="cc-card cc-dh-panel cc-rp-card no-print" aria-labelledby="rp-cheer">
+        <h2 id="rp-cheer" className="cc-dh-h2">{t('ส่งกำลังใจ')}</h2>
+        <CheersPanel key={patientId} patientId={patientId} />
       </section>
 
       <RoundsTable key={patientId} sessions={r.sessions} from={r.from} to={r.to} />

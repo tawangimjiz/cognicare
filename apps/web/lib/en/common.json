@@ -108,5 +108,8 @@
   "กลับหน้าแรก": "Back to the home page",
   "ยินยอมให้ใช้กล้องตรวจว่าเป็นผู้เล่นตัวจริง": "Agreed to the camera checking that the right person is playing",
   "ยกเลิกความยินยอมใช้กล้อง": "Withdrew consent for the camera",
-  "หมดเวลาการเข้าสู่ระบบ กรุณาเข้าใหม่ รายการล่าสุดอาจยังไม่ได้บันทึก": "Your sign-in has ended. Please sign in again. Your last change may not have been saved."
+  "หมดเวลาการเข้าสู่ระบบ กรุณาเข้าใหม่ รายการล่าสุดอาจยังไม่ได้บันทึก": "Your sign-in has ended. Please sign in again. Your last change may not have been saved.",
+  "ข้อความต้องมี 1 ถึง 140 ตัวอักษร": "A message must be 1 to 140 characters.",
+  "ส่งข้อความกำลังใจ": "Sent a message of encouragement",
+  "ลบข้อความกำลังใจ": "Deleted a message of encouragement"
 }

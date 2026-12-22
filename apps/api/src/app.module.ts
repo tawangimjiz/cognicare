@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AssessmentsModule } from './assessments/assessments.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { CheersModule } from './cheers/cheers.module';
 import { ConsentsModule } from './consents/consents.module';
 import { GamesModule } from './games/games.module';
 import { HealthController } from './health/health.controller';
@@ -21,7 +22,7 @@ import { UsersModule } from './users/users.module';
     PrismaModule, RedisModule, AuditModule,
     AuthModule, UsersModule, GamesModule,
     SessionsModule, ProgressModule, PatientsModule, LeaderboardModule, PatientAuthModule, PatientAccessModule,
-    ConsentsModule, AssessmentsModule, ResearchModule,
+    ConsentsModule, AssessmentsModule, ResearchModule, CheersModule,
   ],
   controllers: [HealthController],
 })
