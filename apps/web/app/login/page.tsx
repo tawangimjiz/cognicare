@@ -15,35 +15,24 @@ type Tab = 'patient' | 'staff';
 function LoginTabs() {
   const router = useRouter();
   const params = useSearchParams();
-  const { user, loading, entering, logout } = useAuth();
+  const { user, loading, logout } = useAuth();
   const { t } = useLang();
   const [tab, setTab] = useState<Tab>(params.get('role') === 'doctor' ? 'staff' : 'patient');
 
   const [expired, setExpired] = useState(false);
   useEffect(() => setExpired(signedOutByServer()), []);
-  // Signing in here moves on by itself. Someone who was already signed in (a shared tablet, or the back button) is asked first,
-  // so the next person never lands in the previous person's account.
-  const [stayed] = useState(() => !!tokenStore.get());
-  const ask = !!user && stayed && !entering;
+  // A sign-in left over from earlier (a shared tablet, or the back button) is ended here, on the server too,
+  // so the next person never lands in the previous person's account. Only a sign-in made on this page moves on.
+  const [leftOver] = useState(() => !!tokenStore.get());
+  const [ending, setEnding] = useState(leftOver);
   useEffect(() => {
-    if (!loading && user && !ask) router.replace(homeFor(user.role));
-  }, [loading, user, ask, router]);
+    if (leftOver) void logout().finally(() => setEnding(false));
+  }, [leftOver, logout]);
+  useEffect(() => {
+    if (!ending && user) router.replace(homeFor(user.role));
+  }, [ending, user, router]);
 
-  if (loading || (user && !ask)) return <LoadingScreen label={user ? msg('กำลังเข้าสู่ระบบ...') : undefined} />;
-  if (user) {
-    return (
-      <div className="cc cc-patient cc-login">
-        <header className="cc-login-head"><Link href="/" className="cc-login-brand">CogniCare</Link><LangSwitch /></header>
-        <main className="cc-login-main">
-          <div className="cc-sheet cc-login-who">
-            <h1>{t('คุณเข้าสู่ระบบอยู่ในชื่อ {name}', { name: user.fullName })}</h1>
-            <button type="button" className="cc-btn cc-btn-primary" onClick={() => router.replace(homeFor(user.role))}>{t('ใช้ต่อในชื่อนี้')}</button>
-            <button type="button" className="cc-btn cc-btn-outline" onClick={() => void logout()}>{t('ออกจากระบบ แล้วเข้าบัญชีอื่น')}</button>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  if (ending || loading || user) return <LoadingScreen label={ending ? msg('กำลังออกจากระบบ...') : user ? msg('กำลังเข้าสู่ระบบ...') : undefined} />;
 
   const tabs: [Tab, string][] = [['patient', msg('ผู้ป่วย')], ['staff', msg('แพทย์หรือผู้ดูแล')]];
   return (

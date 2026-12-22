@@ -44,7 +44,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!tokenStore.get()) { setLoading(false); return; }
-    api.me().then(setUser).catch(() => tokenStore.clear()).finally(() => setLoading(false));
+    // the login page may end this sign-in while the check is still on its way: a late answer must not bring it back
+    api.me().then((u) => { if (tokenStore.get()) setUser(u); }).catch(() => tokenStore.clear()).finally(() => setLoading(false));
   }, [setUser]);
 
   // large-text setting drives the global font scale (HTML render())
