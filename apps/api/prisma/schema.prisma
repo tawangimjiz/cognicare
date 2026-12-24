@@ -21,6 +21,19 @@ enum SessionStatus {
   abandoned
 }
 
+enum ConsentType {
+  gameplay_data
+  research
+  camera_identity
+}
+
+enum IdentityStatus {
+  checked
+  no_consent
+  no_template
+  camera_unavailable
+}
+
 enum TrendDirection {
   improving
   stable
@@ -31,14 +44,19 @@ model User {
   id           String   @id @default(uuid()) @map("user_id") @db.Uuid
   role         Role
   fullName     String   @map("full_name")
-  email        String   @unique
-  passwordHash String   @map("password_hash")
+  email        String?  @unique
+  passwordHash String?  @map("password_hash")
   languagePref String   @default("th") @map("language_pref")
+  canExportResearch Boolean @default(false) @map("can_export_research") // granted only via CLI user:research
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
   patientProfile PatientProfile?  @relation("PatientUser")
   doctorOf       PatientProfile[] @relation("AssignedDoctor")
   caregiverLinks CaregiverLink[]
+  consentsGiven   Consent[] @relation("ConsentGiven")
+  consentsRevoked Consent[] @relation("ConsentRevoked")
+  assessmentsBy   ClinicalAssessment[]
+  cheersWritten   CheerMessage[]
   @@map("users")
 }
 
@@ -51,9 +69,19 @@ model PatientProfile {
   accessibilitySettings Json      @default("{}") @map("accessibility_settings")
   assignedDoctorId      String?   @map("assigned_doctor_id") @db.Uuid
   assignedDoctor        User?     @relation("AssignedDoctor", fields: [assignedDoctorId], references: [id])
+  hnEncrypted      String?   @map("hn_encrypted")
+  hnHash           String?   @unique @map("hn_hash")
+  pinHash          String?   @map("pin_hash")
+  pinUpdatedAt     DateTime? @map("pin_updated_at") @db.Timestamptz
+  qrTokenHash      String?   @unique @map("qr_token_hash")
+  qrTokenIssuedAt  DateTime? @map("qr_token_issued_at") @db.Timestamptz
+  qrTokenRevokedAt DateTime? @map("qr_token_revoked_at") @db.Timestamptz
+  consents   Consent[]
   caregivers CaregiverLink[]
   sessions   GameSession[]
   snapshots  CognitiveTrendSnapshot[]
+  assessments ClinicalAssessment[]
+  cheers      CheerMessage[]
   @@index([assignedDoctorId])
   @@map("patient_profiles")
 }
@@ -104,8 +132,28 @@ model GameLevel {
   avgDifficultyScore Float?  @map("avg_difficulty_score")
   imagePath          String? @map("image_path")
   sessions GameSession[]
+  spots    LevelSpot[]
   @@unique([gameId, tier])
   @@map("game_levels")
+}
+
+model LevelSpot {
+  id             String    @id @default(uuid()) @map("level_spot_id") @db.Uuid
+  levelId        String    @map("level_id") @db.Uuid
+  level          GameLevel @relation(fields: [levelId], references: [id], onDelete: Cascade)
+  spotIndex      Int       @map("spot_index") @db.SmallInt // 0-based = LevelData.differencePositions order
+  x              Float     @db.Real // reference space 850x850, centre origin, Y up
+  y              Float     @db.Real
+  radius         Float     @db.Real
+  hLocal         Float     @map("h_local") @db.Real
+  rmsContrast    Float     @map("rms_contrast") @db.Real
+  deltaE         Float?    @map("delta_e") @db.Real // NULL for v1
+  mutualInfo     Float?    @map("mutual_info") @db.Real // NULL for v1
+  difficultyScore Float    @map("difficulty_score") @db.Real
+  formulaVersion String    @map("formula_version")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  @@unique([levelId, spotIndex, formulaVersion])
+  @@map("level_spots")
 }
 
 model GameSession {
@@ -122,6 +170,14 @@ model GameSession {
   totalDurationMs Int?          @map("total_duration_ms")
   status          SessionStatus @default(in_progress) @map("session_status")
   metrics         Json?         @map("metrics")
+  clientVersion   String?       @map("client_version")
+  // Camera identity check: sample counts only (never images or embeddings); NULL = session sent none
+  identityStatus   IdentityStatus? @map("identity_status")
+  identitySamples  Int?            @map("identity_samples") @db.SmallInt
+  identityMatch    Int?            @map("identity_match") @db.SmallInt
+  identityOther    Int?            @map("identity_other") @db.SmallInt
+  identityMultiple Int?            @map("identity_multiple") @db.SmallInt
+  identityNone     Int?            @map("identity_none") @db.SmallInt
   events SessionEvent[]
   scores SessionScore[]
   @@index([patientId, startedAt])
@@ -136,6 +192,12 @@ model SessionEvent {
   reactionTimeMs Int?     @map("reaction_time_ms")
   payload        Json     @default("{}")
   occurredAt     DateTime @map("occurred_at") @db.Timestamptz
+  clientEventId  String?  @map("client_event_id") @db.Uuid
+  tMs            Int?     @map("t_ms")
+  x              Float?   @db.Real
+  y              Float?   @db.Real
+  spotId         Int?     @map("spot_id") @db.SmallInt
+  @@unique([sessionId, clientEventId])
   @@index([sessionId])
   @@map("session_events")
 }
@@ -146,9 +208,14 @@ model MetricDefinition {
   game        Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
   domainId    Int     @map("domain_id") @db.SmallInt
   domain      CognitiveDomain @relation(fields: [domainId], references: [id])
-  maxRawScore Float   @map("max_raw_score")
+  key         String
+  kind        String  @default("domain_score")   // domain_score | indicator
+  unit        String?
+  maxRawScore Float?  @map("max_raw_score")
+  higherIsBetter Boolean @default(true) @map("higher_is_better")
   description String?
-  @@unique([gameId, domainId])
+  scores      SessionScore[]
+  @@unique([gameId, key, domainId])
   @@map("metric_definitions")
 }
 
@@ -160,12 +227,14 @@ model SessionScore {
   domain             CognitiveDomain @relation(fields: [domainId], references: [id])
   gameId             String   @map("game_id") @db.Uuid    // denormalized per report
   game               Game     @relation(fields: [gameId], references: [id])
+  metricId           Int      @map("metric_id")
+  metric             MetricDefinition @relation(fields: [metricId], references: [id])
   errorRate          Float?   @map("error_rate")
   meanReactionTimeMs Int?     @map("mean_reaction_time_ms")
   rawScore           Float    @map("raw_score")
-  normalizedScore    Float    @map("normalized_score")    // 0..100
+  normalizedScore    Float?   @map("normalized_score")    // 0..100; NULL for indicators
   computedAt         DateTime @default(now()) @map("computed_at") @db.Timestamptz
-  @@unique([sessionId, domainId])
+  @@unique([sessionId, metricId])
   @@index([gameId])
   @@map("session_scores")
 }
@@ -186,4 +255,63 @@ model CognitiveTrendSnapshot {
   @@unique([patientId, domainId, periodStart])
   @@index([flaggedForReview])
   @@map("cognitive_trend_snapshots")
+}
+
+model Consent {
+  id            String      @id @default(uuid()) @map("consent_id") @db.Uuid
+  patientId     String      @map("patient_id") @db.Uuid
+  patient       PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  type          ConsentType @map("consent_type")
+  version       String
+  consentedAt   DateTime    @default(now()) @map("consented_at") @db.Timestamptz
+  consentedById String      @map("consented_by") @db.Uuid
+  consentedBy   User        @relation("ConsentGiven", fields: [consentedById], references: [id])
+  revokedAt     DateTime?   @map("revoked_at") @db.Timestamptz
+  revokedById   String?     @map("revoked_by") @db.Uuid
+  revokedBy     User?       @relation("ConsentRevoked", fields: [revokedById], references: [id])
+  @@index([patientId, type])
+  @@map("consents")
+}
+
+model ClinicalAssessment {
+  id         String   @id @default(uuid()) @map("assessment_id") @db.Uuid
+  patientId  String   @map("patient_id") @db.Uuid
+  patient    PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  tool       String   // MoCA-Thai | TMSE | MMSE-Thai | other (validated in the API)
+  score      Float    @db.Real
+  maxScore   Float    @map("max_score") @db.Real
+  assessedAt DateTime @map("assessed_at") @db.Date
+  assessorId String   @map("assessor_id") @db.Uuid
+  assessor   User     @relation(fields: [assessorId], references: [id])
+  note       String?  // <= 500 chars (validated in the API)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, assessedAt])
+  @@map("clinical_assessments")
+}
+
+// Short messages from a linked caregiver or the assigned doctor, shown on the patient's home page.
+model CheerMessage {
+  id        String   @id @default(uuid()) @map("cheer_id") @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  patient   PatientProfile @relation(fields: [patientId], references: [patientId], onDelete: Cascade)
+  authorId  String   @map("author_id") @db.Uuid
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  text      String   @db.VarChar(140) // trimmed, 1..140 (validated in the API)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, createdAt])
+  @@map("cheer_messages")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement()) @map("audit_id")
+  actorId   String?  @map("actor_id") @db.Uuid
+  actorRole String?  @map("actor_role")
+  action    String
+  patientId String?  @map("patient_id") @db.Uuid
+  ip        String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  @@index([patientId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
 }

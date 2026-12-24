@@ -5,7 +5,7 @@ export class RegisterDto {
   @IsEmail() email!: string;
   @IsString() @MinLength(MIN_PASSWORD_LENGTH) password!: string;
   @IsString() @MinLength(1) fullName!: string;
-  @IsIn(['patient', 'caregiver']) role!: 'patient' | 'caregiver';
+  @IsIn(['caregiver']) role!: 'caregiver';
 }
 
 export class LoginDto {

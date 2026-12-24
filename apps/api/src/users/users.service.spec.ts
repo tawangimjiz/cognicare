@@ -15,10 +15,22 @@ describe('UsersService', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
+  it('toDto passes a null email through', () => {
+    expect(svc.toDto({ ...row(ID), email: null }).email).toBeNull();
+  });
+
   it('toDto: non-patient has null settings; patient merges defaults', () => {
     expect(svc.toDto(row(ID)).settings).toBeNull();
     expect(svc.toDto(row(ID, { accessibilitySettings: { largeText: true } })).settings)
       .toEqual({ notif: true, sound: true, largeText: true });
+  });
+
+  it('toDto: canExportResearch only for a flagged doctor', () => {
+    expect(svc.toDto({ ...row(ID), canExportResearch: true }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'caregiver', canExportResearch: true }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor', canExportResearch: false }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor' }).canExportResearch).toBe(false);
+    expect(svc.toDto({ ...row(ID), role: 'doctor', canExportResearch: true }).canExportResearch).toBe(true);
   });
 
   it('getById: 404 for bad uuid and missing row', async () => {

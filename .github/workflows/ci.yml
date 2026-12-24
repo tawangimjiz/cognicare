@@ -27,6 +27,11 @@ jobs:
         # are checked out, and the web build/tests pass without the game files (GameEmbed shows ComingSoon when index.html is missing).
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
+      - name: Generate throwaway HN + research pseudonym keys (shared by seed, unit and e2e tests)
+        run: |
+          echo "HN_ENC_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "HN_LOOKUP_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "RESEARCH_PSEUDONYM_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - run: npm ci   # postinstall builds shared + prisma generate
       - run: npm run typecheck
       - run: npm test

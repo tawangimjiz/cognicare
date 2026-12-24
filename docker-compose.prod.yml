@@ -1,4 +1,5 @@
-# Required env: POSTGRES_PASSWORD, JWT_SECRET (32+ chars). Optional: WEB_ORIGIN, PUBLIC_API_URL, API_PORT, WEB_PORT,
+# Required env: POSTGRES_PASSWORD, JWT_SECRET (32+ chars), HN_ENC_KEY, HN_LOOKUP_KEY, RESEARCH_PSEUDONYM_KEY (each: openssl rand -base64 32; back them up).
+# Optional: PIN_MAX_ATTEMPTS, PIN_LOCK_MINUTES, PATIENT_LOGIN_THROTTLE_LIMIT, WEB_ORIGIN, PUBLIC_API_URL, API_PORT, WEB_PORT,
 # GAME_RELEASE_REPO (owner/repo of the game release assets), GAME_FETCH_TOKEN (build secret, private repos only),
 # SKIP_GAME_FETCH=1 (build without Unity games).
 services:
@@ -30,6 +31,16 @@ services:
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ chars)}
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      HN_ENC_KEY: ${HN_ENC_KEY:?set HN_ENC_KEY (openssl rand -base64 32)}
+      HN_LOOKUP_KEY: ${HN_LOOKUP_KEY:?set HN_LOOKUP_KEY (openssl rand -base64 32)}
+      RESEARCH_PSEUDONYM_KEY: ${RESEARCH_PSEUDONYM_KEY:?set RESEARCH_PSEUDONYM_KEY (openssl rand -base64 32)}
+      BASELINE_SESSIONS: ${BASELINE_SESSIONS:-3}
+      ALERT_Z: ${ALERT_Z:-1.5}
+      ALERT_CONSECUTIVE: ${ALERT_CONSECUTIVE:-2}
+      CAMERA_REVIEW_PCT: ${CAMERA_REVIEW_PCT:-70}
+      PIN_MAX_ATTEMPTS: ${PIN_MAX_ATTEMPTS:-5}
+      PIN_LOCK_MINUTES: ${PIN_LOCK_MINUTES:-15}
+      PATIENT_LOGIN_THROTTLE_LIMIT: ${PATIENT_LOGIN_THROTTLE_LIMIT:-10}
       PORT: 4000
     ports: ["${API_PORT:-4000}:4000"]
     depends_on:

@@ -31,6 +31,47 @@ npm run db:migrate     # prisma migrate deploy
 npm run db:seed        # replaces users and sessions with demo data; safe to rerun (domains, games and levels come from migrations)
 ```
 
+### If migration `20261208100000_phase2_event_log` fails
+
+A database seeded with the old seed (which wrote spot scores for domains 2/3/4/6) has `session_scores` rows with no metric
+definition for their game, and the migration stops with:
+
+```
+Migration name: 20261208100000_phase2_event_log
+Database error:
+ERROR: phase2: session_scores rows without metric_definition
+```
+
+The migration runs as one transaction, so nothing was changed. Recover (from `apps/api`, with `DATABASE_URL` set):
+
+```bash
+npx prisma migrate resolve --rolled-back 20261208100000_phase2_event_log
+# remove the orphan rows (demo data only; or wipe demo sessions: DELETE FROM game_sessions;)
+echo 'DELETE FROM session_scores s WHERE NOT EXISTS (SELECT 1 FROM metric_definitions m WHERE m.game_id = s.game_id AND m.domain_id = s.domain_id);'   | npx prisma db execute --stdin --schema prisma/schema.prisma
+npx prisma migrate deploy
+npm run db:seed        # optional, demo data only: run after deploy (the seed targets the new schema)
+```
+
+`docker-compose.prod.yml` runs `prisma migrate deploy` when the API container starts, so the API exits with this error until
+the steps above are run against its database (e.g. `docker compose -f docker-compose.prod.yml run --rm api sh`).
+
+### Spot difficulty data (phase 3)
+
+Per-spot difficulty (`level_spots`) is imported from the JSON exported by the Unity repo's `entropy_analysis.py` (see its `README_entropy.md`):
+
+```bash
+npm run spots:import -w apps/api -- prisma/data/level_spots.json
+```
+
+It also updates `game_levels.entropy_score` and `avg_difficulty_score` for spot tiers 1-3. Definitions: `docs/METRICS.md`.
+
+`npm run db:seed` runs this import itself. On an environment that is **not** seeded (e.g. production after `prisma migrate deploy`),
+`level_spots` stays empty and the difficulty threshold has no points until you run the import once (and again whenever the JSON changes):
+
+```bash
+npm run spots:import -w apps/api -- prisma/data/level_spots.json
+```
+
 ## Run
 
 Development:
@@ -55,12 +96,21 @@ if `JWT_SECRET` is missing, `change-me`, or shorter than 32 characters.
 
 | Email | Role | Notes |
 |---|---|---|
-| `patient@cognicare.test` | patient | คุณสมชาย, goal 2/4 today after a fresh seed |
+| `patient@cognicare.test` | patient | คุณสมชาย, goal 2/3 today after a fresh seed |
 | `patient1@` … `patient8@cognicare.test` (not 4) | patient | the other 7 seeded patients |
 | `doctor@cognicare.test` | doctor | sees all 8 patients, 3 on watch |
 | `caregiver@cognicare.test` | caregiver | sees 1 patient (คุณสมชาย), read-only |
 
 Login is rate limited to 5 attempts per minute per IP.
+
+Patients now log in with HN + PIN (or a QR card). After `npm run db:seed` the 8 seeded patients also have:
+
+| HN | PIN |
+|---|---|
+| `DEMO0001` … `DEMO0008` | `2468` |
+
+The demo patient emails and passwords above still work. 5 wrong PINs lock an HN for 15 minutes. A patient must accept the
+data-use consent (`/patient/consent`) before starting a game.
 
 ## Tests
 
@@ -73,10 +123,14 @@ node --test scripts/*.test.mjs   # game publish/fetch scripts (also run by npm t
 npx newman run docs/cognicare.postman_collection.json   # needs the API running on :4000
 ```
 
+Unit and e2e tests need `HN_ENC_KEY` / `HN_LOOKUP_KEY`: they read `apps/api/.env`, and `test/setup-env.ts` fills dummy keys only when there is no `.env`.
+
 `/patient/games/mock` (a fake game that speaks the bridge) exists only in dev (`npm run dev:web`).
 Day boundaries ("today", streaks, report ranges) use Asia/Bangkok time.
 
 ## Known audit findings
+
+`next` is 16.4.6 (commit `8932887`) and `next build` passes. The earlier 16.4.3 security advisory, which made the build exit 1, is resolved.
 
 `npm audit` reports 3 high findings, all one chain: `prisma` -> `@prisma/config` -> `deepmerge-ts` < 8 (GHSA-ggr8-5vv4-36mx, stack exhaustion on recursive object graphs). Only deepmerge-ts 8.0.0 fixes it, and Prisma 6.x pins 7.x; the fix needs Prisma 7/8 (breaking), so it is accepted. It is reachable only in the Prisma CLI (`generate`, `migrate deploy`, `db seed`) merging our own config, never from request handling. `multer` is pinned to 2.5.0 via `overrides` in package.json (GHSA-q7qp-rjg7-q26m) because NestJS 11 pins 2.4.0; drop the override once NestJS ships 2.5+.
 
@@ -130,25 +184,88 @@ secret, not an arg: `GAME_FETCH_TOKEN=... docker compose -f docker-compose.prod.
 
 **CI** does not fetch games: tests and `next build` pass with only the manifests checked out.
 
+## Demo from one laptop
+
+Runs the API and the web app together, on one address. Docker (postgres, redis) must be up.
+
+```bash
+npm run demo:build            # after each code change
+npm run demo                  # http://localhost:3001 only
+npm run demo:tunnel           # also a temporary https address, which the iPad camera needs
+npm run demo:blank            # start from zero: the separate database `cognicare_blank`, with no patients
+```
+
+`demo:blank` leaves the sample data alone; `demo:blank-tunnel` also adds the https address. Create that database once: `create database cognicare_blank`, then with
+`DATABASE_URL` pointing at it run `db:migrate`, `spots:import` and `user:create` for a doctor.
+
+Before sharing a `--tunnel` address, change the published demo password: `npm run doctor:password:blank` (blank data set) or
+`npm run user:password -- --email <email>` (sample data). It asks for the new password twice, never takes it on the command line, and
+ends every sign-in of that account.
+
+`demo:tunnel` uses a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
+and needs `cloudflared` (Windows: `winget install --id Cloudflare.cloudflared`), but no account. The address changes on every start, so
+faces must be registered and QR cards issued again. Anyone with the address can use the demo accounts: demo data only.
+
 ## Deploy
 
 Docker (postgres, redis, api, web; db/redis not exposed to the host). The API runs `prisma migrate deploy` on start.
+Migrations do not load spot difficulty data: run the spots import once after the first deploy (see [Spot difficulty data](#spot-difficulty-data-phase-3)).
 
 | Env var | Required | Default | Notes |
 |---|---|---|---|
 | `POSTGRES_PASSWORD` | yes | | DB password |
 | `JWT_SECRET` | yes | | 32+ random chars |
+| `HN_ENC_KEY` | yes | | base64 of 32 bytes; encrypts patient HNs (AES-256-GCM). The API refuses to start without it |
+| `HN_LOOKUP_KEY` | yes | | base64 of 32 bytes; HMAC key for HN lookup hashes. The API refuses to start without it |
+| `RESEARCH_PSEUDONYM_KEY` | yes | | base64 of 32 bytes; HMAC key for research-export pseudonyms. The API refuses to start without it. Keep it stable (see below) |
+| `BASELINE_SESSIONS` | no | 3 | first N scored sessions per metric form the patient's own baseline |
+| `ALERT_Z` | no | 1.5 | SD below/above baseline that counts as an alert session |
+| `ALERT_CONSECUTIVE` | no | 2 | consecutive such sessions needed for an alert |
+| `CAMERA_REVIEW_PCT` | no | 70 | camera match % below which a session is marked for review |
+| `PIN_MAX_ATTEMPTS` | no | 5 | wrong PINs per HN before lockout |
+| `PIN_LOCK_MINUTES` | no | 15 | lockout length |
+| `PATIENT_LOGIN_THROTTLE_LIMIT` | no | 10 | `/auth/patient/*` requests per minute per IP |
 | `PUBLIC_API_URL` | no | `http://localhost:4000/api` | API URL as seen by browsers; baked into the web build |
 | `WEB_ORIGIN` | no | `http://localhost:3000` | CORS origin allowed by the API |
 | `API_PORT` / `WEB_PORT` | no | 4000 / 3000 | host ports |
 
 ```bash
 export POSTGRES_PASSWORD=... JWT_SECRET=$(openssl rand -hex 24)
+export HN_ENC_KEY=$(openssl rand -base64 32) HN_LOOKUP_KEY=$(openssl rand -base64 32) RESEARCH_PSEUDONYM_KEY=$(openssl rand -base64 32)
 docker compose -f docker-compose.prod.yml up -d --build --wait
 curl localhost:4000/api/health
 ```
 
 Changing `PUBLIC_API_URL` needs `--build`.
+
+### HN keys (PDPA)
+
+Patient HNs are stored encrypted (`hn_encrypted`, `HN_ENC_KEY`) and looked up by an HMAC (`hn_hash`, `HN_LOOKUP_KEY`); PINs
+are bcrypt hashes and card tokens are stored as SHA-256. Both keys are required in **every** environment (also local dev and
+tests): generate each with `openssl rand -base64 32` and keep them in a secret store, never in git. Local dev keys go in the
+git-ignored `apps/api/.env`.
+
+**Back both keys up.** If `HN_ENC_KEY` is lost, stored HNs can no longer be read (HN last 4 in the doctor UI), but login by HN
+still works as long as `HN_LOOKUP_KEY` exists. If `HN_LOOKUP_KEY` is lost, login by HN is impossible until each patient's HN is
+set again (`PUT /patients/:id/hn`, which writes a new hash). Changing a key does not re-encrypt or re-hash existing rows.
+
+`BASELINE_SESSIONS`, `ALERT_Z` and `ALERT_CONSECUTIVE` are read by the API (defaults above; see `docs/METRICS.md`). `docker-compose.prod.yml` passes them through to the API (same defaults when unset).
+
+The research CSV is built in memory (fine at the current scale). Audit-log IPs come from `req.ip`; if a reverse proxy is added in front of the API, set Express `trust proxy` so the client IP, not the proxy's, is recorded.
+
+### Research export key and permission (Phase 4)
+
+`RESEARCH_PSEUDONYM_KEY` (generate with `openssl rand -base64 32`, keep in a secret store, never in git) keys the HMAC that turns a patient id into the pseudonym in the research CSV. **Keep it stable and back it up:** if it changes or is lost, every pseudonym changes and exports from different times can no longer be linked. It is required in every environment (local `apps/api/.env`, tests, CI generates a throwaway one).
+
+Only doctors flagged with the research permission can export (`/doctor/research`, `GET /api/research/export.csv`), and only patients with an active `research` consent are included. Grant or revoke the flag with the CLI (the change is not written to `audit_logs`; exports are):
+
+```bash
+npm run user:research -w apps/api -- --email dr@clinic.example --grant
+npm run user:research -w apps/api -- --email dr@clinic.example --revoke
+# in the prod container: $C npm run -s user:research -- --email dr@clinic.example --grant
+```
+
+The export is pseudonymised, not anonymous: read the data-use note in `docs/METRICS.md` before sharing files.
 
 The prod stack starts with no accounts (doctors cannot self-register). Domains, games, levels and metric definitions
 are created by the migrations, so sessions work without the seed. For a demo/staging stack only, load the demo data with
@@ -157,7 +274,8 @@ demo accounts with the public password `password123`, so never run it on a real 
 
 ### Production bootstrap (create doctors/caregivers, link them)
 
-Self-registration only offers patient/caregiver, so create the first accounts with the admin CLI (inside the api
+Self-registration only offers caregiver (patients cannot register themselves; doctors add them in the dashboard at
+`/doctor/patients/new`, or with the CLI below), so create the first accounts with the admin CLI (inside the api
 container; the same commands work locally as `npm run user:create -- ...`). Passwords are never taken from argv:
 set `CREATE_USER_PASSWORD`, or use `--generate` (prints a 20-char password once), or omit both to get a hidden prompt
 (needs `-it`, i.e. drop `-T` on non-interactive shells). The commands refuse duplicate emails and never modify existing users.
@@ -165,8 +283,8 @@ set `CREATE_USER_PASSWORD`, or use `--generate` (prints a 20-char password once)
 ```bash
 C="docker compose -f docker-compose.prod.yml exec api"
 $C npm run -s user:create -- --email dr@clinic.example --name "Dr. Somchai" --role doctor --generate
-read -rs PW   # type the password here, never literally in a command (shell history / ps)
-CREATE_USER_PASSWORD="$PW" docker compose -f docker-compose.prod.yml exec -e CREATE_USER_PASSWORD api npm run -s user:create -- --email p@example.com --name "Somchai" --role patient
+# patients have no email or password: they log in with HN + PIN or a QR card (set the PIN / issue the card in the dashboard)
+$C npm run -s user:create -- --role patient --hn 12345/67 --name "Somchai"
 $C npm run -s user:create -- --email c@example.com --name "Daughter" --role caregiver --generate   # --language th|en optional
 
 # idempotent; emails of existing users. --relationship is optional
@@ -175,6 +293,6 @@ $C npm run -s user:link -- --patient p@example.com --doctor dr@clinic.example
 ```
 
 Roles: `patient` (also gets a patient profile), `caregiver`, `doctor`. Exit code is non-zero on any error. To pass a
-variable into the container use `exec -e CREATE_USER_PASSWORD api ...` (as in the patient example above).
+variable into the container use `exec -e CREATE_USER_PASSWORD api ...` (passwords apply to doctor/caregiver only; patients take `--hn` and no password, and `user:link --patient` still looks the patient up by email, so it cannot target HN-only patients; give the caregiver email when adding the patient in the dashboard instead).
 
  CI (`.github/workflows/ci.yml`) runs typecheck, unit + e2e tests and the web build on push/PR to main.

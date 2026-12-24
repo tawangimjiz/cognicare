@@ -8,7 +8,7 @@ const DEFAULT_SETTINGS: AccessibilitySettings = { notif: true, sound: true, larg
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type UserRow = {
-  id: string; role: UserDto['role']; fullName: string; email: string; languagePref: string;
+  id: string; role: UserDto['role']; fullName: string; email: string | null; languagePref: string; canExportResearch?: boolean;
   patientProfile?: { accessibilitySettings: unknown } | null;
 };
 
@@ -21,6 +21,7 @@ export class UsersService {
     return {
       id: u.id, role: u.role, fullName: u.fullName, email: u.email, languagePref: u.languagePref,
       settings: u.patientProfile ? { ...DEFAULT_SETTINGS, ...(s as Partial<AccessibilitySettings>) } : null,
+      canExportResearch: u.role === 'doctor' && u.canExportResearch === true,
     };
   }
 

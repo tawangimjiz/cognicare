@@ -34,6 +34,7 @@ const ICONS: Record<string, string> = {
   crown: '<path d="M3 15h14l-1-7-3.5 3-2.5-5-2.5 5L4 8l-1 7z"/>',
   wrench: '<path d="M13.5 3.5a3.5 3.5 0 0 0-4.6 4.2L3 13.6V17h3.4l5.9-5.9a3.5 3.5 0 0 0 4.2-4.6l-2.5 2.5-1.6-1.6 2.5-2.5z"/>',
   sparkle: '<path d="M6 2l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" stroke="none"/><path d="M14 9l1.2 3 3 1.2-3 1.2L14 17l-1.2-2.6-3-1.2 3-1.2z" fill="currentColor" stroke="none"/>',
+  camera: '<rect x="2" y="5.5" width="11" height="9" rx="2"/><path d="M13 9.2l5-2.7v7l-5-2.7z"/>',
   plus: '<path d="M10 4v12M4 10h12"/>',
   pulse: '<path d="M2 10h3l2-5 3 10 2-5h6"/>',
 };

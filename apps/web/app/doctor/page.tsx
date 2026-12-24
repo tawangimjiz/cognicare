@@ -1,127 +1,122 @@
 'use client';
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { GAMES, type AlertsResponse, type PatientSummary, type SessionDto } from '@cognicare/shared';
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { overview, type AlertDto, type OverviewRow, type PatientSummary } from '@cognicare/shared';
+import { HelpNote } from '../../components/doctor/HelpNote';
+import { ALERT_HELP } from '../../components/doctor/AlertCards';
+import { STATE, domainTh } from '../../components/doctor/report/labels';
+import { Icon } from '../../components/Icon';
+import { Loading } from '../../components/Loading';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatDate } from '../../lib/format';
-import { Icon } from '../../components/Icon';
-import { Radar } from '../../components/charts';
-import { PatientList, type Filter } from '../../components/doctor/PatientList';
-import { AlertCards, activityText } from '../../components/doctor/AlertCards';
+import { relativeDay } from '../../lib/format';
+import { useLang } from '../../lib/i18n';
 
-function Home() {
-  const { user } = useAuth();
-  const router = useRouter();
-  const pid = useSearchParams().get('p');
-  const [patients, setPatients] = useState<PatientSummary[] | null>(null);
-  const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
-  const [rows, setRows] = useState<SessionDto[]>([]);
-  const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('all');
+const SEARCH_FROM = 6; // patients
 
-  useEffect(() => {
-    api.patients().then(setPatients).catch(() => setPatients([]));
-    api.alerts().then(setAlerts).catch(() => undefined);
-  }, []);
-
-  const sel = patients?.find((p) => p.id === pid) ?? patients?.[0];
-  const selId = sel?.id;
-  const hasHistory = !!sel && sel.status !== 'new';
-  useEffect(() => {
-    setRows([]);
-    if (selId && hasHistory) api.results(selId, 5).then((r) => setRows(r.items)).catch(() => undefined);
-  }, [selId, hasHistory]);
-
-  if (!patients) return null;
-  const readOnly = user?.role === 'caregiver';
-  const watch = patients.filter((p) => p.status === 'watch').length;
-  const scored = patients.filter((p) => p.avgScore != null);
-  const avg = scored.length ? Math.round(scored.reduce((a, p) => a + (p.avgScore as number), 0) / scored.length) : 0;
-  const kpis = [
-    { label: 'ผู้ป่วยทั้งหมด', value: `${patients.length} คน`, danger: false, badge: '' },
-    { label: 'Session วันนี้', value: `${patients.reduce((a, p) => a + p.sessionsToday, 0)} sessions`, danger: false, badge: '' },
-    { label: 'ต้องติดตามด่วน', value: `${watch} คน`, danger: true, badge: 'ด่วน' },
-    { label: 'ค่าเฉลี่ยคะแนนรวม', value: `${avg}/100`, danger: false, badge: '' },
-  ];
-
+/** One patient: who, why to look, when they last played. The whole row opens the report. */
+function Row({ row: { patient: p, below, idleDays } }: { row: OverviewRow }) {
+  const { t, lang } = useLang();
+  const state = ({ watch: 'below', improving: 'above', stable: 'near', new: 'none' } as const)[p.status];
   return (
-    <>
-      <div className="stat-grid">
-        {kpis.map((k) => (
-          <div key={k.label} className="card">
-            <div className="stat-label">{k.label}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div className="h1" style={{ color: k.danger ? 'var(--c-danger)' : 'var(--c-text)' }}>{k.value}</div>
-              {k.badge && <span className="badge-pill" style={{ background: 'var(--c-danger-bg)', color: 'var(--c-danger)' }}>{k.badge}</span>}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="doctor-grid">
-        <PatientList patients={patients} selectedId={selId} search={search} filter={filter}
-          onSearch={setSearch} onFilter={setFilter} onSelect={(id) => router.replace(`/doctor?p=${id}`)} />
+    <li>
+      <Link href={`/doctor/report/${p.id}`} className="cc-ov-row">
+        <span className="cc-ov-who"><b>{p.fullName}</b>{p.age != null && <span className="cc-muted"> {t('{n} ปี', { n: p.age })}</span>}</span>
+        <span className="cc-ov-why">
+          <span className="cc-rp-state" data-state={state}><span aria-hidden="true">{STATE[state].mark} </span>{below.length > 0 ? t('ลดลง {n} ด้าน', { n: below.length }) : t(STATE[state].label)}</span>
+          {below.length > 0 && <span>{below.map((d) => t(domainTh(d))).join(', ')}</span>}
+        </span>
+        <span className="cc-ov-last cc-muted">
+          {idleDays !== null ? <b className="cc-ov-idle"><Icon name="clock" size={20} />{t('ไม่ได้เล่นมา {n} วัน', { n: idleDays })}</b>
+            : p.sessionsToday > 0 ? t('เล่นวันนี้ {n} รอบ', { n: p.sessionsToday })
+            : p.lastSessionAt ? t('เล่นล่าสุด {when}', { when: relativeDay(p.lastSessionAt, lang) }) : t('ยังไม่เคยเล่น')}
+        </span>
+        <Icon name="chevright" size={20} className="cc-ov-chev" />
+      </Link>
+    </li>
+  );
+}
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {sel ? (
-            <>
-              <div>
-                <div className="h2">{sel.fullName}</div>
-                <div className="muted" style={{ marginTop: 4 }}>{sel.age ?? '-'} ปี{sel.severity && <> · <span className="badge-pill" style={{ background: 'var(--c-warning-bg)', color: 'var(--c-warning)' }}>{sel.severity}</span></>}</div>
-              </div>
-              {hasHistory ? (
-                <>
-                  <div style={{ display: 'flex', justifyContent: 'center' }}><Radar baseline={sel.baseline} current={sel.current} /></div>
-                  <div>
-                    <div style={{ fontWeight: 600, marginBottom: 8 }}>ประวัติ Session ล่าสุด</div>
-                    <div style={{ border: '1px solid var(--c-border)', borderRadius: 12, overflow: 'hidden', overflowX: 'auto' }}>
-                      <table className="data-table">
-                        <thead><tr><th>วันที่</th><th>เกม</th><th>คะแนน</th><th>เวลา</th><th>สถานะ</th></tr></thead>
-                        <tbody>
-                          {rows.map((s) => {
-                            const pass = s.score >= 60;
-                            return (
-                              <tr key={s.id}>
-                                <td>{formatDate(s.startedAt)}</td>
-                                <td>{GAMES.find((g) => g.id === s.gameId)?.name ?? s.gameId}</td>
-                                <td style={{ fontWeight: 600 }}>{Math.round(s.score)}</td>
-                                <td>{Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000))} นาที</td>
-                                <td><span className="status-chip" style={{ background: pass ? 'var(--c-success-bg)' : 'var(--c-warning-bg)', color: pass ? 'var(--c-success)' : 'var(--c-warning)' }}>{pass ? 'ผ่าน' : 'ต้องพัฒนา'}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    <button className="btn btn-navy" style={{ flex: 1 }} onClick={() => router.push(`/doctor/report/${sel.id}`)}>ดูรายงานเต็ม</button>
-                    {!readOnly && <button className="btn btn-ghost" style={{ flex: 1 }}>นัดหมาย</button>}
-                  </div>
-                </>
-              ) : (
-                <div className="empty-state">
-                  <div className="icon-lg"><Icon name="gamepad" size={52} /></div>
-                  <div className="h2">ยังไม่มีข้อมูลการเล่น</div>
-                  <div className="muted">ผู้ป่วยรายนี้ยังไม่เคยเริ่มเล่นเกมบำบัด</div>
-                  {!readOnly && <button className="btn btn-primary">ส่งคำเชิญเริ่มต้นใช้งาน</button>}
-                </div>
-              )}
-            </>
-          ) : <div className="muted">ไม่มีผู้ป่วยในความดูแล</div>}
-        </div>
-
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="h2" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Icon name="bell" size={18} /> การแจ้งเตือน</div>
-          <AlertCards alerts={alerts?.alerts ?? []} compact />
-          <div className="h2" style={{ marginTop: 6 }}>กิจกรรมล่าสุด</div>
-          {(alerts?.activity ?? []).map((a, i) => <div key={i} className="activity-item">{activityText(a)}</div>)}
-        </div>
-      </div>
-    </>
+function Group({ state, label, rows, open }: { state: keyof typeof STATE; label: string; rows: OverviewRow[]; open: boolean }) {
+  const { t } = useLang();
+  if (rows.length === 0) return null;
+  return (
+    <details className="cc-ov-group" open={open}>
+      <summary>
+        <span className="cc-rp-state" data-state={state}><span aria-hidden="true">{STATE[state].mark} </span>{label}</span>
+        <b>{t('{n} คน', { n: rows.length })}</b><Icon name="chevright" size={20} className="cc-ov-chev" />
+      </summary>
+      <ul className="cc-ov-list">{rows.map((r) => <Row key={r.patient.id} row={r} />)}</ul>
+    </details>
   );
 }
 
 export default function DoctorHome() {
-  return <Suspense fallback={null}><Home /></Suspense>;
+  const { t } = useLang();
+  const { user } = useAuth();
+  const [patients, setPatients] = useState<PatientSummary[] | null>(null);
+  const [alerts, setAlerts] = useState<AlertDto[] | null>(null);
+  const [loadErr, setLoadErr] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const load = useCallback(() => {
+    setLoadErr(false);
+    api.patients().then(setPatients).catch(() => setLoadErr(true));
+    api.alerts().then((r) => setAlerts(r.alerts)).catch(() => setAlerts([])); // the patients' own status still sorts the list
+  }, []);
+  useEffect(load, [load]);
+
+  if (loadErr) {
+    return (
+      <div className="cc-card cc-dh-msg" role="alert">
+        <p>{t('โหลดรายชื่อผู้ป่วยไม่สำเร็จ กรุณาลองอีกครั้ง')}</p>
+        <button className="cc-btn cc-btn-primary" onClick={load}>{t('ลองอีกครั้ง')}</button>
+      </div>
+    );
+  }
+  if (!patients || !alerts) return <Loading card />;
+
+  const add = user?.role !== 'caregiver' && <Link href="/doctor/patients/new" className="cc-btn cc-btn-accent">{t('เพิ่มผู้ป่วย')}</Link>;
+  if (patients.length === 0) {
+    return (
+      <div className="cc-card cc-dh-msg">
+        <h1 className="cc-dh-h1">{t('ยังไม่มีผู้ป่วยในความดูแล')}</h1>
+        {add && <p>{t('เพิ่มผู้ป่วยคนแรก แล้วตั้ง PIN ให้เข้าเล่นเกมได้เลย')}</p>}
+        {add}
+      </div>
+    );
+  }
+
+  const { look, better, same, fresh } = overview(patients, alerts);
+  const q = search.trim();
+  const found = [...look, ...better, ...same, ...fresh].filter((r) => r.patient.fullName.includes(q));
+  const open = look.length === 0;
+  return (
+    <div className="cc-sp-page cc-sp-wide">
+      <div className="cc-dh-head">
+        <div>
+          <h1 className="cc-dh-h1">{look.length > 0 ? t('ควรดู {n} คน', { n: look.length }) : t('ตอนนี้ไม่มีใครที่ควรดูเป็นพิเศษ')}</h1>
+          <p className="cc-muted">{t('ผู้ป่วย {n} คน เล่นวันนี้ {rounds} รอบ', { n: patients.length, rounds: patients.reduce((a, p) => a + p.sessionsToday, 0) })}</p>
+        </div>
+        {add}
+      </div>
+      <section className="cc-card cc-dh-panel cc-rp-card">
+        <HelpNote level={2} title={t('ผู้ป่วยในความดูแล')} label={t('คำอธิบายรายชื่อผู้ป่วย')}>{t(ALERT_HELP)}</HelpNote>
+        {patients.length >= SEARCH_FROM && (
+          <>
+            <label htmlFor="dh-q" className="sr-only">{t('ค้นหาผู้ป่วย')}</label>
+            <input id="dh-q" type="search" className="cc-input" placeholder={t('ค้นหาชื่อผู้ป่วย')} value={search} onChange={(e) => setSearch(e.target.value)} />
+          </>
+        )}
+        {q ? (found.length > 0 ? <ul className="cc-ov-list">{found.map((r) => <Row key={r.patient.id} row={r} />)}</ul> : <p className="cc-muted">{t('ไม่พบผู้ป่วยตามที่ค้นหา')}</p>) : (
+          <div>
+            {look.length > 0 && <ul className="cc-ov-list">{look.map((r) => <Row key={r.patient.id} row={r} />)}</ul>}
+            <Group state="above" label={t('ดีขึ้น')} rows={better} open={open} />
+            <Group state="near" label={t('ใกล้เคียงเดิม')} rows={same} open={open} />
+            <Group state="none" label={t('ยังไม่มีค่าเทียบ')} rows={fresh} open={open} />
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }

@@ -10,13 +10,21 @@
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test -w apps/api && node --test scripts/*.test.mjs",
+    "demo:build": "node scripts/demo.mjs --build",
+    "demo": "node scripts/demo.mjs",
+    "demo:tunnel": "node scripts/demo.mjs --tunnel",
+    "demo:blank": "node scripts/demo.mjs --blank",
+    "demo:blank-tunnel": "node scripts/demo.mjs --blank --tunnel",
     "game:publish": "node scripts/game-publish.mjs",
     "game:fetch": "node scripts/game-fetch.mjs",
     "test:e2e": "npm run test:e2e -w apps/api",
     "db:migrate": "npm run db:migrate -w apps/api",
     "db:seed": "npm run db:seed -w apps/api",
     "user:create": "npm run user:create -w apps/api --",
-    "user:link": "npm run user:link -w apps/api --"
+    "user:link": "npm run user:link -w apps/api --",
+    "user:research": "npm run user:research -w apps/api --",
+    "user:password": "npm run user:password -w apps/api --",
+    "doctor:password:blank": "node scripts/blank-env.mjs user:password --email doctor@cognicare.test"
   },
   "overrides": { "@nestjs/platform-express": { "multer": "^2.5.0" } }
 }

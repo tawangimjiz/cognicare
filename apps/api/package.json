@@ -12,8 +12,12 @@
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
+    "spots:import": "ts-node src/cli/spots-import.ts",
+    "indicators:backfill": "ts-node src/cli/indicators-backfill.ts",
     "user:create": "ts-node prisma/user-admin.ts create",
-    "user:link": "ts-node prisma/user-admin.ts link"
+    "user:link": "ts-node prisma/user-admin.ts link",
+    "user:research": "ts-node prisma/user-admin.ts research",
+    "user:password": "ts-node prisma/user-admin.ts password"
   },
   "prisma": { "seed": "ts-node prisma/seed.ts" },
   "dependencies": {
@@ -54,6 +58,7 @@
     "collectCoverageFrom": ["**/*.service.ts", "scoring/*.ts"],
     "coverageDirectory": "../coverage",
     "coverageThreshold": { "global": { "lines": 80, "statements": 80, "functions": 80, "branches": 70 } },
+    "setupFiles": ["<rootDir>/../test/setup-env.ts"],
     "passWithNoTests": true
   }
 }

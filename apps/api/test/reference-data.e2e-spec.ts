@@ -47,10 +47,21 @@ describe('Reference data from migrations only (fresh DB, no seed)', () => {
   });
 
   it('has the metric definitions sessions are scored against', async () => {
-    const rows = await fresh.metricDefinition.findMany({ include: { game: true, domain: true } });
+    const rows = await fresh.metricDefinition.findMany({ where: { kind: 'domain_score' }, include: { game: true, domain: true } });
     const pairs = rows.map((r) => `${r.game.slug}:${r.domain.key}:${r.maxRawScore}`).sort();
     expect(pairs).toEqual([
-      'maze:direction:100', 'maze:speed:100', 'oneback:focus:100', 'oneback:speed:100', 'spot:focus:100', 'spot:memory:100',
+      'maze:executive_function:100', 'maze:perceptual_motor:100', 'oneback:complex_attention:100', 'oneback:executive_function:100', 'spot:complex_attention:100', 'spot:perceptual_motor:100',
     ]);
+  });
+
+  it('has the indicator definitions (raw values, no max score)', async () => {
+    const rows = await fresh.metricDefinition.findMany({ where: { kind: 'indicator' }, include: { game: true } });
+    expect(rows.map((r) => `${r.game.slug}:${r.key}`).sort()).toEqual([
+      'oneback:oneback_accuracy', 'oneback:oneback_d_prime', 'oneback:oneback_false_alarm_rate', 'oneback:oneback_hit_rate',
+      'oneback:oneback_mean_rt_ms', 'spot:idle_count', 'spot:idle_total_ms', 'spot:inter_find_interval_slope',
+      'spot:late_miss_ratio', 'spot:mean_find_ms', 'spot:vigilance_decrement',
+    ]);
+    expect(rows.every((r) => r.maxRawScore === null)).toBe(true);
+    expect(rows.find((r) => r.key === 'mean_find_ms')).toMatchObject({ unit: 'ms', higherIsBetter: false, domainId: 1 });
   });
 });
