@@ -253,7 +253,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
         src={version ? `${src}?v=${version}` : src}
         title={t('เกม {id}', { id: gameId })}
         style={{ width: '100%', height: 'calc(75vh / var(--font-scale, 1))', border: 0 }}
-        sandbox="allow-scripts allow-same-origin"
+        sandbox="allow-scripts allow-same-origin allow-pointer-lock"
         allow="fullscreen; autoplay"
       />
     </>
