@@ -96,6 +96,34 @@ describe('Sessions / progress / patients (e2e, seeded DB)', () => {
     expect(row.metrics).toEqual({ clinical: { dPrime: 1.4 } });
   });
 
+  it('maze left before the walk began: abandoned may have no scores, any other status needs one', async () => {
+    const me = (await http().get('/api/auth/me').set(auth('patient')).expect(200)).body.id;
+    const patientSees = () => Promise.all(['progress/me', 'leaderboard/maze', 'results/me']
+      .map(async (path) => (await http().get(`/api/${path}`).set(auth('patient')).expect(200)).body));
+    const before = await patientSees();
+    const sid = await startSession('maze');
+    const left = {
+      status: 'abandoned', totalDurationMs: 12000, scores: [],
+      events: [{ type: 'phase', at: new Date().toISOString(), data: { phase: 'map_study' } }],
+      metrics: { session: { recallStarted: false }, clinical: { studyTimeMs: 12000 } },
+    };
+    const put = (extra: object = {}) => http().put(`/api/sessions/${sid}`).set(auth('patient')).send({ ...left, ...extra });
+    for (const status of ['completed', 'timed_out', 'out_of_mistakes']) {
+      const refused = await put({ status }).expect(400);
+      expect(refused.body.message).toEqual(['scores may be empty only when status is abandoned']);
+    }
+    await put({ scores: [{ domain: 'direction', rawScore: -1 }] }).expect(400);
+
+    const end = await put().expect(200);
+    expect(end.body).toMatchObject({ id: sid, gameId: 'maze', status: 'abandoned', scores: [] });
+    expect(await prisma.sessionScore.count({ where: { sessionId: sid } })).toBe(0);
+    expect(await prisma.gameSession.findUniqueOrThrow({ where: { id: sid }, include: { events: true } }))
+      .toMatchObject({ status: 'abandoned', metrics: left.metrics, events: [{ type: 'phase', payload: { phase: 'map_study' } }] });
+    expect(await patientSees()).toEqual(before);
+    const report = await http().get(`/api/report/${me}`).set(auth('doctor')).expect(200);
+    expect(report.body.sessions[0]).toMatchObject({ id: sid, status: 'abandoned', scores: [] });
+  });
+
   it('400 on unknown game, bad tier, missing metric; 403 on other patient session', async () => {
     await http().post('/api/sessions').set(auth('patient')).send({ gameId: 'nope', tier: 1 }).expect(400);
     await http().post('/api/sessions').set(auth('patient')).send({ gameId: 'spot', tier: 9 }).expect(400);

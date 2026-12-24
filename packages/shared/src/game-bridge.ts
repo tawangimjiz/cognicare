@@ -60,7 +60,7 @@ function validEvent(e: unknown): boolean {
 
 function validEnd(r: unknown): boolean {
   if (!isRec(r) || !END_STATUSES.includes(r.status as string) || !isNum(r.totalDurationMs)) return false;
-  if (!Array.isArray(r.scores) || r.scores.length < 1 || r.scores.length > 6) return false;
+  if (!Array.isArray(r.scores) || (r.scores.length < 1 && r.status !== 'abandoned') || r.scores.length > 6) return false;
   const scoresOk = r.scores.every(
     (s) => isRec(s) && ACCEPTED_DOMAIN_KEYS.includes(s.domain as string) && isNum(s.rawScore) && optNum(s.errorRate) && optNum(s.meanReactionTimeMs),
   );

@@ -17,7 +17,7 @@ Offline queue (host side): items are kept in IndexedDB (db `cognicare`, store `o
 | `ready` | |
 | `session:start` | `tier: 1..5` (1 easy, 2 medium, 3 hard, 4 = 2-back, 5 = 3-back; a tier needs a `game_levels` row, created for all games by the `reference_data` migration) |
 | `session:event` | `event: {type, at(ISO), tMs?, x?, y?, spotId?, reactionTimeMs?, data?}` |
-| `session:end` | `result: {status: completed\|timed_out\|out_of_mistakes\|abandoned, totalDurationMs, scores: [{domain, rawScore, errorRate?, meanReactionTimeMs?}] (1..6), events?: (<=500, legacy builds only), metrics?: object}` |
+| `session:end` | `result: {status: completed\|timed_out\|out_of_mistakes\|abandoned, totalDurationMs, scores: [{domain, rawScore, errorRate?, meanReactionTimeMs?}] (1..6, 0 only when abandoned), events?: (<=500, legacy builds only), metrics?: object}` |
 | `exit` | |
 
 ### Stream event types (new format)
@@ -57,8 +57,18 @@ Builds that send everything in `session:end.result.events` (One Back) keep worki
 - Scores domain is `focus` today (legacy key, maps to `complex_attention`; optionally `speed`), e.g. `{domain:'focus', rawScore, errorRate, meanReactionTimeMs}`.
 - Each trial is one entry in `result.events` (`type:'trial'`, `at`, `reactionTimeMs?`, `data`), max 500. The **real build's `data` is snake_case** (`is_target`, `is_practice`, `player_answer`, `outcome`, ...; see `docs/unity/ONEBACK_PAYLOAD.md`); the camelCase shape `{index, nBack, isTarget, responded, correct}` is what the mock sends and is still accepted.
 - One Back indicators exclude omission, practice and unanswered trials (matching the game's own `valid_trials`).
-- `status:'abandoned'` when the player quits early; send `session:end` with whatever scores exist (at least one score is required). The current build does not stream `session:event` yet (see `docs/unity/ONEBACK_TODO.md`).
+- `status:'abandoned'` when the player quits early; send `session:end` with whatever scores exist (`scores: []` if there are none; any other status needs at least one). The current build does not stream `session:event` yet (see `docs/unity/ONEBACK_TODO.md`).
 - No query params and no token: the build is loaded as `/games/oneback/index.html` and the host owns auth.
+
+### maze conventions
+- Tiers 1-3 only (1 easy 5x5, 2 medium 7x7, 3 hard 9x9); each tier is one fixed seed, so a tier's maze is the same in every session.
+- Two phases: untimed map study from above (`phase: map_study`, the route is never drawn), then a first-person walk from memory with the map hidden (`phase: recall`, 180 s).
+- Status: `completed` | `timed_out` (the 180 s ran out) | `abandoned` (left from the pause menu; for a closed tab see below). Never `out_of_mistakes`.
+- Scores: `{domain:'direction', rawScore: 100 x routeEfficiency}` and `{domain:'speed', rawScore: 100 x min(1, optimalTime / actualTime) x routeProgress}`; routeProgress = furthest route cell reached / (routeCells - 1), actualTime = `recallActiveMs - dobbyChatMs`. `scores: []` when the level was left before the walk began: nothing was measured. No `errorRate` / `meanReactionTimeMs`.
+- Events in `session:end.result.events`: `phase`, `cell` (`data: {x, y, onRoute, routeIndex?, kind}`), `map_view` (looked at the map again for 5 s), `dobby_chat`, `end`; about 150 at most. `pause` and `resume` are streamed as `session:event` when they happen (so the camera check rests too) and are left out of `result.events`, so each is stored once; `data.at` is the device's time, to sort them among the other events, and a `pause` also has `data.reason`: `menu` or `hidden`.
+- `metrics`: `session`, `level` (hRoute, choicePoints, ...), `clinical` (routeEfficiency, wrongTurns, backtracks, hintsUsed, studyTimeMs, recallActiveMs, dobbyChats, dobbyChatMs, pausedMs, pauseCount, ...), `gameScore`, `client`; 2 levels deep.
+- Closing the tab: the latest `abandoned` result is posted from a `pagehide` handler, as in oneback, but the host does not save it (its page is closing too, or no longer accepts the removed iframe's message), so the session stays `in_progress`. The same goes for a reload and for the page's own link back to the hub (checked in Chromium on 2026-12-24).
+- PC uses Pointer Lock: the iframe sandbox must keep `allow-pointer-lock`.
 
 `gameId` must equal the slug of the embedding page. Anything with a wrong `v`, `source`, `gameId`, type or shape is silently dropped (`parseGameMessage` returns null), as are messages from another origin or window.
 

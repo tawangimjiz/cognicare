@@ -49,7 +49,7 @@ export interface SessionEventInput { type: string; at: string /*ISO*/; tMs?: num
 export interface StreamEventInput { clientEventId: string; type: StreamEventType; tMs: number; x?: number; y?: number; spotId?: number; reactionTimeMs?: number; data?: Record<string, unknown> }
 export interface SessionEventsBody { events: StreamEventInput[] }
 export interface SessionEventsResponse { accepted: number }
-export interface EndSessionBody { status: Exclude<SessionStatus, 'in_progress'>; totalDurationMs: number; scores: ScoreInput[] /*1..6*/; events?: SessionEventInput[] /*<=500*/; metrics?: Record<string, unknown> /*object, <=32KB, depth<=4*/; identity?: IdentityCounts }
+export interface EndSessionBody { status: Exclude<SessionStatus, 'in_progress'>; totalDurationMs: number; scores: ScoreInput[] /*1..6, 0 only when abandoned*/; events?: SessionEventInput[] /*<=500*/; metrics?: Record<string, unknown> /*object, <=32KB, depth<=4*/; identity?: IdentityCounts }
 export interface SessionScoreDto { domain: DomainKey; rawScore: number; normalizedScore: number; errorRate: number | null; meanReactionTimeMs: number | null }
 export interface SessionDto { id: string; gameId: GameSlug; tier: number; status: SessionStatus; startedAt: string; endedAt: string | null; totalDurationMs: number | null; score: number /*mean normalized, 0 if none*/; scores: SessionScoreDto[]; /** camera check result: doctor/caregiver responses only, never sent to the patient */ identity?: IdentityView }
 export interface ResultsResponse { items: SessionDto[] }

@@ -17,6 +17,15 @@ const IsIdentityCounts = () => ValidateBy({
   },
 });
 
+// A round left before anything was measured has no scores to send.
+const HasScoresUnlessAbandoned = () => ValidateBy({
+  name: 'hasScoresUnlessAbandoned',
+  validator: {
+    validate: (value, args) => value?.length !== 0 || (args?.object as EndSessionDto).status === 'abandoned',
+    defaultMessage: () => 'scores may be empty only when status is abandoned',
+  },
+});
+
 export class StartSessionDto {
   @IsString() gameId!: string;
   @IsInt() @Min(1) @Max(5) tier!: number;
@@ -60,7 +69,7 @@ export class SessionEventsDto {
 export class EndSessionDto {
   @IsIn(['completed', 'timed_out', 'out_of_mistakes', 'abandoned']) status!: string;
   @RoundMs() @IsInt() @Min(0) totalDurationMs!: number;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => ScoreInputDto)
+  @IsArray() @HasScoresUnlessAbandoned() @ArrayMaxSize(6) @ValidateNested({ each: true }) @Type(() => ScoreInputDto)
   scores!: ScoreInputDto[];
   @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => SessionEventInputDto)
   events?: SessionEventInputDto[];
