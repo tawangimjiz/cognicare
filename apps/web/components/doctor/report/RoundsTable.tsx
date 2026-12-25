@@ -33,7 +33,7 @@ export function RoundsTable({ sessions, from, to }: { sessions: SessionDto[]; fr
                   <tr key={s.id}>
                     <td>{formatDate(s.startedAt, lang)}</td>
                     <td>{t(gameName(s.gameId))}</td>
-                    <td className="cc-num"><b>{Math.round(s.score)}</b></td>
+                    <td className="cc-num">{s.scores.length ? <b>{Math.round(s.score)}</b> : <><span aria-hidden="true">-</span><span className="sr-only">{t('ไม่มีคะแนน')}</span></>}</td>
                     <td className="cc-num">{t('{n} นาที', { n: Math.max(1, Math.round((s.totalDurationMs ?? 0) / 60000)) })}</td>
                     <td><span className="cc-status" data-done={done || undefined}>{t(done ? 'เสร็จสมบูรณ์' : 'ไม่จบ')}</span></td>
                     <td><CameraResult identity={s.identity} /></td>

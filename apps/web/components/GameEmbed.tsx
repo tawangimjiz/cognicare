@@ -187,6 +187,8 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             const counts = stopSampler();
             if (!sid) throw new Error('no active session');
             started.current = null;
+            // The session opened after the player had stopped waiting for it, and the game closed it at once: not a round.
+            if (m.result.status === 'abandoned' && !m.result.scores.length && m.result.totalDurationMs < 1000) break;
             const body: EndSessionBody = { ...m.result, identity: finalizeCounts(counts, h.identity?.mode === 'off' ? h.identity.status : 'camera_unavailable') };
             await enqueueBuffer();
             // Legacy games (One Back) put their events in result; only the camera counts are added here.

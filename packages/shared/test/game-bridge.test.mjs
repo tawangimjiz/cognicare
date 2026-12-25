@@ -33,6 +33,12 @@ test('wrong source/version/gameId/type/shape -> null', () => {
   for (const m of bad) assert.equal(parseGameMessage(m, 'spot'), null);
 });
 
+test('scores may be empty only for abandoned', () => {
+  const mk = (status) => ({ ...base, type: 'session:end', result: { ...end, status, scores: [] } });
+  assert.deepEqual(parseGameMessage(mk('abandoned'), 'spot'), mk('abandoned'));
+  for (const status of ['completed', 'timed_out', 'out_of_mistakes']) assert.equal(parseGameMessage(mk(status), 'spot'), null);
+});
+
 test('oversized events array rejected', () => {
   const ev = { type: 'tap', at: '2026-01-01T00:00:00Z' };
   const mk = (n) => ({ ...base, type: 'session:end', result: { ...end, events: Array(n).fill(ev) } });
