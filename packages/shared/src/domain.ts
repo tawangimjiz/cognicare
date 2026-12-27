@@ -44,7 +44,7 @@ export function gameDomainKey(game: GameSlug, key: string): DomainKey | null {
 export const GAMES: GameDef[] = [
   { id: 'spot', name: 'จับผิดภาพ', domainIdx: 0, icon: 'brain', ready: true, ai: true },
   { id: 'oneback', name: 'One Back Task', domainIdx: 1, icon: 'target', ready: true, ai: true },
-  { id: 'maze', name: 'เขาวงกต 3D', domainIdx: 2, icon: 'compass', ready: false, ai: false },
+  { id: 'maze', name: 'เขาวงกต 3D', domainIdx: 2, icon: 'compass', ready: true, ai: false },
 ];
 
 /** Thai labels for indicator keys (doctor report); fall back to the key when missing. */
