@@ -19,7 +19,7 @@ test('each rule turns on exactly at its threshold', () => {
     ['first', facts({}, 0), facts({}, 1)],
     ['spot10', facts({ spotSessions: 9 }), facts({ spotSessions: 10 })],
     ['oneback10', facts({ onebackSessions: 9 }), facts({ onebackSessions: 10 })],
-    ['allGames', facts({ gamesTried: ['spot'] }), facts({ gamesTried: ['spot', 'oneback'] })],
+    ['allGames', facts({ gamesTried: ['spot', 'oneback'] }), facts({ gamesTried: ['spot', 'oneback', 'maze'] })],
     ['firstFullDay', facts({ fullGoalDays: 0 }), facts({ fullGoalDays: 1 })],
     ['fullDays10', facts({ fullGoalDays: 9 }), facts({ fullGoalDays: 10 })],
     ['streak7', facts({ bestStreak: 6 }), facts({ bestStreak: 7 })],
@@ -32,9 +32,9 @@ test('each rule turns on exactly at its threshold', () => {
   }
 });
 
-test('trying every game means the games open to play; a game not yet open is not needed', () => {
-  assert.equal(BADGE_RULES.allGames(facts({ gamesTried: ['oneback', 'spot'] })), true);
-  assert.equal(BADGE_RULES.allGames(facts({ gamesTried: ['spot', 'maze'] })), false);
+test('trying every game means every game open to play, the maze too', () => {
+  assert.equal(BADGE_RULES.allGames(facts({ gamesTried: ['oneback', 'spot', 'maze'] })), true);
+  assert.equal(BADGE_RULES.allGames(facts({ gamesTried: ['oneback', 'spot'] })), false);
 });
 
 test('rules read only cumulative or best values: a long-ago streak still counts', () => {

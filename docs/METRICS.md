@@ -61,7 +61,7 @@
 | จับผิดภาพ (`spot`) | `complex_attention` สมาธิและความใส่ใจ + `perceptual_motor` การรับรู้มิติและการเคลื่อนไหว | 1 `complex_attention` | ต้องสแกนภาพและคงความสนใจต่อเนื่อง (ตัวชี้วัด `vigilance_decrement`, `idle_*` ฯลฯ วัดด้านนี้) และต้องเทียบภาพสองภาพเชิงพื้นที่แล้วแตะตำแหน่งที่ถูกต้อง (การรับรู้มิติ + การเคลื่อนไหว) ก่อนหน้านี้ส่วนหลังถูกนับเป็น `learning_memory` ซึ่งเกมนี้ไม่ได้วัดการจำ |
 | One Back (`oneback`) | `executive_function` การคิดวางแผนและความจำขณะทำงาน | 2 `executive_function` | งาน n-back ต้องเก็บและอัปเดตข้อมูลในความจำขณะทำงานเทียบกับตัวกระตุ้นล่าสุด ซึ่ง DSM-5 จัดเป็น executive function ก่อนหน้านี้คะแนนด้านลงที่ `complex_attention` |
 
-เกมที่ยังไม่พร้อม (maze) ยังจัดที่ `perceptual_motor` ตาม `GAMES.domainIdx` ใน `packages/shared/src/domain.ts` (spot -> 0, oneback -> 1, maze -> 2 เป็น index ของ `DOMAINS`)
+เกม maze จัดที่ `perceptual_motor` ตาม `GAMES.domainIdx` ใน `packages/shared/src/domain.ts` (spot -> 0, oneback -> 1, maze -> 2 เป็น index ของ `DOMAINS`)
 
 **การย้ายคะแนนเดิม** (migration `20261209120000_phase4_dsm5_game_map` ย้ายข้อมูลโดยไม่ลบแถวใด จำนวน `session_scores` เท่าเดิมก่อนและหลัง):
 - spot: definition ของ `domain_score` ย้ายจาก `learning_memory` (id 5) ไป `perceptual_motor` (id 3) และคะแนนของ spot ทุกแถวตามไป
