@@ -1,12 +1,12 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loading } from './Loading';
 import type { ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { GAMES, IDLE_THRESHOLD_MS, STREAM_EVENT_TYPES, finalizeCounts, parseGameMessage } from '@cognicare/shared';
 import type {
-  Tier, AccessibilitySettings, EndSessionBody, GameSlug, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
+  Tier, AccessibilitySettings, EndSessionBody, GameSlug, GameToHost, HostToGame, SessionDto, SessionEventInput, StartSessionResponse, StreamEventInput, StreamEventType,
 } from '@cognicare/shared';
 import ComingSoon from './ComingSoon';
 import { Icon } from './Icon';
@@ -14,7 +14,7 @@ import { CameraGate, type PlayIdentity } from './patient/CameraGate';
 import { api, ApiError } from '../lib/api';
 import { startSampler, type Sampler } from '../lib/face/sampler';
 import { msg, useLang } from '../lib/i18n';
-import { DROPPED, enqueue, flushOutbox } from '../lib/outbox';
+import { DROPPED, enqueue, flushOutbox, stashLeft } from '../lib/outbox';
 
 export interface GameEmbedProps {
   gameId: GameSlug | 'mock' | 'mock-oneback';
@@ -48,6 +48,28 @@ function toStreamEvent(e: SessionEventInput): StreamEventInput | null {
   return { clientEventId: uuid(), type: e.type as StreamEventType, tMs, x, y, spotId, reactionTimeMs, data };
 }
 
+type EndResult = Extract<GameToHost, { type: 'session:end' }>['result'];
+/** The session opened after the player had stopped waiting for it, and the game closed it at once: not a round. */
+const neverPlayed = (r: EndResult) => r.status === 'abandoned' && !r.scores.length && r.totalDurationMs < 1000;
+const endBody = (r: EndResult, counts: ReturnType<Sampler['stop']> | null, identity: PlayIdentity | null): EndSessionBody =>
+  ({ ...r, identity: finalizeCounts(counts, identity?.mode === 'off' ? identity.status : 'camera_unavailable') });
+
+/**
+ * The unfinished round's session:end. A game posts it from its `pagehide` handler, but a posted message arrives after
+ * the host has stopped listening; so the host sets that handler off itself and takes the message inside the call.
+ */
+function askForUnfinished(win: Window): unknown {
+  let left: unknown = null;
+  const own = window.postMessage;
+  window.postMessage = ((data: unknown) => { left = data; }) as typeof window.postMessage;
+  try {
+    win.dispatchEvent(new Event('pagehide'));
+  } finally {
+    window.postMessage = own;
+  }
+  return left;
+}
+
 export default function GameEmbed({ gameId, settings, patientId, onStart, onExit, fallback }: GameEmbedProps) {
   const router = useRouter();
   const { t } = useLang();
@@ -58,6 +80,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
   // sessionId of the current start attempt (null if it failed). Games send events right after session:start,
   // before the API answers; awaiting this holds them (in arrival order) until the id is known.
   const started = useRef<Promise<string | null> | null>(null);
+  const openId = useRef<string | null>(null); // `started`, readable at once: a closing page cannot await
   const buffer = useRef<{ sessionId: string; events: StreamEventInput[] } | null>(null);
   const batchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -137,6 +160,41 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
     return () => { mounted.current = false; stopSampler(); };
   }, [stopSampler]);
 
+  // Tab closed, reload, or a link to another page in the middle of a round: keep it as left. Layout effect: its cleanup
+  // runs while the iframe is still in the page.
+  useLayoutEffect(() => {
+    const leave = () => {
+      const win = frame.current?.contentWindow;
+      const sessionId = openId.current;
+      if (!win || !sessionId) return;
+      const m = parseGameMessage(askForUnfinished(win), bridgeId(gameId));
+      if (m?.type !== 'session:end' || neverPlayed(m.result)) return;
+      const { patientId: pid, identity: who } = latest.current;
+      openId.current = null;
+      started.current = null;
+      const events = buffer.current?.sessionId === sessionId ? buffer.current.events : [];
+      try {
+        stashLeft([
+          ...(events.length ? [{ patientId: pid, sessionId, kind: 'events' as const, body: { events } }] : []),
+          { patientId: pid, sessionId, kind: 'end' as const, body: endBody(m.result, stopSampler(), who) },
+        ]);
+        buffer.current = null;
+      } catch (err) {
+        console.warn('unfinished round not kept', err);
+      }
+    };
+    // Back from the browser's page cache: the round is already kept as left, so start afresh.
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) window.location.reload(); };
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('pageshow', onShow);
+      leave();
+      void flushOutbox(latest.current.patientId).catch(() => undefined);
+    };
+  }, [gameId, stopSampler]);
+
   useEffect(() => {
     if (state !== 'ready') return;
     const onMessage = async (e: MessageEvent) => {
@@ -153,6 +211,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
           case 'session:start': {
             stopSampler(); // a round that never ended
             const mine = ++starts.current;
+            openId.current = null;
             setExitNote(null);
             const p = h.onStart(m.tier, h.version ?? (gameId.startsWith('mock') ? 'mock' : null));
             started.current = p.then((r) => r.sessionId, () => null); // failed start: held events are discarded
@@ -164,6 +223,7 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
               throw err;
             }
             if (mine !== starts.current) break; // the game has started another round since
+            openId.current = r.sessionId;
             if (mounted.current && h.identity?.mode === 'sample') sampler.current = startSampler({ template: h.identity.template, onCamera: setCameraOn });
             post({ v: 1, source: 'cognicare-host', type: 'session:started', sessionId: r.sessionId });
             break;
@@ -187,9 +247,9 @@ export default function GameEmbed({ gameId, settings, patientId, onStart, onExit
             const counts = stopSampler();
             if (!sid) throw new Error('no active session');
             started.current = null;
-            // The session opened after the player had stopped waiting for it, and the game closed it at once: not a round.
-            if (m.result.status === 'abandoned' && !m.result.scores.length && m.result.totalDurationMs < 1000) break;
-            const body: EndSessionBody = { ...m.result, identity: finalizeCounts(counts, h.identity?.mode === 'off' ? h.identity.status : 'camera_unavailable') };
+            openId.current = null;
+            if (neverPlayed(m.result)) break;
+            const body = endBody(m.result, counts, h.identity);
             await enqueueBuffer();
             // Legacy games (One Back) put their events in result; only the camera counts are added here.
             let seq: number;

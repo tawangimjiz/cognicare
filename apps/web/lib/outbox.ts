@@ -37,6 +37,27 @@ export async function enqueue(item: Omit<OutboxItem, 'seq' | 'attempts' | 'nextA
   return (await run('readwrite', (s) => s.add({ ...item, attempts: 0, nextAt: now, createdAt: now }))) as number;
 }
 
+// A page that is going away has no time for IndexedDB: what it leaves waits in localStorage for the next flush.
+const LEFT_KEY = 'cognicare.left';
+type LeftItem = Pick<OutboxItem, 'patientId' | 'sessionId' | 'kind' | 'body'>;
+const leftItems = (): LeftItem[] => JSON.parse(localStorage.getItem(LEFT_KEY) ?? '[]') as LeftItem[];
+
+/** Synchronous; throws when storage is off or full. */
+export function stashLeft(items: LeftItem[]): void {
+  localStorage.setItem(LEFT_KEY, JSON.stringify([...leftItems(), ...items]));
+}
+
+async function takeLeft(): Promise<void> {
+  try {
+    const items = leftItems();
+    for (const i of items) await enqueue(i);
+    // Removed only once queued: cut short, they are queued twice and the API ignores the second.
+    if (items.length) localStorage.setItem(LEFT_KEY, JSON.stringify(leftItems().slice(items.length)));
+  } catch (err) {
+    console.warn('outbox: results of a closed page not queued yet', err);
+  }
+}
+
 const SEND_TIMEOUT_MS = 15000;
 
 // A hung request would stall every later flush; the abort is not an ApiError, so it counts as 'network' -> retry.
@@ -71,6 +92,7 @@ export function setOutboxUser(id: string | null): void {
 async function flushOnce(patientId: string, force: boolean): Promise<Map<number, unknown>> {
   const done = new Map<number, unknown>();
   if (!canFlush(currentUser, patientId)) return done;
+  await takeLeft();
   if (force) {
     // Back online: retry now instead of waiting out the backoff (attempts unchanged).
     const now = Date.now();
