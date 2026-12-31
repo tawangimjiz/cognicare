@@ -368,7 +368,17 @@ a{color:var(--c-primary);}
 .cc-play-bar{display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
 .cc-patient .cc-btn.cc-play-back{min-height:56px; padding:0 24px; font-size:20px; text-decoration:none;}
 .cc-play-name{font-size:30px; line-height:1.2; margin:0; overflow-wrap:anywhere;}
-.cc-play iframe{display:block; background:#fff; border-radius:14px; padding:12px;}
+.cc-play iframe{display:block; width:100%; height:calc(75vh / var(--font-scale,1)); border:0; background:#fff; border-radius:14px; padding:12px;}
+/* The whole game shows without scrolling: it takes the height the header and the bar leave, whatever they need. */
+@media (min-width:640px){
+  .cc-patient:has(.cc-play iframe){display:flex; flex-direction:column; min-height:calc(100svh / var(--font-scale,1));}
+  .cc-patient:has(.cc-play iframe) .cc-page{flex:1; width:100%; padding-top:16px; padding-bottom:12px;}
+  .cc-play:has(iframe){flex:1; position:relative; gap:12px;}
+  /* On a short screen it is also narrower: wider than about 2.85:1 cuts off the maze's menu. 526px = 2.85 x the 193px around the picture, less its padding. */
+  .cc-play iframe{flex:1 1 0; height:auto; min-height:320px; max-height:calc(75vh / var(--font-scale,1)); max-width:calc(285svh / var(--font-scale,1) - 526px); align-self:center;}
+  .cc-play:has(.cc-exitnote) iframe{flex:none; height:calc(75vh / var(--font-scale,1));} /* pushed down by the note, not squeezed */
+}
+@media (min-width:820px){ .cc-play .cc-cam-slot{position:absolute; top:6px; right:0;} } /* at the end of the bar */
 .cc-exitnote{padding:18px 24px; display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;}
 .cc-exitnote p{margin:0; flex:1 1 260px; font-weight:600;}
 .cc-exitnote .cc-btn{padding:0 28px;}
